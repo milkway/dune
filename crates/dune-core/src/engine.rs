@@ -65,11 +65,13 @@ const OPTRAN_STEP: f64 = 100e-9;
 const OPTRAN_FINAL: f64 = 10e-6;
 
 /// ngspice-47's `NIiter` floor (`niiter.c:37-39`: "some convergence
-/// issues that get resolved by increasing max iter"). The Dune's own
-/// `NIiter` keeps the 3f5 limits (`itl1`/`itl2`/`itl4` as given); the
-/// floor applies only inside the ngspice-only fallback degrees of
-/// `CKTop` (dynamic and true gmin, Gillespie source stepping,
-/// `OPtran`), whose step adaptation was tuned against it.
+/// issues that get resolved by increasing max iter"). The direct
+/// Newton solve of an operating point keeps the 3f5 limits
+/// (`itl1`/`itl2` as given); the floor applies inside the ngspice-only
+/// fallback degrees of `CKTop` (dynamic and true gmin, Gillespie
+/// source stepping, `OPtran`), whose step adaptation was tuned
+/// against it, and — under the Dune profile only — to the transient
+/// timepoint ([`Options::tran_iter_limit`], D-0078).
 fn ng_iter(maxiter: usize) -> usize {
     maxiter.max(100)
 }
@@ -1868,7 +1870,7 @@ impl Engine {
                 } else {
                     InitMode::Pred
                 };
-                let converged = self.ni_iter(opts, start, opts.itl4, 0.0, 1.0);
+                let converged = self.ni_iter(opts, start, opts.tran_iter_limit(), 0.0, 1.0);
 
                 if let Err(e) = converged {
                     if matches!(e, Error::Singular(_)) {
@@ -2120,7 +2122,7 @@ impl Engine {
                 } else {
                     InitMode::Pred
                 };
-                self.ni_iter(opts, start, opts.itl4, 0.0, 1.0)?;
+                self.ni_iter(opts, start, opts.tran_iter_limit(), 0.0, 1.0)?;
                 firsttime = false;
             }
             self.time = rec.time;
@@ -2288,7 +2290,7 @@ impl Engine {
     /// converge (the step is retried smaller); a singular matrix is
     /// fatal, as in `DCtran`.
     fn newton(&mut self, opts: &Options, start: InitMode) -> Result<bool, Error> {
-        match self.ni_iter(opts, start, opts.itl4, 0.0, 1.0) {
+        match self.ni_iter(opts, start, opts.tran_iter_limit(), 0.0, 1.0) {
             Ok(_) => Ok(true),
             Err(e @ Error::Singular(_)) => Err(e),
             Err(_) => match self.fatal_fault() {

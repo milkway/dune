@@ -965,8 +965,10 @@ Detalhes do C que a cadeia exigiu e que valem para todos os degraus:
   (`Engine::ni_iter_mode`). Cada degrau reinicia em `firstmode`.
 - **Piso de 100 iterações** (`niiter.c:37-39`) nos degraus 2–4 (que
   passam `itl2`/`itl4` = 50/10 mas rodam 100); os limiares do passeio
-  continuam usando `itl2` (12 e 37). O NR direto e o transiente
-  normal mantêm os limites do 3f5.
+  continuam usando `itl2` (12 e 37). O NR direto do ponto de
+  operação mantém os limites do 3f5; o ponto do transiente usa o piso
+  no perfil Dune (`Options::tran_iter_limit`, D-0078) e o `itl4` do
+  3f5 em `compat=spice3`.
 - **`LoadGmin` sobre a diagonal pré-ordenada.** O Sparse 1.3 (solver
   default do ngspice-47 — o KLU só com `.options klu`; e do 3f5) roda
   `spMNA_Preorder` uma vez, na primeira matriz carregada: toda

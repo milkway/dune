@@ -1,0 +1,25 @@
+astable multivibrator of capacitance-free BJTs (issue #24)
+* A cross-coupled pair whose models store no charge: with the coupling
+* capacitors as the only dynamics, each flip is a jump with no nearby
+* solution at any step size, and Newton has to land on the far branch.
+* ngspice gets there because its NIiter never stops before 100
+* iterations (niiter.c:38-39); at the 3f5's ITL4 = 10 the step shrinks
+* to delmin and the run ends in "timestep too small". The issue's deck
+* with every time constant divided by 1000.
+v1 rail 0 dc 5 ac 1 pulse(0 3.3 10u 100n 100n 4m 5m)
+r1 rail led_a 470
+r2 rail led_b 470
+r3 rail base_a 100k
+r4 rail base_b 91k
+c1 col_a base_b 4.7n
+c2 col_b base_a 4.7n
+c3 rail 0 100p
+c4 rail 0 10n
+d3 led_a col_a generic_d
+d4 led_b col_b generic_d
+q3 col_a base_a 0 generic_q
+q4 col_b base_b 0 generic_q
+.model generic_d d(is=1p n=1)
+.model generic_q npn(is=10f bf=100)
+.tran 200n 1m 0 200n
+.end

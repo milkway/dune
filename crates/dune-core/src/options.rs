@@ -271,6 +271,12 @@ pub const SPICE_TRTOL: f64 = 7.0;
 /// changes that deck at its own step.
 pub const LTRA_BREAK_RATE: usize = 10;
 
+/// ngspice's floor on the iteration limit of every `NIiter` call
+/// (`niiter.c:38-39`: "some convergence issues that get resolved by
+/// increasing max iter"), which the Dune profile applies to the
+/// transient timepoint ([`Options::tran_iter_limit`], D-0078).
+pub(crate) const TRAN_ITER_FLOOR: usize = 100;
+
 impl Options {
     /// The SPICE3f5 defaults ([`Compat::Spice3`]).
     pub fn spice3() -> Self {
@@ -298,6 +304,25 @@ impl Options {
     /// past the threshold, as in the 3f5 and ngspice.
     pub(crate) fn locates_events(&self) -> bool {
         self.compat == Compat::Dune
+    }
+
+    /// The Newton iteration limit of one transient timepoint. The
+    /// 3f5 gives up at `ITL4` (10) and retries with a step eight
+    /// times shorter; ngspice raises every `NIiter` limit below 100
+    /// to 100 (`niiter.c:38-39`), so its transient effectively runs
+    /// at `ITL4 = 100`. Under [`Compat::Dune`] the limit is
+    /// `max(ITL4, TRAN_ITER_FLOOR)`, as in ngspice (D-0078): a
+    /// regenerative jump with no charge storage behind it (a
+    /// multivibrator of capacitance-free BJTs) has no nearby solution
+    /// at any step size, and Newton needs the extra iterations to land
+    /// on the far branch — at 10 the step shrinks to `delmin` and the
+    /// run dies with "timestep too small" (issue #24). Under
+    /// [`Compat::Spice3`] the limit is `ITL4` as given.
+    pub(crate) fn tran_iter_limit(&self) -> usize {
+        match self.compat {
+            Compat::Dune => self.itl4.max(TRAN_ITER_FLOOR),
+            Compat::Spice3 => self.itl4,
+        }
     }
 
     /// The factor the transient step control multiplies its error
