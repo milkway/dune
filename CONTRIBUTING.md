@@ -7,8 +7,8 @@ The project is run in the spirit Brian Kernighan describes in *UNIX: A
 History and a Memoir*: small pieces that do one thing, work done in the
 open, and frank criticism of the code among people who respect each
 other. The [code of conduct](CODE_OF_CONDUCT.md) says what that means
-here. A suspected vulnerability goes to the address in
-[SECURITY.md](SECURITY.md), not to a public issue.
+here. A suspected vulnerability is reported privately, as
+[SECURITY.md](SECURITY.md) describes, not in a public issue.
 
 ## Before you write code
 

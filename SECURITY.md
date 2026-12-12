@@ -2,8 +2,12 @@
 
 ## Reporting a vulnerability
 
-Write to the maintainer at <leite@castlab.org>. **Do not open a public
-issue** for something you believe is a vulnerability.
+Use GitHub's private reporting: on the repository's **Security** tab,
+choose **Report a vulnerability**
+(<https://github.com/milkway/dune/security/advisories/new>). The report
+is visible only to you and to the maintainer. If you prefer e-mail,
+write to <leite@castlab.org>. **Do not open a public issue** for
+something you believe is a vulnerability.
 
 Include the smallest input that shows the problem (a deck, a pic
 source, a rawfile, a call sequence), the package and version, and what
