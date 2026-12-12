@@ -1,0 +1,37 @@
+name: Bug or wrong result
+description: Dune fails, hangs, or gives a result that differs from SPICE.
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: The error message or the wrong result, and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: deck
+    attributes:
+      label: Deck
+      description: The smallest netlist (or pic figure) that shows it, complete enough to run as it is.
+      render: spice
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Package and version
+      description: Which package you ran and its version.
+      placeholder: "npm dune-sim 0.12.2, PyPI spice3 0.9.1, crate dune-core 0.8.1, the dune CLI, R spice…"
+    validations:
+      required: true
+  - type: textarea
+    id: reference
+    attributes:
+      label: What ngspice does with the same deck
+      description: Optional, but it usually settles the question. Say which ngspice version.
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else
+      description: Options you tried, a workaround you found, the platform if it seems to matter.

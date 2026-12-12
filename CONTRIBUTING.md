@@ -14,6 +14,26 @@ fixes, device models, documentation.
   before they are written, because the three language packages mirror
   each other and a change in one has to land in all of them.
 
+## Sending a pull request
+
+1. Fork the repository and branch off `main`.
+2. Make the change in small commits, one subject each. A fix comes
+   with its regression deck; a numerical change comes with the oracle
+   green.
+3. Run the checks below and open the pull request against `main`. The
+   template asks what changed, which checks ran and where the code
+   came from.
+4. CI runs the same checks on Linux, plus the licence check of the
+   dependencies, the build at the minimum supported Rust version and
+   the tests of the Python and R packages (R on Linux and Windows).
+   Review usually asks for the measurement behind a numerical claim:
+   the deck, and what Dune and ngspice print for it.
+
+You need a Rust toolchain and, for the oracle, nothing else: the
+ngspice-47 results it compares against are stored in the corpus
+(the `golden` directories). An ngspice of your own is only needed to add a
+deck or to investigate a difference.
+
 ## What a pull request has to pass
 
 CI runs these; run them locally before you push.

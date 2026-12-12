@@ -1,0 +1,27 @@
+name: Proposal
+description: A new feature, device model, option, or a change to public API or to a default.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Changes to public API, command-line flags, netlist extensions and defaults are discussed here before they are written
+        (see [CONTRIBUTING.md](https://github.com/milkway/dune/blob/main/CONTRIBUTING.md)). A fix needs no proposal: send the pull request.
+  - type: textarea
+    id: need
+    attributes:
+      label: What you need
+      description: The circuit, workflow or integration this is for. A deck that needs it helps most.
+    validations:
+      required: true
+  - type: textarea
+    id: shape
+    attributes:
+      label: What it could look like
+      description: The netlist syntax, option or API you have in mind, and how SPICE3f5 or ngspice handle it, if they do.
+  - type: checkboxes
+    id: pr
+    attributes:
+      label: Pull request
+      options:
+        - label: I would like to write this myself once the shape is agreed.
