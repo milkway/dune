@@ -1,6 +1,6 @@
 Package: spice
 Title: Circuit Simulation with a 'SPICE3f5'-Derived Engine
-Version: 0.1.0.9000
+Version: 0.1.1
 Authors@R: c(
     person("André", "Leite", email = "leite@castlab.org", role = c("aut", "cre", "cph")),
     person("The Regents of the University of California", role = "cph",
