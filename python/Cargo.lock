@@ -190,7 +190,7 @@ dependencies = [
 
 [[package]]
 name = "dune-core"
-version = "0.8.1"
+version = "0.8.2"
 dependencies = [
  "dune-netlist",
  "dune-raw",
@@ -203,7 +203,7 @@ dependencies = [
 
 [[package]]
 name = "dune-netlist"
-version = "0.8.1"
+version = "0.8.2"
 dependencies = [
  "libm",
  "thiserror 2.0.21",
@@ -211,7 +211,7 @@ dependencies = [
 
 [[package]]
 name = "dune-pic"
-version = "0.8.1"
+version = "0.8.2"
 dependencies = [
  "rpic-core",
  "thiserror 2.0.21",
@@ -219,7 +219,7 @@ dependencies = [
 
 [[package]]
 name = "dune-raw"
-version = "0.8.1"
+version = "0.8.2"
 dependencies = [
  "num-complex",
  "thiserror 2.0.21",
@@ -1343,7 +1343,7 @@ dependencies = [
 
 [[package]]
 name = "spice-py"
-version = "0.9.1"
+version = "0.9.2"
 dependencies = [
  "dune-core",
  "dune-netlist",

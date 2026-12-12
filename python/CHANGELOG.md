@@ -1,5 +1,17 @@
 # Changelog — spice3 (Python)
 
+## 0.9.2
+
+- **A transient no longer dies at a jump that ngspice crosses.** A
+  circuit that flips with no charge storage behind the flip (a
+  multivibrator of BJTs with no capacitance in the model) has no nearby
+  solution at any step size there: Newton has to land on the other
+  branch. The transient gave up after `ITL4` = 10 iterations, as
+  SPICE3f5 does, shrank the step to its floor and ended in "timestep
+  too small". A timepoint now gets at least 100 iterations, as in
+  ngspice. `compat=spice3` keeps `ITL4` as given. On 0.9.1 and earlier,
+  `.options itl4=100` has the same effect.
+
 ## 0.9.1
 
 - **A deck can no longer run without end in the operating point.** The

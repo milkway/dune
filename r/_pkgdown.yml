@@ -1,5 +1,10 @@
 url: https://milkway.github.io/dune/r/
 
+# Not on CRAN yet: the site documents the development version, at the
+# root of the site.
+development:
+  mode: unreleased
+
 template:
   bootstrap: 5
   bslib:

@@ -1,5 +1,14 @@
 # spice (development version)
 
+* **A transient no longer dies at a jump that ngspice crosses.** A
+  circuit that flips with no charge storage behind the flip (a
+  multivibrator of BJTs with no capacitance in the model) has no nearby
+  solution at any step size there: Newton has to land on the other
+  branch. The transient gave up after `ITL4` = 10 iterations, as
+  SPICE3f5 does, shrank the step to its floor and ended in "timestep
+  too small". A timepoint now gets at least 100 iterations, as in
+  ngspice. `compat=spice3` keeps `ITL4` as given. In 0.1.0,
+  `.options itl4=100` has the same effect.
 * **A deck can no longer run without end in the operating point.** The
   last convergence fallback, the transient operating point, had no step
   limit (ngspice has none either): a circuit that makes it crawl in
