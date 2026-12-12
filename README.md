@@ -226,4 +226,6 @@ Font License; see [NOTICE](NOTICE).
 
 ## Contributing
 
-Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
+Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md), the
+[code of conduct](CODE_OF_CONDUCT.md) and the
+[security policy](SECURITY.md).

@@ -3,6 +3,13 @@
 Contributions are welcome: bug reports, circuits that Dune gets wrong,
 fixes, device models, documentation.
 
+The project is run in the spirit Brian Kernighan describes in *UNIX: A
+History and a Memoir*: small pieces that do one thing, work done in the
+open, and frank criticism of the code among people who respect each
+other. The [code of conduct](CODE_OF_CONDUCT.md) says what that means
+here. A suspected vulnerability goes to the address in
+[SECURITY.md](SECURITY.md), not to a public issue.
+
 ## Before you write code
 
 - **A bug or a wrong result**: open an issue with the smallest deck that
