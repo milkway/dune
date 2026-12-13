@@ -1,0 +1,33 @@
+astable of capacitance-free BJTs behind zero-volt current probes (issue #24)
+* astable_nocap with a 0 V source in series with every BJT pin and the
+* supply edge of the issue (1 % of the half period). The pair runs
+* into a fold: past it the solution next to the accepted point no
+* longer exists at any step size, and with the probes' branch currents
+* in the convergence test Newton never lands on the far branch by
+* chance — the 3f5 and ngspice-47 end in "timestep too small". The
+* Dune profile solves the jump by pseudo-transient continuation
+* (D-0079). The issue's probed deck with every time constant divided
+* by 1000.
+v1 rail 0 dc 5 ac 1 pulse(0 3.3 10u 100n 100n 4m 5m)
+r1 rail led_a 470
+r2 rail led_b 470
+r3 rail base_a 100k
+r4 rail base_b 91k
+c1 col_a base_b 4.7n
+c2 col_b base_a 4.7n
+c3 rail 0 100p
+c4 rail 0 10n
+d3 led_a col_a generic_d
+d4 led_b col_b generic_d
+q3 q3c q3b q3e generic_q
+vp_q3c col_a q3c 0
+vp_q3b base_a q3b 0
+vp_q3e q3e 0 0
+q4 q4c q4b q4e generic_q
+vp_q4c col_b q4c 0
+vp_q4b base_b q4b 0
+vp_q4e q4e 0 0
+.model generic_d d(is=1p n=1)
+.model generic_q npn(is=10f bf=100)
+.tran 200n 3m 0 200n
+.end

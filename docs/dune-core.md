@@ -969,6 +969,32 @@ Detalhes do C que a cadeia exigiu e que valem para todos os degraus:
   operação mantém os limites do 3f5; o ponto do transiente usa o piso
   no perfil Dune (`Options::tran_iter_limit`, D-0078) e o `itl4` do
   3f5 em `compat=spice3`.
+- **Salto regenerativo** (`Engine::jump_solve`, D-0079, sem
+  equivalente no 3f5 nem no ngspice). Num circuito com realimentação
+  positiva e sem carga armazenada atrás dela (multivibrador de BJTs sem
+  capacitância), a curva de soluções dobra: passada a dobra não existe
+  solução vizinha ao ponto aceito em passo nenhum, e o Newton partindo
+  dali vagueia (a iteração de uma quadrática sem raiz real) até o acaso
+  jogá-lo na bacia do outro ramo. Cortar o passo só aproxima da dobra.
+  No perfil Dune, quando o Newton de um ponto de ordem 1 não converge
+  com passo ≤ `RELTOL·TMAX` (a resolução dos eventos de chave, D-0047),
+  o ponto é resolvido por continuação pseudo-transiente em tempo
+  simulado zero: estágios `F(v) + G·(v − a) = 0`, um shunt `G` de cada
+  nó ao valor `a` do estágio anterior (um passo de Euler implícito de
+  `C·dv/dτ = −F(v)`, a trajetória que as capacitâncias parasitas
+  seguiriam). `G` começa em 1 S, cai 10× (ou 2×) quando o estágio
+  fecha em ≤ 3 (≤ 8) iterações, sobe 4× quando não fecha em 25, e
+  abaixo de `GMIN` um Newton sem shunt fecha o ponto — o aceito resolve
+  as equações originais. O salto é resolvido em `t + RELTOL·TMAX` (ou
+  no próximo breakpoint, se antes), não no passo colapsado: ali o
+  arredondamento dos companheiros `C/h` (~`1e-16·C·v/h`, nA com
+  `h = 2e-13`) afoga a força que o pseudo-transiente segue. O ponto
+  aceito planta um breakpoint (reinício em ordem 1). Se existe solução
+  vizinha estável, o pseudo-transiente converge para ela: o caminho não
+  inventa salto. `compat=spice3` não tem o recurso. Limite conhecido:
+  um estado instável que é solução algébrica (os dois transistores
+  conduzindo depois da rampa da fonte) é seguido como no ngspice — a
+  estabilidade do ramo não é testada.
 - **`LoadGmin` sobre a diagonal pré-ordenada.** O Sparse 1.3 (solver
   default do ngspice-47 — o KLU só com `.options klu`; e do 3f5) roda
   `spMNA_Preorder` uma vez, na primeira matriz carregada: toda

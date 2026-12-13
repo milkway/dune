@@ -64,6 +64,15 @@ const OPTRAN_STEP: f64 = 100e-9;
 /// … up to 10 µs, with no supply ramp.
 const OPTRAN_FINAL: f64 = 10e-6;
 
+/// The longest step at which a transient timepoint that does not
+/// converge is handed to [`Engine::jump_solve`]: `RELTOL·TMAX`, the
+/// resolution the Dune profile locates a switch event to (D-0047).
+/// Above it a failed step is still cut by eight, which brackets the
+/// jump in time; `delmin` is `1e-9·TMAX`.
+fn jump_resolution(opts: &Options, delmin: f64) -> f64 {
+    opts.reltol * delmin * 1e9
+}
+
 /// ngspice-47's `NIiter` floor (`niiter.c:37-39`: "some convergence
 /// issues that get resolved by increasing max iter"). The direct
 /// Newton solve of an operating point keeps the 3f5 limits
@@ -413,6 +422,11 @@ pub(crate) struct Engine {
     /// matrix *after* Sparse's `spMNA_Preorder` column swaps, fixed at
     /// the first load like the C's `NIDIDPREORDER` ([`gmin_slots`]).
     gmin_slots: Option<Vec<Slot>>,
+    /// The node diagonals of [`Engine::jump_solve`], `(slot, variable)`.
+    jump_slots: Option<Vec<(Slot, usize)>>,
+    /// The pseudo-transient stage being solved ([`Engine::jump_solve`]):
+    /// the shunt conductance and the solution it is anchored at.
+    jump_stage: Option<(f64, Vec<f64>)>,
     /// `trytocompact` compactions in the current transient (tests and
     /// statistics).
     pub(crate) compactions: usize,
@@ -490,6 +504,8 @@ impl Engine {
             dev_noise: None,
             op_step: None,
             gmin_slots: None,
+            jump_slots: None,
+            jump_stage: None,
             compactions: 0,
             op_delmin: 0.0,
             op_min_break: 0.0,
@@ -696,6 +712,14 @@ impl Engine {
             if diag_gmin != 0.0 {
                 for s in self.gmin_slots.as_deref().unwrap_or_default() {
                     self.values[s.0] += diag_gmin;
+                }
+            }
+            // A pseudo-transient stage (`jump_solve`): every node is
+            // tied to its anchor through the stage conductance.
+            if let Some((g, anchor)) = &self.jump_stage {
+                for &(s, i) in self.jump_slots.as_deref().unwrap_or_default() {
+                    self.values[s.0] += g;
+                    self.rhs[i] += g * anchor[i];
                 }
             }
             self.solver
@@ -1845,7 +1869,7 @@ impl Engine {
 
             // The accepted point, for an event retry: the rejected
             // iterate must not seed the switch states of the retry.
-            let sol0 = self.event_tol.map(|_| self.sol.clone());
+            let sol0 = (self.event_tol.is_some() || opts.tran_jump()).then(|| self.sol.clone());
             loop {
                 // Dune's step budget (D-0022): every attempted
                 // timepoint counts, accepted or not. Neither C
@@ -1870,7 +1894,32 @@ impl Engine {
                 } else {
                     InitMode::Pred
                 };
-                let converged = self.ni_iter(opts, start, opts.tran_iter_limit(), 0.0, 1.0);
+                let mut converged = self.ni_iter(opts, start, opts.tran_iter_limit(), 0.0, 1.0);
+                let mut jumped = false;
+                if matches!(&converged, Err(e) if !matches!(e, Error::Singular(_)))
+                    && self.fatal_fault().is_none()
+                    && !firsttime
+                    && self.order == 1
+                    && delta <= jump_resolution(opts, delmin)
+                    && opts.tran_jump()
+                    && let Some(sol0) = &sol0
+                {
+                    // A jump: solved one resolution past the accepted
+                    // point (or at the next breakpoint, if sooner).
+                    let t0 = self.time - delta;
+                    let hj = self.jump_step(opts, delmin, t0, delta);
+                    self.time = t0 + hj;
+                    self.delta_old[0] = hj;
+                    self.delta = hj;
+                    self.ag = com_cof(self.method, 1, hj, &self.delta_old)?;
+                    jumped = self.jump_solve(opts, sol0)?;
+                    if jumped {
+                        delta = hj;
+                        converged = Ok(0);
+                    } else {
+                        self.time = t0 + delta;
+                    }
+                }
 
                 if let Err(e) = converged {
                     if matches!(e, Error::Singular(_)) {
@@ -1900,12 +1949,12 @@ impl Engine {
                     }
                     let mut new = delta;
                     self.trunc(opts, &mut new);
-                    if new > 0.9 * delta {
-                        if event == EventStep::Located {
+                    if new > 0.9 * delta || jumped {
+                        if event == EventStep::Located || jumped {
                             // The flip is a corner: restart from it.
                             self.set_break(self.time)?;
                         }
-                        if self.order == 1 {
+                        if self.order == 1 && !jumped {
                             new = delta;
                             self.order = 2;
                             self.trunc(opts, &mut new);
@@ -2122,7 +2171,20 @@ impl Engine {
                 } else {
                     InitMode::Pred
                 };
-                self.ni_iter(opts, start, opts.tran_iter_limit(), 0.0, 1.0)?;
+                let sol0 = (!firsttime && opts.tran_jump()).then(|| self.sol.clone());
+                if let Err(e) = self.ni_iter(opts, start, opts.tran_iter_limit(), 0.0, 1.0) {
+                    // The point may be a jump the recorded run solved
+                    // by pseudo-transient continuation.
+                    let jumped = match &sol0 {
+                        Some(sol0) if !matches!(e, Error::Singular(_)) => {
+                            self.jump_solve(opts, sol0)?
+                        }
+                        _ => false,
+                    };
+                    if !jumped {
+                        return Err(e);
+                    }
+                }
                 firsttime = false;
             }
             self.time = rec.time;
@@ -2184,7 +2246,7 @@ impl Engine {
                 });
             }
             let olddelta = *delta;
-            let h = *delta;
+            let mut h = *delta;
             self.step_old[0] = h;
             let start = if *firsttime {
                 InitMode::Tran
@@ -2194,6 +2256,7 @@ impl Engine {
             let restart = *firsttime || self.order == 1;
 
             let mut saved_old = None;
+            let mut jumped = false;
             let ok = if restart {
                 // The 3f5's order-1 restart: one backward-Euler step.
                 self.time = t0 + h;
@@ -2201,7 +2264,33 @@ impl Engine {
                 self.delta = h;
                 self.method = Method::Trapezoidal;
                 self.ag = com_cof(Method::Trapezoidal, 1, h, &self.delta_old)?;
-                self.newton(opts, start)?
+                if self.newton(opts, start)? {
+                    true
+                } else if !*firsttime
+                    && (forced || h <= jump_resolution(opts, delmin))
+                    && opts.tran_jump()
+                {
+                    // A jump: solved one resolution past the accepted
+                    // point (or at the next breakpoint, if sooner); a
+                    // replayed grid already holds the step it took.
+                    let hj = if forced {
+                        h
+                    } else {
+                        self.jump_step(opts, delmin, t0, h)
+                    };
+                    self.time = t0 + hj;
+                    self.delta_old[0] = hj;
+                    self.delta = hj;
+                    self.ag = com_cof(Method::Trapezoidal, 1, hj, &self.delta_old)?;
+                    jumped = self.jump_solve(opts, &sol0)?;
+                    if jumped {
+                        h = hj;
+                        self.step_old[0] = hj;
+                    }
+                    jumped
+                } else {
+                    false
+                }
             } else {
                 // Stage 1: trapezoidal to t + γh.
                 let d1 = crate::integ::TRBDF2_GAMMA * h;
@@ -2249,8 +2338,8 @@ impl Engine {
                     self.trunc(opts, &mut new);
                     self.composite = false;
                     *delta = new;
-                    if new > 0.9 * h {
-                        if event == EventStep::Located {
+                    if new > 0.9 * h || jumped {
+                        if event == EventStep::Located || jumped {
                             // The flip is a corner: restart from it.
                             self.set_break(self.time)?;
                         }
@@ -2283,6 +2372,124 @@ impl Engine {
                     return Err(Error::Timestep { time: self.time });
                 }
             }
+        }
+    }
+
+    /// The last resort of a transient timepoint whose Newton solve does
+    /// not converge at the minimum step (issue #24): a regenerative
+    /// jump. Past the fold of a circuit with no charge storage behind
+    /// its positive feedback (a multivibrator of capacitance-free
+    /// BJTs) the solution next to the accepted point no longer exists
+    /// at any step size, and Newton started there wanders — the
+    /// iteration of a quadratic with no real root — until chance
+    /// throws it into the basin of the far branch. A shorter step only
+    /// moves the point closer to the fold.
+    ///
+    /// The timepoint is solved instead by pseudo-transient
+    /// continuation, the trajectory the parasitic node capacitances of
+    /// the real circuit would follow, in zero simulated time: each
+    /// stage solves `F(v) + G·(v − a) = 0` — a shunt `G = C/Δτ` from
+    /// every node to its value `a` at the end of the previous stage,
+    /// one backward-Euler step of `C·dv/dτ = −F(v)` — and `G` falls
+    /// (the pseudo-step grows) while the stages converge easily, backs
+    /// off when one does not and marches at a fixed `G` through the
+    /// unstable stretch. When `G` is under `GMIN` a plain Newton
+    /// closes the point, so what is accepted solves the unmodified
+    /// equations. Entered with the engine set up for the timepoint
+    /// (`time`, `ag`, the state history) and `anchor` the accepted
+    /// solution; `Ok(false)` leaves the caller's failure as it was.
+    /// The step a jump is solved at: the accepted point is `t0`, the
+    /// step that did not converge `h`. One resolution
+    /// ([`jump_resolution`]) clears the fold by enough for the
+    /// pseudo-transient to have a force to follow — at the collapsed
+    /// step the rounding of the `C/h` companions (`1e-16·C·v/h`)
+    /// drowns it — without stepping over the next breakpoint.
+    fn jump_step(&self, opts: &Options, delmin: f64, t0: f64, h: f64) -> f64 {
+        let to_break = self.breaks[0] - t0;
+        let hj = jump_resolution(opts, delmin);
+        f64::max(
+            h,
+            if to_break > 0.0 {
+                f64::min(hj, to_break)
+            } else {
+                hj
+            },
+        )
+    }
+
+    fn jump_solve(&mut self, opts: &Options, anchor: &[f64]) -> Result<bool, Error> {
+        /// Newton iterations of one stage: a stage that wanders is cut.
+        const STAGE_ITERS: usize = 25;
+        /// Stages of one jump.
+        const STAGES: usize = 1000;
+        if self.jump_slots.is_none() {
+            let slots = self
+                .mb
+                .entries()
+                .iter()
+                .enumerate()
+                .filter(|&(_, &(r, c))| r == c && self.vars.kinds[r + 1] != VarKind::Branch)
+                .map(|(k, &(r, _))| (Slot(k + 1), r + 1))
+                .collect();
+            self.jump_slots = Some(slots);
+        }
+        let mut g = 1.0_f64;
+        let mut good: Option<(Vec<f64>, Vec<f64>)> = None;
+        self.sol.copy_from_slice(anchor);
+        let mut a = anchor.to_vec();
+        let mut done = false;
+        for _ in 0..STAGES {
+            let mut mode = if good.is_some() {
+                InitMode::Float
+            } else {
+                InitMode::Pred
+            };
+            self.jump_stage = Some((g, a));
+            let r = self.ni_iter_mode(opts, &mut mode, STAGE_ITERS, 0.0, 1.0);
+            let (_, back) = self.jump_stage.take().expect("set above");
+            a = back;
+            match r {
+                Ok(iters) => {
+                    a.copy_from_slice(&self.sol);
+                    good = Some((self.sol.clone(), self.states.snapshot0()));
+                    if g < opts.gmin {
+                        done = true;
+                        break;
+                    }
+                    // The pseudo-step grows with the ease of the stage.
+                    if iters <= 3 {
+                        g /= 10.0;
+                    } else if iters <= 8 {
+                        g /= 2.0;
+                    }
+                }
+                Err(e @ Error::Singular(_)) => return Err(e),
+                Err(_) => {
+                    if let Some(e) = self.fatal_fault() {
+                        return Err(e);
+                    }
+                    match &good {
+                        Some((sol, st)) => {
+                            self.sol.copy_from_slice(sol);
+                            self.states.restore0(st);
+                        }
+                        None => self.sol.copy_from_slice(anchor),
+                    }
+                    // A shorter pseudo-step from the last stage.
+                    g *= 4.0;
+                    if g > 1e12 {
+                        return Ok(false);
+                    }
+                }
+            }
+        }
+        if !done {
+            return Ok(false);
+        }
+        match self.ni_iter(opts, InitMode::Float, opts.tran_iter_limit(), 0.0, 1.0) {
+            Ok(_) => Ok(true),
+            Err(e @ Error::Singular(_)) => Err(e),
+            Err(_) => Ok(false),
         }
     }
 

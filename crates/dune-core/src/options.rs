@@ -306,6 +306,15 @@ impl Options {
         self.compat == Compat::Dune
     }
 
+    /// Whether a transient timepoint that does not converge at the
+    /// minimum step is solved by pseudo-transient continuation before
+    /// the run gives up (`Engine::jump_solve`, issue #24): on under
+    /// [`Compat::Dune`], off under [`Compat::Spice3`], where the run
+    /// ends in "timestep too small" as in the 3f5.
+    pub(crate) fn tran_jump(&self) -> bool {
+        self.compat == Compat::Dune
+    }
+
     /// The Newton iteration limit of one transient timepoint. The
     /// 3f5 gives up at `ITL4` (10) and retries with a step eight
     /// times shorter; ngspice raises every `NIiter` limit below 100
