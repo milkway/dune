@@ -7,7 +7,9 @@
 #
 #   ./tools/preflight.sh            # HEAD
 #
-# Exits non-zero on the first failure. Uses its own target dir (the
+# Exits non-zero on the first failure: one command per line, because
+# `set -e` ignores a failure inside an `a && b && c` list unless it is
+# the last command of it. Uses its own target dir (the
 # shared one is unsafe across concurrent worktrees).
 set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -43,14 +45,27 @@ echo "== dependency licences"
 for m in Cargo.toml python/Cargo.toml r/src/rust/Cargo.toml; do
     cargo deny --all-features --manifest-path "$m" check licenses
 done
-echo "== fmt" && cargo +stable fmt --check
-echo "== clippy" && cargo +stable clippy --all-targets -- -D warnings
-echo "== clippy (parallel)" && cargo +stable clippy -p dune-core --features parallel --all-targets -- -D warnings
-echo "== test" && cargo +stable test --workspace
-echo "== without bsim" && cargo +stable clippy -p dune-core --no-default-features --features solver-faer --all-targets -- -D warnings && cargo +stable test -q -p dune-core --no-default-features --features solver-faer --lib --test no_bsim
-echo "== parallel bit-identity" && cargo +stable test -p dune-core --features parallel --release --lib --test parload
-echo "== oracle" && cargo +stable run -q -p dune-oracle -- --ci
-echo "== accuracy" && cargo +stable run -q -p dune-oracle --release -- --accuracy
-echo "== sparse backend" && cargo +stable clippy -p dune-core --features solver-xingo --all-targets -- -D warnings && cargo +stable test -q -p dune-core --features solver-xingo --release && cargo +stable run -q -p dune-oracle --release --features dune-core/solver-xingo -- --ci
-echo "== wasm" && cargo +stable clippy -p dune-wasm --target wasm32-unknown-unknown -- -D warnings
+echo "== fmt"
+cargo +stable fmt --check
+echo "== clippy"
+cargo +stable clippy --all-targets -- -D warnings
+echo "== clippy (parallel)"
+cargo +stable clippy -p dune-core --features parallel --all-targets -- -D warnings
+echo "== test"
+cargo +stable test --workspace
+echo "== without bsim"
+cargo +stable clippy -p dune-core --no-default-features --features solver-faer --all-targets -- -D warnings
+cargo +stable test -q -p dune-core --no-default-features --features solver-faer --lib --test no_bsim
+echo "== parallel bit-identity"
+cargo +stable test -p dune-core --features parallel --release --lib --test parload
+echo "== oracle"
+cargo +stable run -q -p dune-oracle -- --ci
+echo "== accuracy"
+cargo +stable run -q -p dune-oracle --release -- --accuracy
+echo "== sparse backend"
+cargo +stable clippy -p dune-core --features solver-xingo --all-targets -- -D warnings
+cargo +stable test -q -p dune-core --features solver-xingo --release
+cargo +stable run -q -p dune-oracle --release --features dune-core/solver-xingo -- --ci
+echo "== wasm"
+cargo +stable clippy -p dune-wasm --target wasm32-unknown-unknown -- -D warnings
 echo "== preflight: tudo verde (falta só o x86_64 do CI)"
