@@ -1,5 +1,16 @@
 # spice (development version)
 
+* **A transient no longer dies at a jump that Newton cannot find.** In
+  a circuit that flips with no charge storage behind the flip (a
+  multivibrator of BJTs with no capacitance in the model), the
+  solution next to the last timepoint stops existing at the flip, and
+  the previous release crossed it only when a Newton iterate happened
+  to land on the other branch. With a zero-volt current probe on a
+  transistor pin it never did, and the run ended in "timestep too
+  small" (ngspice ends the same way). Such a timepoint is now solved
+  by pseudo-transient continuation, the path the stray capacitances of
+  the real circuit would follow, in zero simulated time.
+  `compat=spice3` keeps the SPICE3f5 behaviour.
 * **A transient no longer dies at a jump that ngspice crosses.** A
   circuit that flips with no charge storage behind the flip (a
   multivibrator of BJTs with no capacitance in the model) has no nearby
