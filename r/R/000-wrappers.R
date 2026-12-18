@@ -64,19 +64,22 @@ NULL
 #' Extract the netlist of a figure (`spice_pic()`): `src` is a path
 #' when `is_path`, figure text otherwise (with its includes as
 #' parallel name/text vectors); `snap` is `numeric(0)` for the
-#' default. Returns `list(ok, netlist, source, diagnostics,
+#' default; `m4` says the figure is m4 text, with m4's `-I`
+#' directories, the files read before the figure and its `-D`
+#' definitions as parallel name/value vectors. Returns `list(ok, netlist, source, diagnostics,
 #' include_names, include_texts, map)` or `list(ok = FALSE, kind,
 #' message, diagnostics)`.
 #' @noRd
-`ffi_pic_extract` <- function(`src`, `is_path`, `include_names`, `include_texts`, `snap`) {
-  .Call(savvy_ffi_pic_extract__impl, `src`, `is_path`, `include_names`, `include_texts`, `snap`)
+`ffi_pic_extract` <- function(`src`, `is_path`, `include_names`, `include_texts`, `snap`, `m4`, `m4_dirs`, `m4_inputs`, `m4_define_names`, `m4_define_values`) {
+  .Call(savvy_ffi_pic_extract__impl, `src`, `is_path`, `include_names`, `include_texts`, `snap`, `m4`, `m4_dirs`, `m4_inputs`, `m4_define_names`, `m4_define_values`)
 }
 
 #' Render a figure to SVG (`spice_pic_svg()`): `src` as in
-#' `ffi_pic_extract`. Returns `list(ok, svg)` or the failure list.
+#' `ffi_pic_extract`, and the `m4` arguments too. Returns
+#' `list(ok, svg)` or the failure list.
 #' @noRd
-`ffi_pic_svg` <- function(`src`, `is_path`) {
-  .Call(savvy_ffi_pic_svg__impl, `src`, `is_path`)
+`ffi_pic_svg` <- function(`src`, `is_path`, `m4`, `m4_dirs`, `m4_inputs`, `m4_define_names`, `m4_define_values`) {
+  .Call(savvy_ffi_pic_svg__impl, `src`, `is_path`, `m4`, `m4_dirs`, `m4_inputs`, `m4_define_names`, `m4_define_values`)
 }
 
 #' Whether this build typesets `$...$` figure labels (the `texlabels`

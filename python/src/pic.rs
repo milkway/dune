@@ -175,6 +175,34 @@ fn includes_near(netlist: &str, dir: &Path) -> BTreeMap<String, String> {
     loader.seen
 }
 
+/// `m4` of the figure functions: the figure is m4 text, expanded by
+/// the built-in m4 (rm4) before pic reads it. As on the command line
+/// (`dune pic --m4`), m4 reads the files the figure includes and
+/// `include(libspice.m4)` finds dune's own copy; it runs no command.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct M4Arg {
+    /// m4's `-I`.
+    pub include_dirs: Vec<String>,
+    /// Files read before the figure (`svg.m4`).
+    pub inputs: Vec<String>,
+    /// m4's `-D`.
+    pub defines: Vec<(String, String)>,
+}
+
+impl M4Arg {
+    fn options(&self, name: Option<&str>) -> dune_pic::M4Options {
+        dune_pic::M4Options {
+            include_dirs: self.include_dirs.clone(),
+            files: vec![("libspice.m4".into(), dune_pic::m4::LIBSPICE_M4.into())],
+            inputs: self.inputs.clone(),
+            defines: self.defines.clone(),
+            source_name: name.map(str::to_string),
+            call_limit: 0,
+            read_disk: true,
+        }
+    }
+}
+
 fn options(snap: Option<f64>) -> Result<ExtractOptions<'static>, PicFailure> {
     let mut opts = ExtractOptions::default();
     if let Some(snap) = snap {
@@ -197,11 +225,20 @@ fn read(path: &Path) -> Result<String, PicFailure> {
 /// Extract the netlist of a figure (`dune_pic::extract`, embedded
 /// prelude). Extraction diagnostics, errors included, come back in
 /// [`PicOut::diagnostics`]; only a figure that yields no netlist fails.
-pub fn extract(source: PicSource<'_>, snap: Option<f64>) -> Result<PicOut, PicFailure> {
+pub fn extract(
+    source: PicSource<'_>,
+    snap: Option<f64>,
+    m4: Option<&M4Arg>,
+) -> Result<PicOut, PicFailure> {
     let opts = options(snap)?;
     let (text, name) = match &source {
         PicSource::Path(p) => (read(p)?, Some(p.display().to_string())),
         PicSource::Text { text, .. } => (text.to_string(), None),
+    };
+    let m4 = m4.map(|m| m.options(name.as_deref()));
+    let opts = ExtractOptions {
+        m4: m4.as_ref(),
+        ..opts
     };
     let ex = dune_pic::extract(&text, &opts).map_err(|e| PicFailure::pic(e, name.as_deref()))?;
     let includes = match source {
@@ -222,14 +259,18 @@ pub fn extract(source: PicSource<'_>, snap: Option<f64>) -> Result<PicOut, PicFa
 /// With the `texlabels` feature (default) rpic's RaTeX math renderer
 /// is registered first, so `$...$` labels of a `texlabels = 1` figure
 /// come out typeset, as in `dune pic --svg`.
-pub fn render(source: PicSource<'_>) -> Result<String, PicFailure> {
+pub fn render(source: PicSource<'_>, m4: Option<&M4Arg>) -> Result<String, PicFailure> {
     register_math();
     let (text, name) = match &source {
         PicSource::Path(p) => (read(p)?, Some(p.display().to_string())),
         PicSource::Text { text, .. } => (text.to_string(), None),
     };
-    dune_pic::render_svg(&text, &ExtractOptions::default())
-        .map_err(|e| PicFailure::pic(e, name.as_deref()))
+    let m4 = m4.map(|m| m.options(name.as_deref()));
+    let opts = ExtractOptions {
+        m4: m4.as_ref(),
+        ..Default::default()
+    };
+    dune_pic::render_svg(&text, &opts).map_err(|e| PicFailure::pic(e, name.as_deref()))
 }
 
 /// rpic's math hook is process-wide and first-call-wins (a
@@ -256,7 +297,7 @@ mod tests {
 
     #[test]
     fn figure_file_reads_its_includes() {
-        let out = extract(PicSource::Path(&corpus("opamp.pic")), None).unwrap();
+        let out = extract(PicSource::Path(&corpus("opamp.pic")), None, None).unwrap();
         assert!(out.diagnostics.is_empty());
         assert_eq!(
             out.includes.keys().collect::<Vec<_>>(),
@@ -275,6 +316,7 @@ mod tests {
                 includes: &empty,
             },
             None,
+            None,
         )
         .err()
         .unwrap();
@@ -292,15 +334,19 @@ mod tests {
                 includes: &empty,
             },
             None,
+            None,
         )
         .err()
         .unwrap();
         assert_eq!((e.kind, e.diagnostics[0].kind), ("pic", "not-marked"));
         // ...but it renders.
-        let svg = render(PicSource::Text {
-            text: ".PS\nbox\n.PE\n",
-            includes: &empty,
-        })
+        let svg = render(
+            PicSource::Text {
+                text: ".PS\nbox\n.PE\n",
+                includes: &empty,
+            },
+            None,
+        )
         .unwrap();
         assert!(svg.contains("<svg"));
     }
@@ -312,6 +358,44 @@ mod tests {
             text: "",
             includes: &empty,
         };
-        assert_eq!(extract(src, Some(-1.0)).err().unwrap().kind, "options");
+        assert_eq!(
+            extract(src, Some(-1.0), None).err().unwrap().kind,
+            "options"
+        );
+    }
+
+    #[test]
+    fn a_figure_in_m4_is_expanded_first() {
+        let empty = BTreeMap::new();
+        let src = ".PS\ndefine(`pair', `R$1: resistor($2, $3, VALUE)')dnl\nspice = 1\n\
+                   V1: vsource((0,1), (0,0), DC 1)\npair(1, `(0,1)', `(1,1)')\n\
+                   pair(2, `(1,1)', `(1,0)')\nline from (0,0) to (1,0)\nground((0.5,0))\n.PE\n";
+        let text = PicSource::Text {
+            text: src,
+            includes: &empty,
+        };
+        let m4 = M4Arg {
+            defines: vec![("VALUE".into(), "2k".into())],
+            ..Default::default()
+        };
+        let out = extract(text, None, Some(&m4)).unwrap();
+        assert!(out.diagnostics.is_empty(), "{:?}", out.diagnostics);
+        assert!(out.netlist.contains("R1 n1 n2 2k\nR2 n2 0 2k\n"));
+        // V1's line is untouched by m4: its value keeps its place (line 4)
+        let v1 = out.map.elements[0].value.as_ref().unwrap();
+        assert_eq!((v1.span.line, v1.text.as_str()), (4, "DC 1"));
+        // the source kept is the m4 text, and it renders with m4 too
+        assert_eq!(out.source, src);
+        let text = PicSource::Text {
+            text: src,
+            includes: &empty,
+        };
+        assert!(render(text, Some(&m4)).unwrap().contains("<svg"));
+        // without m4 the same text is not pic
+        let text = PicSource::Text {
+            text: src,
+            includes: &empty,
+        };
+        assert_eq!(extract(text, None, None).err().unwrap().kind, "pic");
     }
 }

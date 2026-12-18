@@ -4,7 +4,7 @@
 \alias{spice_pic}
 \title{Extract the netlist of a pic figure}
 \usage{
-spice_pic(src, snap = NULL, includes = NULL)
+spice_pic(src, snap = NULL, includes = NULL, m4 = FALSE)
 }
 \arguments{
 \item{src}{The figure: the path to a \code{.pic} file, or the figure text
@@ -23,6 +23,17 @@ the file's text. A figure given as a path reads its \code{.include} files
 from disk, relative to the figure's own directory (as
 \verb{dune pic --run} does), at extraction time, and must leave
 \code{includes} as \code{NULL}.}
+
+\item{m4}{\code{FALSE} (the default: the figure is pic), or the figure is
+m4 text, expanded by the built-in m4 before pic reads it: \code{TRUE}, or
+a named list with any of \code{include_dirs} (m4's \code{-I}, a character
+vector), \code{inputs} (files read before the figure, such as
+Circuit_macros' \code{svg.m4}) and \code{defines} (m4's \code{-D}, a named list or
+named character vector). m4 reads the files the figure includes, as
+the \code{m4} command would, and \code{include(libspice.m4)} finds dune's own
+copy; it runs no command. Positions in the result are positions of
+the figure as written; a column, and the range of a value, hold
+only on a line m4 left untouched.}
 }
 \value{
 A \code{spice_pic}: a list with
@@ -66,7 +77,9 @@ origin; the point \verb{(x, y)} is at SVG user units
 \item \code{includes}: the \code{.include} files the netlist reads, as a named
 character vector (path as written on the card = text);
 \item \code{source}: the figure text;
-\item \code{path}: the figure's path, or \code{NA} for figure text.
+\item \code{path}: the figure's path, or \code{NA} for figure text;
+\item \code{m4}: the \code{m4} argument, or \code{FALSE} for a figure that is pic
+(\code{\link[=spice_pic_svg]{spice_pic_svg()}} uses it again).
 }
 }
 \description{
@@ -95,8 +108,9 @@ rejected it (a syntax error, an unknown label, ...) or it is not
 marked \code{spice = 1}. The message carries the figure's \code{line:col}; the
 condition's fields \code{line} and \code{column} hold them (\code{NA} when there is
 no position), and \code{diagnostics} holds the one diagnostic, of kind
-\code{"compile"} or \code{"not-marked"}. An unreadable figure file is a
-\code{spice_error_io}, a bad \code{snap} a \code{spice_error_input}.
+\code{"compile"} or \code{"not-marked"} (a figure m4 cannot expand is a
+\code{"compile"} whose message is m4's own). An unreadable figure file is a
+\code{spice_error_io}, a bad \code{snap} or \code{m4} a \code{spice_error_input}.
 }
 
 \section{Mirror of the Python package}{

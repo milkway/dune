@@ -364,6 +364,8 @@ class PicExtraction:
             extraction, or the ``includes`` given with figure text.
         source: The figure text (what :func:`render` draws).
         path: The figure file, or ``None`` for figure text.
+        m4: The ``m4`` argument the figure was extracted with, or ``None``
+            for a figure that is pic; :func:`render` uses it again.
     """
 
     netlist: str
@@ -372,6 +374,7 @@ class PicExtraction:
     includes: Mapping[str, str]
     source: str
     path: str | None
+    m4: bool | Mapping[str, object] | None = None
 
     def __repr__(self) -> str:
         n_err = sum(d.severity == "error" for d in self.diagnostics)
@@ -381,6 +384,39 @@ class PicExtraction:
             f"<PicExtraction of {what}: {len(self.map.elements)} elements, "
             f"{len(self.map.nets)} named nets, {n_err} errors, {n_warn} warnings>"
         )
+
+
+_M4_KEYS = ("include_dirs", "inputs", "defines")
+
+
+def _m4_arg(
+    m4: bool | Mapping[str, object] | None,
+) -> tuple[list[str], list[str], list[tuple[str, str]]] | None:
+    """The ``m4`` argument as the native functions take it."""
+    if m4 is None or m4 is False:
+        return None
+    if m4 is True:
+        return [], [], []
+    if not isinstance(m4, Mapping):
+        raise ValueError("m4 must be True, False, None or a mapping")
+    unknown = sorted(set(m4) - set(_M4_KEYS))
+    if unknown:
+        raise ValueError(f"unknown m4 key {unknown[0]!r}; the keys are {', '.join(_M4_KEYS)}")
+
+    def names(key: str) -> list[str]:
+        value = m4.get(key, ())
+        if isinstance(value, (str, os.PathLike)):
+            raise ValueError(f"m4[{key!r}] must be a sequence of names, not one name")
+        return [os.fspath(v) for v in value]  # type: ignore[union-attr]
+
+    defines = m4.get("defines", {})
+    if not isinstance(defines, Mapping):
+        raise ValueError("m4['defines'] must be a mapping of macro names to values")
+    return (
+        names("include_dirs"),
+        names("inputs"),
+        [(str(k), str(v)) for k, v in defines.items()],
+    )
 
 
 def _figure_source(
@@ -425,6 +461,7 @@ def extract(
     *,
     snap: float | None = None,
     includes: Mapping[str, str] | None = None,
+    m4: bool | Mapping[str, object] | None = None,
 ) -> PicExtraction:
     """Extract the SPICE3 netlist of a pic figure.
 
@@ -439,6 +476,15 @@ def extract(
             :func:`spice.simulate`). A figure file reads them from disk,
             relative to the figure's directory (as ``dune pic --run`` does),
             at extraction time; ``includes`` is not allowed with one.
+        m4: The figure is m4 text: expand it with the built-in m4 before pic
+            reads it. ``True``, or a mapping with any of ``include_dirs``
+            (m4's ``-I``), ``inputs`` (files read before the figure, such as
+            Circuit_macros' ``svg.m4``) and ``defines`` (m4's ``-D``, a
+            mapping). m4 reads the files the figure includes, as the ``m4``
+            command would, and ``include(libspice.m4)`` finds dune's own
+            copy; it runs no command. Positions in the result are positions
+            of the figure as written; a column, and the range of a value,
+            hold only on a line m4 left untouched.
 
     Returns:
         The netlist, its diagnostics, the overlay map and the includes.
@@ -446,13 +492,14 @@ def extract(
 
     Raises:
         PicError: rpic rejects the figure, or it is not marked ``spice = 1``.
-        ValueError: a bad ``snap``; ``includes`` with a figure file.
+        ValueError: a bad ``snap`` or ``m4``; ``includes`` with a figure file.
         OSError: the figure file cannot be read.
     """
     text, path = _figure_source(src, includes)
+    m4_native = _m4_arg(m4)
     try:
         native = _spice._pic_extract(
-            text, path, None if includes is None else dict(includes), snap
+            text, path, None if includes is None else dict(includes), snap, m4_native
         )
     except _spice.NativeError as e:
         raise _raise_native(e) from None
@@ -463,10 +510,15 @@ def extract(
         includes=dict(native["includes"]),
         source=native["source"],
         path=path,
+        m4=m4 if m4_native is not None else None,
     )
 
 
-def render(src: str | os.PathLike[str] | PicExtraction) -> str:
+def render(
+    src: str | os.PathLike[str] | PicExtraction,
+    *,
+    m4: bool | Mapping[str, object] | None = None,
+) -> str:
     """Draw a figure as SVG: the drawing :attr:`PicExtraction.map` refers to.
 
     The figure need not be marked ``spice = 1``, and one whose extraction has
@@ -478,6 +530,8 @@ def render(src: str | os.PathLike[str] | PicExtraction) -> str:
     Args:
         src: A :class:`PicExtraction` (its :attr:`~PicExtraction.source` is
             drawn), or the figure as for :func:`extract`.
+        m4: As for :func:`extract`. Not given, a :class:`PicExtraction` is
+            drawn with the ``m4`` it was extracted with.
 
     Returns:
         The SVG document.
@@ -490,10 +544,12 @@ def render(src: str | os.PathLike[str] | PicExtraction) -> str:
     path: str | None
     if isinstance(src, PicExtraction):
         text, path = src.source, None
+        if m4 is None:
+            m4 = src.m4
     else:
         text, path = _figure_source(src, None)
     try:
-        return _spice._pic_render(text, path)
+        return _spice._pic_render(text, path, _m4_arg(m4))
     except _spice.NativeError as e:
         raise _raise_native(e) from None
 

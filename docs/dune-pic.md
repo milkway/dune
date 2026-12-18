@@ -329,7 +329,13 @@ origin }` em `extractPic`/`simulatePic`/`renderPic`/sessão, e quem
 expande é o `@strategicprojects/rm4` do chamador (`expand(src, {
 synclines: true })`). Medido: ler as marcas custa 14 KB no wasm
 (3 682 965 → 3 697 304 B); embutir o rm4 custaria 164 KB. Python e R
-ainda não expõem as opções.
+expõem `m4`: `spice.pic.extract(fig, m4=True)` e
+`spice_pic(fig, m4 = TRUE)`, ou um mapa/lista com `include_dirs`,
+`inputs` e `defines`; o resultado guarda o argumento e
+`render`/`spice_pic_svg()` o reusam. Como na linha de comando, o m4
+lê do disco os arquivos que a figura inclui, `include(libspice.m4)`
+acha a cópia do dune e nenhum comando roda. Um erro fatal do m4 é um
+erro de compilação com o texto do próprio m4.
 
 Regras:
 

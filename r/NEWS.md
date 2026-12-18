@@ -1,5 +1,16 @@
 # spice (development version)
 
+* **Figures written in m4.** `spice_pic(fig, m4 = TRUE)` expands the
+  figure with a built-in m4 before pic reads it; `m4` also takes a list
+  with `include_dirs` (m4's `-I`), `inputs` (files read before the
+  figure, such as Circuit_macros' `svg.m4`) and `defines` (`-D`).
+  `include(libspice.m4)` gives the `spice_*` macros that make a
+  Circuit_macros element an element of the deck. Positions are those of
+  the figure as written; a column, and the range of a value, hold only
+  on a line m4 left untouched. The result keeps the argument in `$m4`
+  and `spice_pic_svg()` uses it again. m4 reads the files the figure
+  includes and runs no command.
+
 * **A transient no longer dies at a jump that Newton cannot find.** In
   a circuit that flips with no charge storage behind the flip (a
   multivibrator of BJTs with no capacitance in the model), the

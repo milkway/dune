@@ -96,6 +96,11 @@ def _pic_extract(
     path: str | Path | None,
     includes: dict[str, str] | None,
     snap: float | None = None,
+    m4: tuple[list[str], list[str], list[tuple[str, str]]] | None = None,
 ) -> dict[str, Any]: ...
 
-def _pic_render(text: str | None, path: str | Path | None) -> str: ...
+def _pic_render(
+    text: str | None,
+    path: str | Path | None,
+    m4: tuple[list[str], list[str], list[tuple[str, str]]] | None = None,
+) -> str: ...

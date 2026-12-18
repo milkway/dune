@@ -54,13 +54,13 @@ SEXP savvy_ffi_option_names__impl(void) {
     return handle_result(res);
 }
 
-SEXP savvy_ffi_pic_extract__impl(SEXP c_arg__src, SEXP c_arg__is_path, SEXP c_arg__include_names, SEXP c_arg__include_texts, SEXP c_arg__snap) {
-    SEXP res = savvy_ffi_pic_extract__ffi(c_arg__src, c_arg__is_path, c_arg__include_names, c_arg__include_texts, c_arg__snap);
+SEXP savvy_ffi_pic_extract__impl(SEXP c_arg__src, SEXP c_arg__is_path, SEXP c_arg__include_names, SEXP c_arg__include_texts, SEXP c_arg__snap, SEXP c_arg__m4, SEXP c_arg__m4_dirs, SEXP c_arg__m4_inputs, SEXP c_arg__m4_define_names, SEXP c_arg__m4_define_values) {
+    SEXP res = savvy_ffi_pic_extract__ffi(c_arg__src, c_arg__is_path, c_arg__include_names, c_arg__include_texts, c_arg__snap, c_arg__m4, c_arg__m4_dirs, c_arg__m4_inputs, c_arg__m4_define_names, c_arg__m4_define_values);
     return handle_result(res);
 }
 
-SEXP savvy_ffi_pic_svg__impl(SEXP c_arg__src, SEXP c_arg__is_path) {
-    SEXP res = savvy_ffi_pic_svg__ffi(c_arg__src, c_arg__is_path);
+SEXP savvy_ffi_pic_svg__impl(SEXP c_arg__src, SEXP c_arg__is_path, SEXP c_arg__m4, SEXP c_arg__m4_dirs, SEXP c_arg__m4_inputs, SEXP c_arg__m4_define_names, SEXP c_arg__m4_define_values) {
+    SEXP res = savvy_ffi_pic_svg__ffi(c_arg__src, c_arg__is_path, c_arg__m4, c_arg__m4_dirs, c_arg__m4_inputs, c_arg__m4_define_names, c_arg__m4_define_values);
     return handle_result(res);
 }
 
@@ -169,8 +169,8 @@ static const R_CallMethodDef CallEntries[] = {
     {"savvy_ffi_fourier__impl", (DL_FUNC) &savvy_ffi_fourier__impl, 8},
     {"savvy_ffi_measure__impl", (DL_FUNC) &savvy_ffi_measure__impl, 4},
     {"savvy_ffi_option_names__impl", (DL_FUNC) &savvy_ffi_option_names__impl, 0},
-    {"savvy_ffi_pic_extract__impl", (DL_FUNC) &savvy_ffi_pic_extract__impl, 5},
-    {"savvy_ffi_pic_svg__impl", (DL_FUNC) &savvy_ffi_pic_svg__impl, 2},
+    {"savvy_ffi_pic_extract__impl", (DL_FUNC) &savvy_ffi_pic_extract__impl, 10},
+    {"savvy_ffi_pic_svg__impl", (DL_FUNC) &savvy_ffi_pic_svg__impl, 7},
     {"savvy_ffi_pic_texlabels__impl", (DL_FUNC) &savvy_ffi_pic_texlabels__impl, 0},
     {"savvy_ffi_pss_deck__impl", (DL_FUNC) &savvy_ffi_pss_deck__impl, 16},
     {"savvy_ffi_read_raw__impl", (DL_FUNC) &savvy_ffi_read_raw__impl, 1},

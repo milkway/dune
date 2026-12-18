@@ -241,3 +241,55 @@ def test_bad_arguments(corpus: Path, tmp_path: Path) -> None:
         spice.pic.extract(42)  # type: ignore[arg-type]
     assert isinstance(spice.pic.extract(rc), PicExtraction)
     assert "3 elements" in repr(spice.pic.extract(rc))
+
+
+M4_FIGURE = """\
+.PS
+include(`parts.m4')dnl
+spice = 1
+V1: vsource((0,1), (0,0), DC 10)
+pair(1, `(0,1)', `(1,1)')
+pair(2, `(1,1)', `(1,0)')
+line from (0,0) to (1,0)
+ground((0.5,0))
+.op
+.PE
+"""
+
+
+def test_a_figure_written_in_m4(tmp_path: Path) -> None:
+    lib = tmp_path / "lib"
+    lib.mkdir()
+    (lib / "parts.m4").write_text("define(`pair', `R$1: resistor($2, $3, VALUE)')dnl\n")
+    m4 = {"include_dirs": [lib], "defines": {"VALUE": "1k"}}
+    ex = spice.pic.extract(M4_FIGURE, m4=m4)
+    assert ex.diagnostics == ()
+    assert "R1 n1 n2 1k\nR2 n2 0 1k\n" in ex.netlist
+    # V1's line is untouched by m4: its value keeps its place in the source
+    v1 = ex.map.elements[0].value
+    assert v1 is not None and (v1.span.line, v1.text) == (4, "DC 10")
+    assert ex.map.elements[1].value is None
+    # the extraction remembers how it was read: render and simulate follow
+    assert ex.source == M4_FIGURE and ex.m4 == m4
+    assert spice.pic.render(ex).startswith("<svg")
+    op = spice.simulate(ex)[0]
+    assert math.isclose(float(op.column("v(n2)")[0]), 5.0, rel_tol=1e-9)
+    # a figure file, the same way
+    fig = tmp_path / "fig.m4"
+    fig.write_text(M4_FIGURE)
+    assert spice.pic.extract(fig, m4=m4).netlist == ex.netlist
+
+
+def test_m4_errors_name_the_line_of_the_figure(tmp_path: Path) -> None:
+    # nothing to include: m4 fails on line 2
+    with pytest.raises(PicError) as e:
+        spice.pic.extract(M4_FIGURE, m4=True)
+    assert e.value.line == 2
+    assert e.value.pic_diagnostics[0].message.startswith("m4:")
+    # without m4 the text is not pic
+    with pytest.raises(PicError):
+        spice.pic.extract(M4_FIGURE)
+    for bad in ({"shell": True}, {"include_dirs": "lib"}, {"defines": ["X"]}, 3):
+        with pytest.raises(ValueError):
+            spice.pic.extract(M4_FIGURE, m4=bad)  # type: ignore[arg-type]
+    assert spice.pic.extract(GAP_FIGURE, m4=False).m4 is None

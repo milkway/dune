@@ -5,13 +5,17 @@
 \alias{spice_pic_texlabels}
 \title{Draw a pic figure as SVG}
 \usage{
-spice_pic_svg(x)
+spice_pic_svg(x, m4 = NULL)
 
 spice_pic_texlabels()
 }
 \arguments{
 \item{x}{The figure: a \code{spice_pic} (its \code{source} is drawn), a path to a
 \code{.pic} file or the figure text, as in \code{\link[=spice_pic]{spice_pic()}}.}
+
+\item{m4}{As in \code{\link[=spice_pic]{spice_pic()}}. \code{NULL} (the default) draws a
+\code{spice_pic} with the \code{m4} it was extracted with, and anything else
+as pic.}
 }
 \value{
 The SVG document, a single string.
