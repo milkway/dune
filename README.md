@@ -144,6 +144,23 @@ run.plots[0].df()   # polars DataFrame: time, v(in), v(out)…
 | `corpus/` | SPICE3f5 sources (the reference), test decks, ngspice goldens |
 | `site/` | The website and examples gallery |
 
+## Philosophy
+
+Dune follows the Unix way of building software, as Brian Kernighan tells
+it in *UNIX: A History and a Memoir*:
+
+- **One thing.** A deck in, numbers out. `dune-core` is the only place
+  where circuits are solved; drawing is [rpic](https://rpic.dev)'s job.
+- **Output another program can read.** SPICE's own formats in and out:
+  decks as they are, rawfiles the existing tools open, data frames in
+  Python and R.
+- **Text.** A netlist, and a schematic in pic, are files you can read,
+  `diff` and generate.
+- **Compatibility.** SPICE3f5 is the contract and ngspice the reference,
+  compared circuit by circuit; every chosen difference is written down.
+
+More in [PHILOSOPHY.md](PHILOSOPHY.md).
+
 ## Credits and lineage
 
 Dune exists because of the work of others, and is derived from it:
