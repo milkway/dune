@@ -413,6 +413,9 @@ no bloco, então se posiciona como o próprio elemento:
 | `spice_mos4(M1, modelo…, elem)` | idem, com terminal `B` | `D G S B` |
 | `spice_jfet(J1, modelo, elem)` | `j_fet` | `D G S` |
 | `spice_opamp(X1, subckt, elem[, R])` | `opamp` | `Inp Inm Out` |
+| `spice_sub(X1, subckt, elem, t1, …, tN)` | qualquer bloco (`thyristor`, `Darlington`, `igbt`, `potentiometer`, `relay`) | `P1 … PN`: os terminais que o elemento nomeia, na ordem do `.subckt` (até 7) |
+| `spice_sub2(X1, subckt, elem)` | qualquer um de dois terminais (`xtal`) | `P1` (início) `P2` |
+| `spice_tline(T1, valor, elem, ref1, ref2)` | `tline`, `delay` | `P1 N1 P2 N2`: o traço é o condutor, `ref1`/`ref2` os retornos |
 | `spice_ground` | `ground` | nó 0 |
 
 ```
@@ -438,6 +441,24 @@ O que se aprendeu:
 `Cp` e `Cn` são posições da figura (o + e o − da tensão que controla).
 O que é controlado por corrente (F, H, W) usa `spice_elem`: o valor
 nomeia a fonte V de controle (`spice_elem(F1, Vsense 50, ...)`).
+
+**Subcircuitos.** `spice_sub` e `spice_sub2` servem o elemento que o
+SPICE não tem como dispositivo: o cartão é um `X` e o corpo vem de um
+arquivo. O dune leva `libspice.sub` (`dune_pic::LIBSPICE_SUB`,
+`dune pic --libspice-sub`), com `sp_scr`, `sp_darlington`, `sp_igbt`,
+`sp_xtal`, `sp_pot` e `sp_relay`; a figura diz `.include libspice.sub`
+(dentro de `spice_cards`) e o `dune pic --run` acha a cópia do dune
+quando não há arquivo com esse nome ao lado da figura. Parâmetros vão
+depois do nome (`sp_pot k=0.3`). São modelos de livro-texto, com
+números redondos, para a figura rodar; uma peça real usa o modelo do
+fabricante, num arquivo do usuário.
+
+O nome de um subcircuito não pode ser o de uma macro do Circuit_macros
+(`scr`, `igbt`, `xtal`, `relay`): o m4 o expandiria no argumento. Daí
+o prefixo `sp_`.
+
+O que cada elemento do Circuit_macros é para o dune está em
+[`circuit-macros-elementos.md`](circuit-macros-elementos.md).
 
 **Transformador.** `spice_xfmr` gera três cartões: o primário (de `P1`
 a `P2` do elemento: `L1.P`, `L1.N`), o secundário (`S1` a `S2`: `L2.P`,

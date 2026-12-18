@@ -81,6 +81,13 @@ use crate::connect::{Pt, UnionFind, join_geometry};
 /// carries it).
 pub const PRELUDE: &str = include_str!("spice.pic");
 
+/// `libspice.sub`: subcircuits for elements a figure draws and SPICE
+/// has no device for (thyristor, Darlington pair, IGBT, crystal,
+/// potentiometer, relay). A figure reads it with `.include
+/// libspice.sub`; an embedder serves it to the deck reader by that
+/// name, as `dune pic --run` does.
+pub const LIBSPICE_SUB: &str = include_str!("libspice.sub");
+
 /// Default snap tolerance, in pic inches (PLAN §2.5).
 pub const DEFAULT_SNAP: f64 = 1e-3;
 
