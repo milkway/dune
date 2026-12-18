@@ -179,6 +179,7 @@ dependencies = [
 name = "dune-pic"
 version = "0.8.3"
 dependencies = [
+ "rm4",
  "rpic-core",
  "thiserror 2.0.21",
 ]
@@ -988,6 +989,12 @@ name = "regex-syntax"
 version = "0.8.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d6f6ff9a378485b298a5286656da665ba74413d36db0979633275d2e708145d4"
+
+[[package]]
+name = "rm4"
+version = "0.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c4ccbc797b05ce6b14196959d9177f04c3cb6680e94fabffb1d8b3b2ea021d95"
 
 [[package]]
 name = "roxmltree"

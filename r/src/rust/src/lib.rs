@@ -1133,22 +1133,57 @@ fn pic_failure_list(f: &pic::PicFailure) -> savvy::Result<Sexp> {
     Ok(out.into())
 }
 
+/// The `m4` argument of the figure functions, from R: `None` when
+/// `on` is false (the figure is pic).
+fn m4_arg(
+    on: bool,
+    dirs: &StringSexp,
+    inputs: &StringSexp,
+    define_names: &StringSexp,
+    define_values: &StringSexp,
+) -> Option<pic::M4Arg> {
+    on.then(|| pic::M4Arg {
+        include_dirs: dirs.iter().map(str::to_string).collect(),
+        inputs: inputs.iter().map(str::to_string).collect(),
+        defines: define_names
+            .iter()
+            .zip(define_values.iter())
+            .map(|(k, v)| (k.to_string(), v.to_string()))
+            .collect(),
+    })
+}
+
 /// Extract the netlist of a figure (`spice_pic()`): `src` is a path
 /// when `is_path`, figure text otherwise (with its includes as
 /// parallel name/text vectors); `snap` is `numeric(0)` for the
-/// default. Returns `list(ok, netlist, source, diagnostics,
+/// default; `m4` says the figure is m4 text, with m4's `-I`
+/// directories, the files read before the figure and its `-D`
+/// definitions as parallel name/value vectors. Returns `list(ok, netlist, source, diagnostics,
 /// include_names, include_texts, map)` or `list(ok = FALSE, kind,
 /// message, diagnostics)`.
 /// @noRd
 #[savvy]
+#[allow(clippy::too_many_arguments)]
 fn ffi_pic_extract(
     src: &str,
     is_path: bool,
     include_names: StringSexp,
     include_texts: StringSexp,
     snap: RealSexp,
+    m4: bool,
+    m4_dirs: StringSexp,
+    m4_inputs: StringSexp,
+    m4_define_names: StringSexp,
+    m4_define_values: StringSexp,
 ) -> savvy::Result<Sexp> {
     let includes = includes_map(&include_names, &include_texts);
+    let m4 = m4_arg(
+        m4,
+        &m4_dirs,
+        &m4_inputs,
+        &m4_define_names,
+        &m4_define_values,
+    );
     let source = if is_path {
         pic::PicSource::Path(Path::new(src))
     } else {
@@ -1157,7 +1192,7 @@ fn ffi_pic_extract(
             includes: &includes,
         }
     };
-    match pic::extract(source, snap.as_slice().first().copied()) {
+    match pic::extract(source, snap.as_slice().first().copied(), m4.as_ref()) {
         Ok(out) => {
             let mut l = OwnedListSexp::new(7, true)?;
             l.set_name_and_value(0, "ok", logical(true)?)?;
@@ -1174,11 +1209,27 @@ fn ffi_pic_extract(
 }
 
 /// Render a figure to SVG (`spice_pic_svg()`): `src` as in
-/// `ffi_pic_extract`. Returns `list(ok, svg)` or the failure list.
+/// `ffi_pic_extract`, and the `m4` arguments too. Returns
+/// `list(ok, svg)` or the failure list.
 /// @noRd
 #[savvy]
-fn ffi_pic_svg(src: &str, is_path: bool) -> savvy::Result<Sexp> {
+fn ffi_pic_svg(
+    src: &str,
+    is_path: bool,
+    m4: bool,
+    m4_dirs: StringSexp,
+    m4_inputs: StringSexp,
+    m4_define_names: StringSexp,
+    m4_define_values: StringSexp,
+) -> savvy::Result<Sexp> {
     let empty = BTreeMap::new();
+    let m4 = m4_arg(
+        m4,
+        &m4_dirs,
+        &m4_inputs,
+        &m4_define_names,
+        &m4_define_values,
+    );
     let source = if is_path {
         pic::PicSource::Path(Path::new(src))
     } else {
@@ -1187,7 +1238,7 @@ fn ffi_pic_svg(src: &str, is_path: bool) -> savvy::Result<Sexp> {
             includes: &empty,
         }
     };
-    match pic::render(source) {
+    match pic::render(source, m4.as_ref()) {
         Ok(svg) => {
             let mut l = OwnedListSexp::new(2, true)?;
             l.set_name_and_value(0, "ok", logical(true)?)?;

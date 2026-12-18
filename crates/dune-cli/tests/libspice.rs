@@ -1,0 +1,228 @@
+//! `libspice.m4` (issue #25, level B): a figure drawn with
+//! Circuit_macros, unchanged, gives a deck.
+//!
+//! These tests need Circuit_macros itself, which dune does not ship:
+//! they look in `$CIRCUIT_MACROS` and in TeX Live, and pass without
+//! testing anything when it is not there (as on CI).
+
+use std::path::PathBuf;
+use std::process::Command;
+
+fn circuit_macros() -> Option<PathBuf> {
+    let from_env = std::env::var_os("CIRCUIT_MACROS").map(PathBuf::from);
+    // asked for by name (CI does): it must be there, not skipped
+    if let Some(dir) = &from_env {
+        assert!(
+            dir.join("libcct.m4").is_file(),
+            "CIRCUIT_MACROS={} has no libcct.m4",
+            dir.display()
+        );
+    }
+    let texlive = (2020..=2030)
+        .rev()
+        .map(|y| format!("/usr/local/texlive/{y}/texmf-dist/doc/latex/circuit-macros"))
+        .map(PathBuf::from);
+    from_env
+        .into_iter()
+        .chain(texlive)
+        .find(|d| d.join("libcct.m4").is_file())
+}
+
+fn deck(figure: &str) -> Option<String> {
+    let Some(cm) = circuit_macros() else {
+        eprintln!("Circuit_macros not found: {figure} not tested");
+        return None;
+    };
+    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/cm");
+    let out = Command::new(env!("CARGO_BIN_EXE_dune"))
+        .current_dir(&dir)
+        .args(["pic", "--m4", "-I"])
+        .arg(&cm)
+        .args(["svg.m4", figure])
+        .output()
+        .unwrap();
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(out.status.success(), "{figure}: {err}");
+    assert!(err.is_empty(), "{figure}: {err}");
+    Some(String::from_utf8(out.stdout).unwrap())
+}
+
+#[test]
+fn an_rc_circuit_drawn_by_circuit_macros() {
+    let Some(deck) = deck("rc.m4") else { return };
+    assert_eq!(
+        deck,
+        "\
+* netlist extracted by dune-pic
+V1 n1 0 DC 0 AC 1
+R1 n1 Out 1k
+C1 Out 0 1u
+.ac dec 10 1 100k
+.print ac vm(Out)
+.end
+"
+    );
+}
+
+#[test]
+fn an_rlc_circuit_with_a_branch_and_a_diode() {
+    let Some(deck) = deck("rlc.m4") else { return };
+    assert_eq!(
+        deck,
+        "\
+* netlist extracted by dune-pic
+V1 n1 0 PULSE(0 5 0 1n 1n 1m 2m)
+L1 n1 n2 1m
+R1 n2 Out 10
+C1 Out 0 1u
+D1 Out 0 dmod
+.model dmod d
+.tran 10u 4m
+.end
+"
+    );
+}
+
+/// `dune pic --run` on `figure`; `None` without Circuit_macros.
+fn run(figure: &str) -> Option<String> {
+    let cm = circuit_macros()?;
+    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/cm");
+    let out = Command::new(env!("CARGO_BIN_EXE_dune"))
+        .current_dir(&dir)
+        .args(["pic", "--run", "--m4", "-I"])
+        .arg(&cm)
+        .args(["svg.m4", figure])
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{figure}: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    Some(String::from_utf8(out.stdout).unwrap())
+}
+
+/// The number after `name =` in an operating-point listing.
+fn op_value(listing: &str, name: &str) -> f64 {
+    listing
+        .lines()
+        .find_map(|l| l.trim().strip_prefix(name)?.trim().strip_prefix('='))
+        .unwrap_or_else(|| panic!("no {name} in\n{listing}"))
+        .trim()
+        .parse()
+        .unwrap()
+}
+
+/// The circuit simulates: at the corner frequency of R = 1k, C = 1u
+/// (159 Hz) the output is 1/sqrt(2) of the input.
+#[test]
+fn the_rc_circuit_runs() {
+    let Some(text) = run("rc.m4") else { return };
+    let row = text
+        .lines()
+        .find(|l| l.contains("1.584893e+02"))
+        .unwrap_or_else(|| panic!("{text}"));
+    let vm: f64 = row.split_whitespace().nth(2).unwrap().parse().unwrap();
+    assert!((vm - 0.7086).abs() < 1e-3, "{row}");
+}
+
+#[test]
+fn a_bipolar_transistor_has_its_pins_in_card_order() {
+    let Some(deck) = deck("ce.m4") else { return };
+    assert_eq!(
+        deck,
+        "\
+* netlist extracted by dune-pic
+Q1 Out n1 0 qn
+Rb n1 In 100k
+Vb In 0 DC 1
+Rc Out Vcc 1k
+Vs Vcc 0 DC 5
+.model qn npn(bf=100)
+.op
+.end
+"
+    );
+    // bf = 100: the collector current is a hundred times the base's
+    let op = run("ce.m4").unwrap();
+    let ratio = op_value(&op, "i(vs)") / op_value(&op, "i(vb)");
+    assert!((ratio - 100.0).abs() < 0.01, "{ratio}\n{op}");
+}
+
+#[test]
+fn a_cmos_inverter_inverts() {
+    let Some(deck) = deck("inv.m4") else { return };
+    assert!(
+        deck.contains(
+            "M1 Out In 0 0 nch W=1u L=1u\nM2 Out In Vdd Vdd pch W=2u L=1u\nV1 Vdd 0 DC 3.3\nV2 In 0 DC 0\n"
+        ),
+        "{deck}"
+    );
+    let sweep = run("inv.m4").unwrap();
+    let out_at = |index: &str| -> f64 {
+        let row = sweep
+            .lines()
+            .find(|l| l.split_whitespace().next() == Some(index))
+            .unwrap_or_else(|| panic!("{sweep}"));
+        row.split_whitespace().nth(2).unwrap().parse().unwrap()
+    };
+    assert!((out_at("0") - 3.3).abs() < 1e-3); // input 0: output high
+    assert!(out_at("33").abs() < 1e-3); // input 3.3: output low
+}
+
+#[test]
+fn an_opamp_is_a_subcircuit_with_its_inputs_in_order() {
+    let Some(deck) = deck("opamp.m4") else { return };
+    assert!(deck.contains("X1 0 Sum Out ideal\n"), "{deck}");
+    // an inverting amplifier of gain -10 with 0.1 V in
+    let op = run("opamp.m4").unwrap();
+    assert!((op_value(&op, "v(out)") + 1.0).abs() < 1e-3, "{op}");
+}
+
+#[test]
+fn coupled_windings_and_a_controlled_source() {
+    let Some(deck) = deck("xfmr.m4") else { return };
+    assert_eq!(
+        deck,
+        "\
+* netlist extracted by dune-pic
+L1 In 0 10m
+L2 Sec 0 40m
+K1 L1 L2 0.999
+V1 In 0 DC 0 AC 1
+R1 Sec 0 1k
+E1 Out 0 Sec 0 2
+R2 Out 0 1k
+.ac dec 1 1k 10k
+.print ac vm(Sec) vm(Out)
+.end
+"
+    );
+    // turns ratio sqrt(40m/10m) = 2 with k = 0.999, then a gain of 2
+    let ac = run("xfmr.m4").unwrap();
+    let row = ac
+        .lines()
+        .find(|l| l.contains("1.000000e+03"))
+        .unwrap_or_else(|| panic!("{ac}"));
+    let cols: Vec<f64> = row
+        .split_whitespace()
+        .skip(2)
+        .map(|v| v.parse().unwrap())
+        .collect();
+    assert!((cols[0] - 1.998).abs() < 1e-3, "{row}");
+    assert!((cols[1] - 3.996).abs() < 2e-3, "{row}");
+}
+
+/// `dune pic --libspice` writes the file a figure includes elsewhere.
+#[test]
+fn the_library_is_printed() {
+    let out = Command::new(env!("CARGO_BIN_EXE_dune"))
+        .args(["pic", "--libspice"])
+        .output()
+        .unwrap();
+    assert!(out.status.success());
+    assert_eq!(
+        String::from_utf8(out.stdout).unwrap(),
+        dune_pic::m4::LIBSPICE_M4
+    );
+}

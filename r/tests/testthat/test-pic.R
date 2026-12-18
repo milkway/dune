@@ -225,3 +225,52 @@ test_that("bad arguments", {
   expect_s3_class(spice_pic(rc), "spice_pic")
   expect_output(print(spice_pic(rc)), "3 elements")
 })
+
+m4_figure <- ".PS
+include(`parts.m4')dnl
+spice = 1
+V1: vsource((0,1), (0,0), DC 10)
+pair(1, `(0,1)', `(1,1)')
+pair(2, `(1,1)', `(1,0)')
+line from (0,0) to (1,0)
+ground((0.5,0))
+.op
+.PE
+"
+
+test_that("a figure written in m4", {
+  lib <- file.path(test_tempdir(), "lib")
+  dir.create(lib)
+  writeLines("define(`pair', `R$1: resistor($2, $3, VALUE)')dnl", file.path(lib, "parts.m4"))
+  m4 <- list(include_dirs = lib, defines = list(VALUE = "1k"))
+  p <- spice_pic(m4_figure, m4 = m4)
+  expect_identical(nrow(p$diagnostics), 0L)
+  expect_match(p$netlist, "R1 n1 n2 1k\nR2 n2 0 1k\n", fixed = TRUE)
+  # V1's line is untouched by m4: its value keeps its place in the source
+  v1 <- p$map$elements[p$map$elements$refdes == "V1", ]
+  expect_identical(v1$value, "DC 10")
+  expect_identical(v1$value_line, 4L)
+  # the extraction remembers how it was read: drawing and running follow
+  expect_identical(p$m4, m4)
+  expect_true(startsWith(spice_pic_svg(p), "<svg"))
+  op <- spice_plots(spice_run(p))[[1]]
+  expect_equal(op$values[["v(n2)"]], 5, tolerance = 1e-9)
+  # a figure file, the same way
+  fig <- file.path(dirname(lib), "fig.m4")
+  writeLines(m4_figure, fig, sep = "")
+  expect_identical(spice_pic(fig, m4 = m4)$netlist, p$netlist)
+})
+
+test_that("m4 errors name the line of the figure", {
+  # nothing to include: m4 fails on line 2
+  e <- expect_error(spice_pic(m4_figure, m4 = TRUE), class = "spice_error_pic")
+  expect_identical(e$line, 2L)
+  expect_identical(e$diagnostics$kind, "compile")
+  expect_match(e$diagnostics$message, "^m4:.*parts.m4")
+  # without m4 the text is not pic
+  expect_error(spice_pic(m4_figure), class = "spice_error_pic")
+  for (bad in list(list(shell = TRUE), list(include_dirs = 1), list(defines = list("X")), 3)) {
+    expect_error(spice_pic(m4_figure, m4 = bad), class = "spice_error_input")
+  }
+  expect_false(spice_pic(gap_figure, m4 = FALSE)$m4)
+})

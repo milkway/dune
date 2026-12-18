@@ -106,6 +106,7 @@ regex                        1.13.1     MIT OR Apache-2.0                  The R
 regex-automata               0.4.18     MIT OR Apache-2.0                  The Rust Project Developers; Andrew Gallant <jamslam@gmail.com>
 regex-lite                   0.1.9      MIT OR Apache-2.0                  The Rust Project Developers; Andrew Gallant <jamslam@gmail.com>
 regex-syntax                 0.8.11     MIT OR Apache-2.0                  The Rust Project Developers; Andrew Gallant <jamslam@gmail.com>
+rm4                          0.1.1      BSD-2-Clause                       (not stated)
 roxmltree                    0.20.0     MIT OR Apache-2.0                  Yevhenii Reizner <razrfalcon@gmail.com>
 rpic-core                    0.21.0     BSD-2-Clause                       André Leite <leite@de.ufpe.br>
 rpic-render                  0.21.0     BSD-2-Clause                       André Leite <leite@de.ufpe.br>

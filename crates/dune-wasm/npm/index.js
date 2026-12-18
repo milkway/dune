@@ -71,6 +71,15 @@ export function prelude() {
   return wasm.prelude();
 }
 
+/**
+ * `libspice.m4`: the m4 file a Circuit_macros figure includes to say which
+ * of its elements are SPICE elements. Give it to your m4 as that file.
+ */
+export function libspiceM4() {
+  ensure();
+  return wasm.libspice_m4();
+}
+
 /** Extract the deck of a `spice = 1` pic figure: `{ netlist, diagnostics, map }`. */
 export function extractPic(src, opts) {
   ensure();

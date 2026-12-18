@@ -329,7 +329,13 @@ origin }` em `extractPic`/`simulatePic`/`renderPic`/sessão, e quem
 expande é o `@strategicprojects/rm4` do chamador (`expand(src, {
 synclines: true })`). Medido: ler as marcas custa 14 KB no wasm
 (3 682 965 → 3 697 304 B); embutir o rm4 custaria 164 KB. Python e R
-ainda não expõem as opções.
+expõem `m4`: `spice.pic.extract(fig, m4=True)` e
+`spice_pic(fig, m4 = TRUE)`, ou um mapa/lista com `include_dirs`,
+`inputs` e `defines`; o resultado guarda o argumento e
+`render`/`spice_pic_svg()` o reusam. Como na linha de comando, o m4
+lê do disco os arquivos que a figura inclui, `include(libspice.m4)`
+acha a cópia do dune e nenhum comando roda. Um erro fatal do m4 é um
+erro de compilação com o texto do próprio m4.
 
 Regras:
 
@@ -352,6 +358,124 @@ Um cartão em coluna 1 (`.tran …`) atravessa o m4 intacto, desde que a
 palavra não seja nome de macro. Isto **não** simula uma figura
 Circuit_macros existente: os elementos ali viram segmentos anônimos
 (nível B da issue).
+
+## Figuras Circuit_macros: `libspice.m4` (issue #25, nível B)
+
+O Circuit_macros entra só pelo m4 (rm4 ou GNU m4); nada dele é
+reescrito em pic. Depois do m4 um elemento do Circuit_macros são
+segmentos anônimos, então quem diz o que ele é para o SPICE é um
+arquivo m4 nosso, `libspice.m4` (embutido no `dune-pic`,
+`dune_pic::m4::LIBSPICE_M4`; `dune pic --m4` o serve ao `include`):
+
+```
+.PS
+include(libspice.m4)
+cct_init
+spice = 1
+spice_rev(V1, DC 0 AC 1, `source(up_ elen_); llabel(-,v_s,+)')
+spice_elem(R1, 1k, `resistor(right_ elen_); llabel(,R,)')
+Out: Here
+spice_elem(C1, 1u, `capacitor(down_ elen_); rlabel(,C,)')
+line to V1.N
+spice_ground
+.ac dec 10 1 100k
+.PE
+```
+
+```sh
+dune pic --m4 -I "$CM" svg.m4 fig.m4
+```
+
+Como funciona: todo elemento de dois terminais do Circuit_macros termina
+numa linha invisível do primeiro terminal ao segundo. `spice_elem`
+desenha o elemento (com os rótulos) **dentro de um bloco rotulado**,
+põe ali os marcadores de pino do dune (`P` em `last line.start`, `N` em
+`last line.end`) e o valor como primeiro texto, não desenhado
+(`colored "none"`); o desenho segue do terminal distante. `spice_rev`
+troca os pinos (`P` no fim do traço): uma fonte não tem + próprio no
+Circuit_macros, são os rótulos que dizem onde ele está, e o SPICE
+nomeia o + primeiro. A geometria é a do Circuit_macros, sem alteração.
+
+Elementos de três ou mais terminais já são blocos no Circuit_macros,
+com os terminais como rótulos. A macro guarda esse bloco como `T`
+dentro do seu, com os marcadores de pino na ordem do cartão, e termina
+no bloco, então se posiciona como o próprio elemento:
+
+| Macro | Elemento | Pinos (ordem do cartão) |
+|---|---|---|
+| `spice_elem(nome, valor, elem)` | qualquer um de dois terminais | `P` (início) `N` |
+| `spice_rev(nome, valor, elem)` | idem | `P` (fim) `N` |
+| `spice_ctl(E1, ganho, elem, Cp, Cn)` | fonte ou chave controlada por tensão (E, G, S) | `P N Cp Cn` |
+| `spice_xfmr(L1, v1, L2, v2, K1, k, elem)` | `transformer` | dois L e o K |
+| `spice_bjt(Q1, modelo, elem)` | `bi_tr` | `C B E` |
+| `spice_mos(M1, modelo…, elem)` | `e_fet`, `d_fet`, `mosfet` | `D G S`, corpo no `S` |
+| `spice_mos4(M1, modelo…, elem)` | idem, com terminal `B` | `D G S B` |
+| `spice_jfet(J1, modelo, elem)` | `j_fet` | `D G S` |
+| `spice_opamp(X1, subckt, elem[, R])` | `opamp` | `Inp Inm Out` |
+| `spice_ground` | `ground` | nó 0 |
+
+```
+spice_bjt(Q1, qn, `bi_tr(up_)') with .B at Rb.N
+line from Q1.E down_ elen_/2
+```
+
+Cuidado: dentro de `spice_elem` o `Here` é a origem do próprio
+elemento. Um comprimento que depende da posição corrente se calcula
+antes (`drop = Here.y - Q1.E.y`, depois `source(down_ drop)`).
+
+O que se aprendeu:
+
+- Uma macro serve **todos** os elementos de dois terminais (testado: R,
+  C, L, diodo, fonte); a lista não cresce elemento a elemento.
+- O elemento precisa estar **dentro** do bloco: solto, as linhas do
+  próprio desenho (terminais, zigue-zague) contam como fios e fecham o
+  elemento em curto, e os rótulos internos do Circuit_macros (`M4S`,
+  `M4E`) viram nomes de nó.
+- O nome não pode ser `spice`: a figura diz `spice = 1`.
+
+**Controlados.** `spice_ctl` é o `spice_elem` com o par de controle:
+`Cp` e `Cn` são posições da figura (o + e o − da tensão que controla).
+O que é controlado por corrente (F, H, W) usa `spice_elem`: o valor
+nomeia a fonte V de controle (`spice_elem(F1, Vsense 50, ...)`).
+
+**Transformador.** `spice_xfmr` gera três cartões: o primário (de `P1`
+a `P2` do elemento: `L1.P`, `L1.N`), o secundário (`S1` a `S2`: `L2.P`,
+`L2.N`) e o acoplamento. O desenho fica dentro do bloco do primário
+(`L1.T`), pelo mesmo motivo dos elementos de dois terminais. O bloco
+do K leva o valor inteiro (`L1 L2 k`) como texto; o extrator aceita
+isso de um bloco que não é a chamada de `coupling()`.
+
+**Valor editável.** O valor está num argumento de macro m4, numa linha
+que o m4 reescreve, então o intervalo não vem do rpic. O dune-pic o
+procura na figura como foi escrita: o único lugar em que o nome do
+elemento é um argumento seguido de outro, na mesma linha, cujo texto é
+aquilo com que o cartão termina (`Marked::macro_value`). Vale para as
+macros `spice_*` e para a macro do usuário que siga a convenção
+`macro(NOME, VALOR, ...)`. Nome duas vezes na figura, argumento em
+mais de uma linha ou valor que a macro transforma: sem intervalo, como
+antes. Os parâmetros (`dc`, `acmag`…) saem do mesmo texto.
+
+**A mesma figura em LaTeX.** Com `spice_neutral` definido as macros
+desenham os elementos e mantêm os nomes (`R1.N`, `Q1.E`), sem o texto
+de valor; `spice_cards(...)` (os cartões `.model`, `.tran`…) some. Um
+cartão escrito como linha solta da figura o dpic copiaria para o
+LaTeX, por isso a macro.
+
+```
+dune pic --libspice > libspice.m4
+m4 -I "$CM" -Dspice_neutral pgf.m4 fig.m4 | dpic -g > fig.tex
+```
+
+Conferido com GNU m4 1.4.21, dpic e pdflatex nas figuras `ce.m4` e
+`xfmr.m4`. O pacote npm exporta o arquivo como `libspiceM4()`.
+
+Testes: `crates/dune-pic/tests/m4.rs` testa a biblioteca com elementos
+de mentira, sem Circuit_macros; `crates/dune-cli/tests/libspice.rs`
+usa o Circuit_macros de verdade (`$CIRCUIT_MACROS` ou TeX Live). O CI
+baixa o Circuit_macros do CTAN e define `CIRCUIT_MACROS`; com a
+variável definida os testes falham se ele não estiver lá. Sem ela e
+sem TeX Live passam sem testar nada. Passam com as versões 10.8 e
+11.1.
 
 ## Rótulos `$...$` (texlabels, issue #7)
 

@@ -17,7 +17,17 @@
 //! - [`ExtractOptions::m4`](crate::ExtractOptions::m4): the source is m4
 //!   text and this crate runs rm4 over it (cargo feature `m4`).
 
-use crate::{Extraction, PicDiagKind, PicDiagnostic, PicError, PicRange, PicSeverity, PicSpan};
+use crate::{
+    Extraction, ParamSpanOverlay, PicDiagKind, PicDiagnostic, PicError, PicRange, PicSeverity,
+    PicSpan, ValueSpanOverlay, spans,
+};
+
+/// `libspice.m4`: macros that make an element drawn by Circuit_macros
+/// an element of the deck (issue #25, level B: two-terminal elements,
+/// controlled ones, coupled windings, transistors, the operational
+/// amplifier and ground; `spice_neutral` for the same figure in LaTeX). An embedder serves it to m4 by
+/// that name ([`M4Options::files`]); `dune pic --m4` does.
+pub const LIBSPICE_M4: &str = include_str!("libspice.m4");
 
 /// How m4 expands a figure before pic sees it
 /// ([`ExtractOptions::m4`](crate::ExtractOptions::m4)).
@@ -197,6 +207,59 @@ impl Marked {
         }
     }
 
+    /// The value of element `refdes` where the figure gives it as the
+    /// argument after the name in an m4 macro call (`spice_elem(R1,
+    /// 1k, ...)`, or the user's own macro with that convention): the
+    /// one place of the figure where `refdes` is an argument followed
+    /// by another, on one line, whose text is what the card ends with.
+    /// Anything less certain gives nothing: an edit must land.
+    fn macro_value(
+        &self,
+        refdes: &str,
+        netlist: &str,
+    ) -> Option<(ValueSpanOverlay, Vec<ParamSpanOverlay>)> {
+        let origin = self.origin.as_ref()?;
+        let card = netlist.lines().find(|l| {
+            l.split_whitespace()
+                .next()
+                .is_some_and(|w| w.eq_ignore_ascii_case(refdes))
+        })?;
+        let name: Vec<char> = refdes.chars().collect();
+        let mut found = None;
+        for (n, line) in origin.iter().enumerate() {
+            let chars: Vec<char> = line.chars().collect();
+            let mut at = 0;
+            while at + name.len() <= chars.len() {
+                let Some(arg) = argument_after(&chars, at, &name) else {
+                    at += 1;
+                    continue;
+                };
+                if found.is_some() {
+                    return None; // twice: which one is not known
+                }
+                found = Some((n as u32 + 1, chars.clone(), arg));
+                at = arg.1;
+            }
+        }
+        let (line, chars, (a, z)) = found?;
+        let arg = &chars[a..z];
+        let pos = spans::positions(arg, line, a as u32 + 1);
+        let (va, vz) = spans::value_range(arg);
+        let text: String = arg[va..vz].iter().collect();
+        let words = |s: &str| s.split_whitespace().collect::<Vec<_>>().join(" ");
+        let (text_w, card_w) = (words(&text), words(card));
+        let tail = card_w.strip_suffix(&text_w)?;
+        if text_w.is_empty() || !tail.ends_with(' ') {
+            return None;
+        }
+        let letter = refdes.chars().next()?.to_ascii_uppercase();
+        let value = ValueSpanOverlay {
+            span: spans::range(&pos, va, vz),
+            text,
+        };
+        Some((value, spans::param_overlays(letter, arg, va, vz, &pos)))
+    }
+
     /// Bring an extraction of the clean text back to the figure. The
     /// range of a value is kept only when an edit there can be trusted
     /// to land: on lines m4 copied unchanged.
@@ -221,10 +284,74 @@ impl Marked {
             };
             el.params = params.unwrap_or_default();
             el.value = value;
+            if el.value.is_none()
+                && let Some((value, params)) = self.macro_value(&el.refdes, &ex.netlist)
+            {
+                el.value = Some(value);
+                el.params = params;
+            }
         }
         ex.diagnostics.splice(0..0, self.warnings.iter().cloned());
         ex
     }
+}
+
+/// When `name` is a whole macro argument at `chars[at..]` (after `(`
+/// or `,`, quoted or not) and another argument follows it on the line:
+/// the char range of that argument, without the m4 quotes around it.
+fn argument_after(chars: &[char], at: usize, name: &[char]) -> Option<(usize, usize)> {
+    let blank = |c: &char| *c == ' ' || *c == '\t';
+    let before: Vec<&char> = chars[..at].iter().rev().skip_while(|c| blank(c)).collect();
+    let quoted = before.first() == Some(&&'`');
+    let opener = before.get(usize::from(quoted)).copied();
+    if !matches!(opener, Some('(') | Some(',')) {
+        return None;
+    }
+    if !chars[at..].starts_with(name) {
+        return None;
+    }
+    let mut i = at + name.len();
+    if quoted {
+        if chars.get(i) != Some(&'\'') {
+            return None;
+        }
+        i += 1;
+    }
+    while chars.get(i).is_some_and(blank) {
+        i += 1;
+    }
+    if chars.get(i) != Some(&',') {
+        return None;
+    }
+    i += 1;
+    while chars.get(i).is_some_and(blank) {
+        i += 1;
+    }
+    // the argument: to the `,` or `)` at depth 0, outside m4 quotes
+    let start = i;
+    let (mut depth, mut quote) = (0usize, 0usize);
+    while let Some(&c) = chars.get(i) {
+        match c {
+            '`' => quote += 1,
+            '\'' if quote > 0 => quote -= 1,
+            '(' if quote == 0 => depth += 1,
+            ')' if quote == 0 && depth > 0 => depth -= 1,
+            ',' | ')' if quote == 0 && depth == 0 => {
+                let mut end = i;
+                while end > start && blank(&chars[end - 1]) {
+                    end -= 1;
+                }
+                // one pair of quotes around the whole argument
+                if end - start >= 2 && chars[start] == '`' && chars[end - 1] == '\'' {
+                    return Some((start + 1, end - 1));
+                }
+                return (end > start).then_some((start, end));
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    None
 }
 
 /// One line of what m4 reports (`m4:NAME:LINE: text`) as a diagnostic.

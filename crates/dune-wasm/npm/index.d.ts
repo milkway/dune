@@ -515,3 +515,13 @@ export interface SimError extends Error {
  * before rpic 0.13, blank the `.`-lines first) so overlay ids match.
  */
 export function prelude(): string;
+
+/**
+ * `libspice.m4`: the m4 file a Circuit_macros figure includes
+ * (`include(libspice.m4)`) to say which of its elements are SPICE elements
+ * (`spice_elem(R1, 1k, \`resistor(right_ elen_)')`). m4 is not part of this
+ * package: give the text to your m4 as that file, for instance
+ * `expand(src, { synclines: true, files: { 'libspice.m4': libspiceM4() } })`
+ * with `@strategicprojects/rm4`.
+ */
+export function libspiceM4(): string;

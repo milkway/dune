@@ -1762,21 +1762,35 @@ fn pic_guarded<T>(f: impl FnOnce() -> Result<T, pic::PicFailure>) -> Result<T, p
     })
 }
 
-/// `_pic_extract(text, path, includes, snap) -> dict`: the extraction
+/// The `m4` argument of the figure functions, from Python:
+/// `(include_dirs, inputs, defines)`, or `None` for a figure that is pic.
+type M4Tuple = (Vec<String>, Vec<String>, Vec<(String, String)>);
+
+fn m4_arg(m4: Option<M4Tuple>) -> Option<pic::M4Arg> {
+    m4.map(|(include_dirs, inputs, defines)| pic::M4Arg {
+        include_dirs,
+        inputs,
+        defines,
+    })
+}
+
+/// `_pic_extract(text, path, includes, snap, m4) -> dict`: the extraction
 /// of a figure given as text (with `includes`) or as a file (its
 /// `.include` files read next to it). Returns `{netlist, source,
 /// diagnostics, includes, map}`; a figure with no netlist raises
 /// `NativeError` (kind `pic`, `io`, `options` or `internal`).
 #[pyfunction]
-#[pyo3(signature = (text, path, includes, snap=None))]
+#[pyo3(signature = (text, path, includes, snap=None, m4=None))]
 fn _pic_extract<'py>(
     py: Python<'py>,
     text: Option<String>,
     path: Option<PathBuf>,
     includes: Option<BTreeMap<String, String>>,
     snap: Option<f64>,
+    m4: Option<M4Tuple>,
 ) -> PyResult<Bound<'py, PyDict>> {
     let includes = includes.unwrap_or_default();
+    let m4 = m4_arg(m4);
     let source = match (&text, &path) {
         (Some(t), None) => pic::PicSource::Text {
             text: t,
@@ -1786,7 +1800,7 @@ fn _pic_extract<'py>(
         _ => return Err(PyValueError::new_err("give exactly one of text and path")),
     };
     let out = py
-        .detach(|| pic_guarded(|| pic::extract(source, snap)))
+        .detach(|| pic_guarded(|| pic::extract(source, snap, m4.as_ref())))
         .map_err(|f| pic_error(py, f))?;
     let d = PyDict::new(py);
     d.set_item("netlist", &out.netlist)?;
@@ -1797,12 +1811,18 @@ fn _pic_extract<'py>(
     Ok(d)
 }
 
-/// `_pic_render(text, path) -> str`: the figure's SVG (typeset
+/// `_pic_render(text, path, m4) -> str`: the figure's SVG (typeset
 /// `$...$` labels with the `texlabels` feature).
 #[pyfunction]
-#[pyo3(signature = (text, path))]
-fn _pic_render(py: Python<'_>, text: Option<String>, path: Option<PathBuf>) -> PyResult<String> {
+#[pyo3(signature = (text, path, m4=None))]
+fn _pic_render(
+    py: Python<'_>,
+    text: Option<String>,
+    path: Option<PathBuf>,
+    m4: Option<M4Tuple>,
+) -> PyResult<String> {
     let empty = BTreeMap::new();
+    let m4 = m4_arg(m4);
     let source = match (&text, &path) {
         (Some(t), None) => pic::PicSource::Text {
             text: t,
@@ -1811,7 +1831,7 @@ fn _pic_render(py: Python<'_>, text: Option<String>, path: Option<PathBuf>) -> P
         (None, Some(p)) => pic::PicSource::Path(p),
         _ => return Err(PyValueError::new_err("give exactly one of text and path")),
     };
-    py.detach(|| pic_guarded(|| pic::render(source)))
+    py.detach(|| pic_guarded(|| pic::render(source, m4.as_ref())))
         .map_err(|f| pic_error(py, f))
 }
 

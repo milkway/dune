@@ -1,5 +1,18 @@
 # Changelog — spice3 (Python)
 
+## Unreleased
+
+- **Figures written in m4.** `spice.pic.extract(fig, m4=True)` expands
+  the figure with a built-in m4 before pic reads it; `m4` also takes a
+  mapping with `include_dirs` (m4's `-I`), `inputs` (files read before
+  the figure, such as Circuit_macros' `svg.m4`) and `defines` (`-D`).
+  `include(libspice.m4)` gives the `spice_*` macros that make a
+  Circuit_macros element an element of the deck. Positions are those of
+  the figure as written; a column, and the range of a value, hold only
+  on a line m4 left untouched. `PicExtraction.m4` keeps the argument and
+  `spice.pic.render` uses it again. m4 reads the files the figure
+  includes and runs no command.
+
 ## 0.9.3
 
 - **A transient no longer dies at a jump that Newton cannot find.** In

@@ -1,0 +1,4 @@
+* an ideal operational amplifier: + - out
+.subckt ideal inp inm out
+E1 out 0 inp inm 1e6
+.ends

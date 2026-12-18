@@ -34,6 +34,14 @@ jobs:
         run: cargo fmt --check
       - name: Clippy
         run: cargo clippy --all-targets -- -D warnings
+      # The libspice.m4 tests draw with the real Circuit_macros (LPPL,
+      # from CTAN: the current release, so a change there shows here).
+      - name: Circuit_macros
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/cm.zip" https://mirrors.ctan.org/graphics/circuit_macros.zip
+          unzip -q "$RUNNER_TEMP/cm.zip" -d "$RUNNER_TEMP"
+          test -f "$RUNNER_TEMP/circuit_macros/libcct.m4"
+          echo "CIRCUIT_MACROS=$RUNNER_TEMP/circuit_macros" >> "$GITHUB_ENV"
       - name: Test
         run: cargo test --workspace
       - name: Parallel sweep and device load (bit-identical to sequential)
