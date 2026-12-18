@@ -29,10 +29,16 @@ resto ainda não foi rodado.
 | `potentiometer` | `spice_sub` + `sp_pot` | X | testado |
 | `relay` (um contato normalmente aberto) | `spice_sub` + `sp_relay` | X | testado |
 | `relay` (um contato reversível) | `spice_sub` + `sp_relay2` | X | testado |
+| `relay` (dois contatos normalmente abertos) | `spice_sub` + `sp_relay_2no` | X | testado |
+| `tgate` | `spice_sub` + `sp_tgate` | X | testado |
+| `gyrator` | `spice_sub` + `sp_gyrator` | X | testado |
 | `xtal` | `spice_sub2` + `sp_xtal` | X | testado |
 | `pvcell` | `spice_sub2` + `sp_pv` | X | testado |
 | `diode` bidirecional (`B`), `arrester` | `spice_sub2` + `sp_tvs` | X | diodo testado |
 | `ttmotor` | `spice_sub2` + `sp_motor` | X | testado |
+| `memristor` | `spice_sub2` + `sp_memristor` | X | testado |
+| `sus`, diodo Shockley (`Sh`) | `spice_sub2` + `sp_sus` | X | `sus` testado |
+| `sbs`, DIAC (`D`) | `spice_sub2` + `sp_diac` | X | `sbs` testado |
 | `amp` | `spice_sub2` + `sp_amp` | X | testado |
 | `integrator` | `spice_sub2` + `sp_integrator` | X | testado |
 | `relaycoil` | `spice_map` (`P=V1, N=V2`) | L, R | testado |
@@ -58,9 +64,11 @@ Com um substituto simples, pela mesma `spice_elem`: `fuse`, `jumper`,
 Com `spice_sub`/`spice_sub2` e um `.subckt` do usuário já rodam; falta
 um modelo no `libspice.sub`.
 
-`memristor`, `dac`, `adc`, `thyristor_t`, `scr`, `scs`, `sus`, `sbs`, `tgate`, `ujt`,
-`NPDT`, `contacts`, `contact`, `relay` com mais de um polo, `nport`, `gyrator`, `nullator`, `norator`, `nterm`; os diodos
-DIAC, Shockley e túnel.
+`dac`, `adc`, `thyristor_t`, `scr`, `scs` (o gate fica dentro do
+elemento), `ujt` (um modelo comportamental simples diverge), `NPDT`,
+`contacts`, `contact`, `relay` de dois polos reversíveis (8 pinos),
+`nport`, `nullator`, `norator`, `nterm`; o diodo túnel. Um `tapped`
+com uma derivação num resistor tem a topologia do `sp_pot`.
 
 Limites: um `X` de figura tem até 7 pinos; fonte comportamental (B) só
 dentro de um `.subckt`, não como elemento da figura.

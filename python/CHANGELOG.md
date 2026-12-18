@@ -13,6 +13,8 @@
   `spice_none` keeps a drawing-only element out of the circuit, and
   `libspice.sub` gains `sp_relay2`, `sp_pv`, `sp_tvs`, `sp_motor`,
   `sp_amp` and `sp_integrator`.
+  A third lot of subcircuits: `sp_relay_2no`, `sp_sus`, `sp_diac`,
+  `sp_tgate`, `sp_memristor` and `sp_gyrator`.
 - **Figures written in m4.** `spice.pic.extract(fig, m4=True)` expands
   the figure with a built-in m4 before pic reads it; `m4` also takes a
   mapping with `include_dirs` (m4's `-I`), `inputs` (files read before

@@ -144,7 +144,8 @@ define(`spice_opamp',`$1: [ spice_value_(`$2')
   under T (`X1.T.G'). It ends at the block, as the transistors do.
   The body of the subcircuit comes from a file: `.include libspice.sub'
   for the ones dune carries (sp_scr, sp_darlington, sp_igbt, sp_xtal,
-  sp_pot, sp_relay, sp_relay2, sp_pv, sp_tvs, sp_motor, sp_amp,
+  sp_pot, sp_relay, sp_relay2, sp_relay_2no, sp_pv, sp_tvs, sp_sus,
+  sp_diac, sp_tgate, sp_memristor, sp_gyrator, sp_motor, sp_amp,
   sp_integrator), or a file of yours. A subcircuit cannot have the
   name of a macro of Circuit_macros (scr, igbt, xtal): m4 would expand it.
 define(`spice_sub',`$1: [ spice_value_(`$2')

@@ -115,3 +115,60 @@ C1 n1 0 1
 R1 n1 0 1e12
 E1 out 0 n1 0 1
 .ends
+
+* Relay with two normally open contacts (relay(2,O)): coil +, coil -,
+* then the two sides of each contact.
+.subckt sp_relay_2no cp cn p1 o1 p2 o2 rcoil=100 lcoil=10m von=3
+R1 cp n1 {rcoil}
+L1 n1 cn {lcoil}
+S1 p1 o1 cp cn relay_s
+S2 p2 o2 cp cn relay_s
+.model relay_s sw(vt={von} vh=0.2 ron=10m roff=1e9)
+.ends
+
+* Breakover diode (sus, a Shockley diode): anode and cathode. It blocks
+* up to about vbo volts, then conducts until the current stops.
+.subckt sp_sus a k vbo=8
+Q1 g n1 a sus_p off
+Q2 n1 g k sus_n off
+R1 g k 1k
+D1 g n1 sus_z
+.model sus_p pnp(bf=1 cje=10p cjc=10p tf=1n)
+.model sus_n npn(bf=100 cje=10p cjc=10p tf=1n)
+.model sus_z d(bv={vbo} cjo=10p)
+.ends
+
+* DIAC (sbs): a breakover diode each way.
+.subckt sp_diac p1 p2 vbo=8
+X1 p1 p2 sp_sus vbo={vbo}
+X2 p2 p1 sp_sus vbo={vbo}
+.ends
+
+* Transmission gate (tgate): the two sides, the gate and the inverted
+* gate. A switch that is closed while the gate is above the inverted one.
+.subckt sp_tgate a b g gb ron=100
+S1 a b g gb tgate_s
+.model tgate_s sw(vt=0 vh=0.1 ron={ron} roff=1e12)
+.ends
+
+* Memristor (memristor): its resistance goes from roff to ron as charge
+* passes one way, and back the other way. The state, 0 to 1, is the
+* voltage of node x; x0 is where it starts (with uic) and k how fast it
+* moves, per coulomb.
+.subckt sp_memristor p n ron=100 roff=16k x0=0.1 k=10k
+V1 on 0 {ron}
+V2 off 0 {roff}
+V3 kk 0 {k}
+B1 p n I=v(p,n)/(v(on)*v(x) + v(off)*(1-v(x)))
+B2 0 x I=v(kk)*v(p,n)/(v(on)*v(x) + v(off)*(1-v(x)))*v(x)*(1-v(x))
+C1 x 0 1 ic={x0}
+R1 x 0 1e12
+.ends
+
+* Gyrator (gyrator): port 1 and port 2. Each port's current is g times
+* the other's voltage, so a capacitor on one looks like an inductor on
+* the other.
+.subckt sp_gyrator p1 n1 p2 n2 g=1m
+G1 p2 n2 p1 n1 {g}
+G2 n1 p1 p2 n2 {g}
+.ends
