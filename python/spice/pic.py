@@ -87,6 +87,7 @@ PicDiagKind = Literal[
     "node-name-conflict",
     "prelude",
     "skipped-text",
+    "m4",
     "compile",
     "not-marked",
 ]

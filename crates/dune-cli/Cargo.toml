@@ -18,7 +18,8 @@ anyhow.workspace = true
 dune-netlist.workspace = true
 dune-core.workspace = true
 dune-raw.workspace = true
-dune-pic.workspace = true
+# `dune pic --m4`: figures written in m4, expanded by the rm4 crate.
+dune-pic = { workspace = true, features = ["m4"] }
 # rpic's `texlabels` math renderer (RaTeX, via `rpic-render`'s
 # `math` feature only — no raster/PDF backends). Registered at the top
 # of `main` so a `$...$` label in a figure (`texlabels = 1`) comes out

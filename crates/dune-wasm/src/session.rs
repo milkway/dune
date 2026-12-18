@@ -98,7 +98,7 @@ impl SimSession {
         guarded(|| {
             let overrides = opts.overrides();
             overrides.check()?;
-            let pic = extract_runnable(src, opts.snap)?;
+            let pic = extract_runnable(src, opts.front())?;
             match prepare(&pic.netlist, &opts.includes, overrides.seed_choice()) {
                 Ok(p) => Ok(SimSession::from_prepared(p, Some(pic), overrides)),
                 Err(mut e) => {

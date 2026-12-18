@@ -158,6 +158,27 @@ null` is the figure itself. Types are in `index.d.ts`.
 Simulation runs to completion on the calling thread: call it from a Web
 Worker you can terminate.
 
+## Figures written in m4
+
+A figure may be m4 text: your own `define`s, loops and includes over the
+prelude's elements. m4 is not part of this package; chain
+[`@strategicprojects/rm4`](https://www.npmjs.com/package/@strategicprojects/rm4)
+in front and say that its output carries line markers:
+
+```js
+import { expand } from '@strategicprojects/rm4';
+
+const m4 = expand(source, { synclines: true, files, include: ['lib'] });
+const pic = extractPic(m4.output, { synclines: true, origin: source });
+```
+
+With `synclines`, the `#line N "file"` lines m4 writes are read and taken
+out, and every position in the result (diagnostics, errors, the range of a
+value) names a line of `source`, not of the expanded text. `origin` tells
+which lines m4 left untouched: only there do a column and
+`map.elements[].value` hold. `simulatePic`, `renderPic` and a session opened on a figure take
+the same options. The output of GNU m4 (`m4 -s`) works as well.
+
 ## Building
 
 ```sh
