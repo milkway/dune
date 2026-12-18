@@ -20,8 +20,8 @@
 use crate::{Extraction, PicDiagKind, PicDiagnostic, PicError, PicRange, PicSeverity, PicSpan};
 
 /// `libspice.m4`: macros that make an element drawn by Circuit_macros
-/// an element of the deck (issue #25, level B; a prototype covering
-/// two-terminal elements and ground). An embedder serves it to m4 by
+/// an element of the deck (issue #25, level B: two-terminal elements,
+/// transistors, the operational amplifier and ground). An embedder serves it to m4 by
 /// that name ([`M4Options::files`]); `dune pic --m4` does.
 pub const LIBSPICE_M4: &str = include_str!("libspice.m4");
 

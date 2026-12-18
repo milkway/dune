@@ -4,7 +4,7 @@ cct_init
 spice = 1
 elen = 0.75
 # an RLC low-pass with a diode clamp, drawn the Circuit_macros way
-spice_src(V1, PULSE(0 5 0 1n 1n 1m 2m), `source(up_ elen); llabel(-,v_i,+)')
+spice_rev(V1, PULSE(0 5 0 1n 1n 1m 2m), `source(up_ elen); llabel(-,v_i,+)')
 spice_elem(L1, 1m, `inductor(right_ elen); llabel(,L,)')
 spice_elem(R1, 10, `resistor(right_ elen); llabel(,R,)')
 Out: Here

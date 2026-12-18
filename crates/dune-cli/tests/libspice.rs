@@ -1,4 +1,4 @@
-//! `libspice.m4` (issue #25, level B, a prototype): a figure drawn with
+//! `libspice.m4` (issue #25, level B): a figure drawn with
 //! Circuit_macros, unchanged, gives a deck.
 //!
 //! These tests need Circuit_macros itself, which dune does not ship:
@@ -75,29 +75,98 @@ D1 Out 0 dmod
     );
 }
 
-/// The circuit simulates: at the corner frequency of R = 1k, C = 1u
-/// (159 Hz) the output is 1/sqrt(2) of the input.
-#[test]
-fn the_rc_circuit_runs() {
-    let Some(cm) = circuit_macros() else { return };
+/// `dune pic --run` on `figure`; `None` without Circuit_macros.
+fn run(figure: &str) -> Option<String> {
+    let cm = circuit_macros()?;
     let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/cm");
     let out = Command::new(env!("CARGO_BIN_EXE_dune"))
         .current_dir(&dir)
         .args(["pic", "--run", "--m4", "-I"])
         .arg(&cm)
-        .args(["svg.m4", "rc.m4"])
+        .args(["svg.m4", figure])
         .output()
         .unwrap();
     assert!(
         out.status.success(),
-        "{}",
+        "{figure}: {}",
         String::from_utf8_lossy(&out.stderr)
     );
-    let text = String::from_utf8_lossy(&out.stdout);
+    Some(String::from_utf8(out.stdout).unwrap())
+}
+
+/// The number after `name =` in an operating-point listing.
+fn op_value(listing: &str, name: &str) -> f64 {
+    listing
+        .lines()
+        .find_map(|l| l.trim().strip_prefix(name)?.trim().strip_prefix('='))
+        .unwrap_or_else(|| panic!("no {name} in\n{listing}"))
+        .trim()
+        .parse()
+        .unwrap()
+}
+
+/// The circuit simulates: at the corner frequency of R = 1k, C = 1u
+/// (159 Hz) the output is 1/sqrt(2) of the input.
+#[test]
+fn the_rc_circuit_runs() {
+    let Some(text) = run("rc.m4") else { return };
     let row = text
         .lines()
         .find(|l| l.contains("1.584893e+02"))
         .unwrap_or_else(|| panic!("{text}"));
     let vm: f64 = row.split_whitespace().nth(2).unwrap().parse().unwrap();
     assert!((vm - 0.7086).abs() < 1e-3, "{row}");
+}
+
+#[test]
+fn a_bipolar_transistor_has_its_pins_in_card_order() {
+    let Some(deck) = deck("ce.m4") else { return };
+    assert_eq!(
+        deck,
+        "\
+* netlist extracted by dune-pic
+Q1 Out n1 0 qn
+Rb n1 In 100k
+Vb In 0 DC 1
+Rc Out Vcc 1k
+Vs Vcc 0 DC 5
+.model qn npn(bf=100)
+.op
+.end
+"
+    );
+    // bf = 100: the collector current is a hundred times the base's
+    let op = run("ce.m4").unwrap();
+    let ratio = op_value(&op, "i(vs)") / op_value(&op, "i(vb)");
+    assert!((ratio - 100.0).abs() < 0.01, "{ratio}\n{op}");
+}
+
+#[test]
+fn a_cmos_inverter_inverts() {
+    let Some(deck) = deck("inv.m4") else { return };
+    assert!(
+        deck.contains(
+            "M1 Out In 0 0 nch W=1u L=1u\nM2 Out In Vdd Vdd pch W=2u L=1u\nV1 Vdd 0 DC 3.3\nV2 In 0 DC 0\n"
+        ),
+        "{deck}"
+    );
+    let sweep = run("inv.m4").unwrap();
+    let out_at = |index: &str| -> f64 {
+        let row = sweep
+            .lines()
+            .find(|l| l.split_whitespace().next() == Some(index))
+            .unwrap_or_else(|| panic!("{sweep}"));
+        row.split_whitespace().nth(2).unwrap().parse().unwrap()
+    };
+    assert!((out_at("0") - 3.3).abs() < 1e-3); // input 0: output high
+    assert!(out_at("33").abs() < 1e-3); // input 3.3: output low
+}
+
+#[test]
+fn an_opamp_is_a_subcircuit_with_its_inputs_in_order() {
+    let Some(deck) = deck("opamp.m4") else { return };
+    assert!(deck.contains("X1 0 Sum Out ideal\n"), "{deck}");
+    // an inverting amplifier of gain -10 with 0.1 V in
+    let op = run("opamp.m4").unwrap();
+    assert!((op_value(&op, "v(out)") + 1.0).abs() < 1e-3, "{op}");
 }

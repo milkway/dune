@@ -353,7 +353,7 @@ palavra não seja nome de macro. Isto **não** simula uma figura
 Circuit_macros existente: os elementos ali viram segmentos anônimos
 (nível B da issue).
 
-## Figuras Circuit_macros: `libspice.m4` (issue #25, nível B, protótipo)
+## Figuras Circuit_macros: `libspice.m4` (issue #25, nível B)
 
 O Circuit_macros entra só pelo m4 (rm4 ou GNU m4); nada dele é
 reescrito em pic. Depois do m4 um elemento do Circuit_macros são
@@ -366,7 +366,7 @@ arquivo m4 nosso, `libspice.m4` (embutido no `dune-pic`,
 include(libspice.m4)
 cct_init
 spice = 1
-spice_src(V1, DC 0 AC 1, `source(up_ elen_); llabel(-,v_s,+)')
+spice_rev(V1, DC 0 AC 1, `source(up_ elen_); llabel(-,v_s,+)')
 spice_elem(R1, 1k, `resistor(right_ elen_); llabel(,R,)')
 Out: Here
 spice_elem(C1, 1u, `capacitor(down_ elen_); rlabel(,C,)')
@@ -385,11 +385,37 @@ numa linha invisível do primeiro terminal ao segundo. `spice_elem`
 desenha o elemento (com os rótulos) **dentro de um bloco rotulado**,
 põe ali os marcadores de pino do dune (`P` em `last line.start`, `N` em
 `last line.end`) e o valor como primeiro texto, não desenhado
-(`colored "none"`); o desenho segue do terminal distante. `spice_src`
-troca os pinos: o Circuit_macros desenha a fonte com o + no fim do
-traço. A geometria é a do Circuit_macros, sem alteração.
+(`colored "none"`); o desenho segue do terminal distante. `spice_rev`
+troca os pinos (`P` no fim do traço): uma fonte não tem + próprio no
+Circuit_macros, são os rótulos que dizem onde ele está, e o SPICE
+nomeia o + primeiro. A geometria é a do Circuit_macros, sem alteração.
 
-O que o protótipo mostrou:
+Elementos de três ou mais terminais já são blocos no Circuit_macros,
+com os terminais como rótulos. A macro guarda esse bloco como `T`
+dentro do seu, com os marcadores de pino na ordem do cartão, e termina
+no bloco, então se posiciona como o próprio elemento:
+
+| Macro | Elemento | Pinos (ordem do cartão) |
+|---|---|---|
+| `spice_elem(nome, valor, elem)` | qualquer um de dois terminais | `P` (início) `N` |
+| `spice_rev(nome, valor, elem)` | idem | `P` (fim) `N` |
+| `spice_bjt(Q1, modelo, elem)` | `bi_tr` | `C B E` |
+| `spice_mos(M1, modelo…, elem)` | `e_fet`, `d_fet`, `mosfet` | `D G S`, corpo no `S` |
+| `spice_mos4(M1, modelo…, elem)` | idem, com terminal `B` | `D G S B` |
+| `spice_jfet(J1, modelo, elem)` | `j_fet` | `D G S` |
+| `spice_opamp(X1, subckt, elem[, R])` | `opamp` | `Inp Inm Out` |
+| `spice_ground` | `ground` | nó 0 |
+
+```
+spice_bjt(Q1, qn, `bi_tr(up_)') with .B at Rb.N
+line from Q1.E down_ elen_/2
+```
+
+Cuidado: dentro de `spice_elem` o `Here` é a origem do próprio
+elemento. Um comprimento que depende da posição corrente se calcula
+antes (`drop = Here.y - Q1.E.y`, depois `source(down_ drop)`).
+
+O que se aprendeu:
 
 - Uma macro serve **todos** os elementos de dois terminais (testado: R,
   C, L, diodo, fonte); a lista não cresce elemento a elemento.
@@ -398,10 +424,10 @@ O que o protótipo mostrou:
   elemento em curto, e os rótulos internos do Circuit_macros (`M4S`,
   `M4E`) viram nomes de nó.
 - O nome não pode ser `spice`: a figura diz `spice = 1`.
-- Falta: transistores e demais elementos de três ou mais terminais
-  (pinos por elemento), write-back de valor (o valor está num argumento
-  de macro m4) e uma forma de a mesma figura compilar em LaTeX com as
-  macros `spice_*` neutras.
+- Falta: os demais elementos de vários terminais (transformador,
+  fontes controladas, chaves), write-back de valor (o valor está num
+  argumento de macro m4) e uma forma de a mesma figura compilar em
+  LaTeX com as macros `spice_*` neutras.
 
 Testes: `crates/dune-cli/tests/libspice.rs`, que precisam do
 Circuit_macros instalado (`$CIRCUIT_MACROS` ou TeX Live) e passam sem
