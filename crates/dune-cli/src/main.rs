@@ -37,7 +37,8 @@ use dune_raw::{Format, Rawfile};
 const USAGE: &str = "usage: dune -b INPUT.cir [-r OUTPUT.raw]\n       \
                      dune pic [--run] FIGURE.pic [-r OUTPUT.raw] [--svg OUTPUT.svg]\n       \
                      dune pic --m4 [-I DIR]... [-D NAME[=VALUE]]... [FILE.m4]... FIGURE.m4 [...]\n       \
-                     m4 -s FIGURE.m4 | dune pic --synclines - [...]\n\n\
+                     m4 -s FIGURE.m4 | dune pic --synclines - [...]\n       \
+                     dune pic --libspice > libspice.m4\n\n\
                      pic options:\n  \
                      --run             simulate the extracted deck\n  \
                      -r FILE           with --run: write a rawfile\n  \
@@ -51,7 +52,10 @@ const USAGE: &str = "usage: dune -b INPUT.cir [-r OUTPUT.raw]\n       \
                      --synclines       the figure is the output of `m4 -s`: read its\n                    \
                      `#line` markers, so that messages name the lines of\n                    \
                      the source m4 read\n  \
-                     -                 read the figure from standard input";
+                     -                 read the figure from standard input\n  \
+                     --libspice        print libspice.m4 and stop: the file a figure\n                    \
+                     includes to compile elsewhere (LaTeX: `m4\n                    \
+                     -Dspice_neutral pgf.m4 fig.m4 | dpic -g`)";
 
 fn main() -> Result<()> {
     // rpic's math hook is process-wide and first-call-wins; nothing
@@ -111,6 +115,10 @@ fn pic_main(args: impl Iterator<Item = String>) -> Result<()> {
                 svg = Some(PathBuf::from(
                     args.next().context("--svg needs a file name")?,
                 ));
+            }
+            "--libspice" => {
+                print!("{}", dune_pic::m4::LIBSPICE_M4);
+                return Ok(());
             }
             "--m4" => m4 = Some(dune_pic::M4Options::default()),
             "--synclines" => synclines = true,

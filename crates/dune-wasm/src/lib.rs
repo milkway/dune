@@ -691,6 +691,14 @@ pub fn prelude() -> String {
     dune_pic::PRELUDE.to_string()
 }
 
+/// `libspice.m4`: the m4 file a Circuit_macros figure includes to say
+/// which of its elements are SPICE elements. m4 is not in this module:
+/// the embedder gives this text to its m4 as the file `libspice.m4`.
+#[wasm_bindgen]
+pub fn libspice_m4() -> String {
+    dune_pic::m4::LIBSPICE_M4.to_string()
+}
+
 /// `extract_pic(src, opts?)` — the SPICE deck of an rpic figure.
 ///
 /// `opts` is `undefined`/`null` or an [`ExtractOptionsJson`] object

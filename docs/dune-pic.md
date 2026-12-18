@@ -405,6 +405,8 @@ no bloco, então se posiciona como o próprio elemento:
 |---|---|---|
 | `spice_elem(nome, valor, elem)` | qualquer um de dois terminais | `P` (início) `N` |
 | `spice_rev(nome, valor, elem)` | idem | `P` (fim) `N` |
+| `spice_ctl(E1, ganho, elem, Cp, Cn)` | fonte ou chave controlada por tensão (E, G, S) | `P N Cp Cn` |
+| `spice_xfmr(L1, v1, L2, v2, K1, k, elem)` | `transformer` | dois L e o K |
 | `spice_bjt(Q1, modelo, elem)` | `bi_tr` | `C B E` |
 | `spice_mos(M1, modelo…, elem)` | `e_fet`, `d_fet`, `mosfet` | `D G S`, corpo no `S` |
 | `spice_mos4(M1, modelo…, elem)` | idem, com terminal `B` | `D G S B` |
@@ -430,14 +432,50 @@ O que se aprendeu:
   elemento em curto, e os rótulos internos do Circuit_macros (`M4S`,
   `M4E`) viram nomes de nó.
 - O nome não pode ser `spice`: a figura diz `spice = 1`.
-- Falta: os demais elementos de vários terminais (transformador,
-  fontes controladas, chaves), write-back de valor (o valor está num
-  argumento de macro m4) e uma forma de a mesma figura compilar em
-  LaTeX com as macros `spice_*` neutras.
 
-Testes: `crates/dune-cli/tests/libspice.rs`, que precisam do
-Circuit_macros instalado (`$CIRCUIT_MACROS` ou TeX Live) e passam sem
-testar nada quando ele não está, como no CI.
+**Controlados.** `spice_ctl` é o `spice_elem` com o par de controle:
+`Cp` e `Cn` são posições da figura (o + e o − da tensão que controla).
+O que é controlado por corrente (F, H, W) usa `spice_elem`: o valor
+nomeia a fonte V de controle (`spice_elem(F1, Vsense 50, ...)`).
+
+**Transformador.** `spice_xfmr` gera três cartões: o primário (de `P1`
+a `P2` do elemento: `L1.P`, `L1.N`), o secundário (`S1` a `S2`: `L2.P`,
+`L2.N`) e o acoplamento. O desenho fica dentro do bloco do primário
+(`L1.T`), pelo mesmo motivo dos elementos de dois terminais. O bloco
+do K leva o valor inteiro (`L1 L2 k`) como texto; o extrator aceita
+isso de um bloco que não é a chamada de `coupling()`.
+
+**Valor editável.** O valor está num argumento de macro m4, numa linha
+que o m4 reescreve, então o intervalo não vem do rpic. O dune-pic o
+procura na figura como foi escrita: o único lugar em que o nome do
+elemento é um argumento seguido de outro, na mesma linha, cujo texto é
+aquilo com que o cartão termina (`Marked::macro_value`). Vale para as
+macros `spice_*` e para a macro do usuário que siga a convenção
+`macro(NOME, VALOR, ...)`. Nome duas vezes na figura, argumento em
+mais de uma linha ou valor que a macro transforma: sem intervalo, como
+antes. Os parâmetros (`dc`, `acmag`…) saem do mesmo texto.
+
+**A mesma figura em LaTeX.** Com `spice_neutral` definido as macros
+desenham os elementos e mantêm os nomes (`R1.N`, `Q1.E`), sem o texto
+de valor; `spice_cards(...)` (os cartões `.model`, `.tran`…) some. Um
+cartão escrito como linha solta da figura o dpic copiaria para o
+LaTeX, por isso a macro.
+
+```
+dune pic --libspice > libspice.m4
+m4 -I "$CM" -Dspice_neutral pgf.m4 fig.m4 | dpic -g > fig.tex
+```
+
+Conferido com GNU m4 1.4.21, dpic e pdflatex nas figuras `ce.m4` e
+`xfmr.m4`. O pacote npm exporta o arquivo como `libspiceM4()`.
+
+Testes: `crates/dune-pic/tests/m4.rs` testa a biblioteca com elementos
+de mentira, sem Circuit_macros; `crates/dune-cli/tests/libspice.rs`
+usa o Circuit_macros de verdade (`$CIRCUIT_MACROS` ou TeX Live). O CI
+baixa o Circuit_macros do CTAN e define `CIRCUIT_MACROS`; com a
+variável definida os testes falham se ele não estiver lá. Sem ela e
+sem TeX Live passam sem testar nada. Passam com as versões 10.8 e
+11.1.
 
 ## Rótulos `$...$` (texlabels, issue #7)
 

@@ -1568,7 +1568,11 @@ impl<'a> Extractor<'a> {
         let fallback = if shows_display {
             None
         } else if coupling {
-            Some((String::new(), None))
+            // `coupling()` draws `k=...`, which is not the value. A
+            // block that is not its call (libspice.m4's) carries the
+            // whole value as its text: `L1 L2 k`.
+            let whole = drawn.split_whitespace().count() >= 3;
+            Some((if whole { drawn.clone() } else { String::new() }, None))
         } else {
             Some((drawn.clone(), None))
         };

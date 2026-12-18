@@ -21,6 +21,6 @@ line right_ elen
 drop = Here.y - Q1.E.y + elen/2
 spice_elem(Vs, DC 5, `source(down_ drop); llabel(+,V_{cc},-)')
 spice_ground
-.model qn npn(bf=100)
-.op
+spice_cards(`.model qn npn(bf=100)
+.op')
 .PE

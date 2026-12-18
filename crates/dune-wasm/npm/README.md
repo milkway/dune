@@ -179,6 +179,23 @@ which lines m4 left untouched: only there do a column and
 `map.elements[].value` hold. `simulatePic`, `renderPic` and a session opened on a figure take
 the same options. The output of GNU m4 (`m4 -s`) works as well.
 
+A figure drawn with [Circuit_macros](https://ctan.org/pkg/circuit-macros)
+says which of its elements are SPICE elements with `libspice.m4`, which
+this package carries as text:
+
+```js
+const files = { ...circuitMacros, 'libspice.m4': libspiceM4() };
+const m4 = expand(source, { synclines: true, files, inputs: ['svg.m4'] });
+```
+
+```
+include(libspice.m4)
+spice_elem(R1, 1k, `resistor(right_ elen_); llabel(,R_1,)')
+```
+
+The value keeps its place: `map.elements[].value` is the range of `1k` in
+`source`, so an editor can write a new value back.
+
 ## Building
 
 ```sh

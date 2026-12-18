@@ -1,7 +1,7 @@
 divert(-1)
   libspice.m4 -- a Circuit_macros figure as a SPICE circuit.
-  dune issue 25, level B: two-terminal elements, transistors, the
-  operational amplifier and ground.
+  dune issue 25, level B: two-terminal elements, controlled ones,
+  coupled windings, transistors, the operational amplifier and ground.
 
   Loaded after Circuit_macros (`include(libspice.m4)' after the
   configuration file). The element is drawn by Circuit_macros,
@@ -22,7 +22,24 @@ divert(-1)
   The names start with `spice_' and none is `spice': the figure still
   says `spice = 1'.
 
-define(`spice_elem',`$1: [ "$2" colored "none" at Here
+`  The same figure in LaTeX: with spice_neutral defined
+  (m4 -Dspice_neutral pgf.m4 fig.m4 | dpic -g) the macros draw the
+  elements and keep the names (R1.N, Q1.E), and what is only for
+  SPICE (the value texts, the cards given to spice_cards) is left out.
+
+  The value of an element: the first text of its block, not drawn.'
+define(`spice_value_',`ifdef(`spice_neutral',,`"$1" colored "none" at Here')')
+
+`  SPICE cards (.model, .tran, ...), one a line; quote them:
+
+    spice_cards(`.model qn npn(bf=100)
+    .op')
+
+  A card may also be written as a line of the figure, but then dpic
+  copies it to the LaTeX it writes.'
+define(`spice_cards',`ifdef(`spice_neutral',,`$1')')
+
+define(`spice_elem',`$1: [ spice_value_(`$2')
   $3
   P: circle invis rad 0 at last line.start; N: circle invis rad 0 at last line.end ] with .P at Here
   move to $1.N')
@@ -32,10 +49,47 @@ define(`spice_elem',`$1: [ "$2" colored "none" at Here
   say where it is): use spice_elem when the + is where the stroke
   starts, spice_rev when it is where the stroke ends, as in
   `source(up_ elen_); llabel(-,v_s,+)'.
-define(`spice_rev',`$1: [ "$2" colored "none" at Here
+define(`spice_rev',`$1: [ spice_value_(`$2')
   $3
   N: circle invis rad 0 at last line.start; P: circle invis rad 0 at last line.end ] with .N at Here
   move to $1.P')
+
+`  A two-terminal element with a controlling pair: a voltage-controlled
+  source (E, G) or a voltage-controlled S element, whose value is its
+  model:
+
+    spice_ctl(E1, 10, `consource(up_ elen_)', Cp, Cn)
+
+  $4 and $5 are the + and - of the controlling voltage, positions of
+  the figure. P is where the stroke starts, as in spice_elem. What is
+  controlled by a current (F, H, W) takes spice_elem: its value names
+  the controlling V element (spice_elem(F1, Vsense 50, ...)).'
+define(`spice_ctl',`spice_cpx_ = ($4).x - Here.x; spice_cpy_ = ($4).y - Here.y
+spice_cnx_ = ($5).x - Here.x; spice_cny_ = ($5).y - Here.y
+$1: [ spice_value_(`$2')
+  $3
+  P: circle invis rad 0 at last line.start; N: circle invis rad 0 at last line.end
+  Cp: circle invis rad 0 at (P.x + spice_cpx_, P.y + spice_cpy_)
+  Cn: circle invis rad 0 at (P.x + spice_cnx_, P.y + spice_cny_) ] with .P at Here
+  move to $1.N')
+
+`  Two coupled windings: two inductors and their coupling. $1, $2 are
+  the primary and its inductance; $3, $4 the secondary; $5, $6 the
+  coupling and its coefficient; $7 the element. The primary runs from
+  P1 to P2 of the element ($1.P, $1.N), the secondary from S1 to S2
+  ($3.P, $3.N); what else Circuit_macros names there is under $1.T.
+  It ends at the block, as the transistors do:
+
+    spice_xfmr(L1, 10m, L2, 40m, K1, 0.99, `transformer(down_ elen_)')'
+define(`spice_xfmr',`$1: [ spice_value_(`$2')
+  T: $7
+  P: circle invis rad 0 at T.P1; N: circle invis rad 0 at T.P2 ]
+$3: [ spice_value_(`$4')
+  P: circle invis rad 0
+  N: circle invis rad 0 at (P.x + $1.T.S2.x - $1.T.S1.x, P.y + $1.T.S2.y - $1.T.S1.y) ] with .P at $1.T.S1
+$5: [ spice_value_(`$1 $3 $6')
+  Mutual: circle invis rad 0 ] with .Mutual at $1.T.c
+move to $1.T.c')
 
   Elements with three or more terminals. Circuit_macros draws each as
   a block with its terminals as labels (E, B, C; S, D, G; In1, In2,
@@ -50,24 +104,24 @@ define(`spice_rev',`$1: [ "$2" colored "none" at Here
   names is under T (`Q1.T.Bulk').
 
   Bipolar transistor (bi_tr and its kin): C B E.
-define(`spice_bjt',`$1: [ "$2" colored "none" at Here
+define(`spice_bjt',`$1: [ spice_value_(`$2')
   T: $3
   C: circle invis rad 0 at T.C; B: circle invis rad 0 at T.B; E: circle invis rad 0 at T.E ]')
 
   MOSFET (e_fet, d_fet, mosfet): D G S, the bulk tied to the source.
-define(`spice_mos',`$1: [ "$2" colored "none" at Here
+define(`spice_mos',`$1: [ spice_value_(`$2')
   T: $3
   D: circle invis rad 0 at T.D; G: circle invis rad 0 at T.G; S: circle invis rad 0 at T.S
   B: circle invis rad 0 at T.S ]')
 
   MOSFET with its own bulk terminal (the element must draw one: B).
-define(`spice_mos4',`$1: [ "$2" colored "none" at Here
+define(`spice_mos4',`$1: [ spice_value_(`$2')
   T: $3
   D: circle invis rad 0 at T.D; G: circle invis rad 0 at T.G; S: circle invis rad 0 at T.S
   B: circle invis rad 0 at T.B ]')
 
   JFET (j_fet): D G S.
-define(`spice_jfet',`$1: [ "$2" colored "none" at Here
+define(`spice_jfet',`$1: [ spice_value_(`$2')
   T: $3
   D: circle invis rad 0 at T.D; G: circle invis rad 0 at T.G; S: circle invis rad 0 at T.S ]')
 
@@ -75,7 +129,7 @@ define(`spice_jfet',`$1: [ "$2" colored "none" at Here
   order + - out: In2 is the + input of Circuit_macros' opamp, In1 the -
   (give $4 as R when the element is drawn with its R option, which
   swaps them).
-define(`spice_opamp',`$1: [ "$2" colored "none" at Here
+define(`spice_opamp',`$1: [ spice_value_(`$2')
   T: $3
   Inp: circle invis rad 0 at ifelse(`$4',R,`T.In1',`T.In2'); Inm: circle invis rad 0 at ifelse(`$4',R,`T.In2',`T.In1')
   Out: circle invis rad 0 at T.Out ]')

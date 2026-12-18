@@ -10,6 +10,14 @@ use std::process::Command;
 
 fn circuit_macros() -> Option<PathBuf> {
     let from_env = std::env::var_os("CIRCUIT_MACROS").map(PathBuf::from);
+    // asked for by name (CI does): it must be there, not skipped
+    if let Some(dir) = &from_env {
+        assert!(
+            dir.join("libcct.m4").is_file(),
+            "CIRCUIT_MACROS={} has no libcct.m4",
+            dir.display()
+        );
+    }
     let texlive = (2020..=2030)
         .rev()
         .map(|y| format!("/usr/local/texlive/{y}/texmf-dist/doc/latex/circuit-macros"))
@@ -169,4 +177,52 @@ fn an_opamp_is_a_subcircuit_with_its_inputs_in_order() {
     // an inverting amplifier of gain -10 with 0.1 V in
     let op = run("opamp.m4").unwrap();
     assert!((op_value(&op, "v(out)") + 1.0).abs() < 1e-3, "{op}");
+}
+
+#[test]
+fn coupled_windings_and_a_controlled_source() {
+    let Some(deck) = deck("xfmr.m4") else { return };
+    assert_eq!(
+        deck,
+        "\
+* netlist extracted by dune-pic
+L1 In 0 10m
+L2 Sec 0 40m
+K1 L1 L2 0.999
+V1 In 0 DC 0 AC 1
+R1 Sec 0 1k
+E1 Out 0 Sec 0 2
+R2 Out 0 1k
+.ac dec 1 1k 10k
+.print ac vm(Sec) vm(Out)
+.end
+"
+    );
+    // turns ratio sqrt(40m/10m) = 2 with k = 0.999, then a gain of 2
+    let ac = run("xfmr.m4").unwrap();
+    let row = ac
+        .lines()
+        .find(|l| l.contains("1.000000e+03"))
+        .unwrap_or_else(|| panic!("{ac}"));
+    let cols: Vec<f64> = row
+        .split_whitespace()
+        .skip(2)
+        .map(|v| v.parse().unwrap())
+        .collect();
+    assert!((cols[0] - 1.998).abs() < 1e-3, "{row}");
+    assert!((cols[1] - 3.996).abs() < 2e-3, "{row}");
+}
+
+/// `dune pic --libspice` writes the file a figure includes elsewhere.
+#[test]
+fn the_library_is_printed() {
+    let out = Command::new(env!("CARGO_BIN_EXE_dune"))
+        .args(["pic", "--libspice"])
+        .output()
+        .unwrap();
+    assert!(out.status.success());
+    assert_eq!(
+        String::from_utf8(out.stdout).unwrap(),
+        dune_pic::m4::LIBSPICE_M4
+    );
 }
