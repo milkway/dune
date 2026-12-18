@@ -560,19 +560,18 @@ struct Compiled {
 
 fn compile(src: &str, opts: &ExtractOptions) -> Result<Compiled, PicError> {
     let prelude = opts.prelude.unwrap_or(PRELUDE);
-    let mut full = String::with_capacity(prelude.len() + src.len() + 1);
-    full.push_str(prelude);
-    if !prelude.ends_with('\n') {
-        full.push('\n');
-    }
-    let prelude_lines = full.matches('\n').count() as u32;
-    full.push_str(src);
+    // The prelude is a named unit of its own (rpic's
+    // `CompileOptions::preludes`), not text put in front of the figure:
+    // since rpic 0.20 nothing ahead of a source's `.PS` is read, as in
+    // dpic, and the user's positions need no shifting.
+    let prelude_lines = 0;
     let copts = CompileOptions {
         circuits: true,
         includes: IncludePolicy::Deny,
         ..Default::default()
-    };
-    let drawing = rpic_core::compile_with_diagnostics(&full, &copts).map_err(|e| {
+    }
+    .with_prelude("spice.pic", prelude);
+    let drawing = rpic_core::compile_with_diagnostics(src, &copts).map_err(|e| {
         let info = &e.info;
         let span = info.line.map(|line| {
             map_span(

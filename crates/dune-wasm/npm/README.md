@@ -127,8 +127,9 @@ await ready(wasmUrl);
   `<g id="sN">` groups always line up with it, whatever rpic version the
   page ships. Any figure rpic accepts renders (`spice = 1` is not
   required); a figure rpic rejects throws kind `pic` with one `compile`
-  diagnostic. Supersedes rendering `prelude() + "\n" + src` with your own
-  rpic; `prelude()` stays exported for that.
+  diagnostic. Supersedes rendering the figure with your own rpic and
+  `prelude()` as a named prelude (`preludes: [{ name: "spice.pic", text:
+  prelude() }]`); `prelude()` stays exported for that.
 - `simulateTyped(netlist, opts?)` / `simulatePicTyped(src, opts?)` → the
   same results, but each plot's `columns` is an `Array` of `Float64Array`s:
   the values in a real plot, interleaved `re, im, re, im, …` (length
@@ -187,6 +188,7 @@ University of California and the ngspice contributors).
 ## rpic version note
 
 The embedded pic prelude relies on troff-style `.`-line passthrough,
-available in rpic ≥ 0.13. An embedder rendering `prelude() + source`
-with an older rpic must blank the `.`-directive lines itself (keeping
-line count) before compiling.
+available in rpic ≥ 0.13, and is compiled as a named prelude
+(`preludes`, rpic ≥ 0.17). Do not put `prelude()` in front of the source
+as text: since rpic 0.20 nothing ahead of a source's `.PS` is read, as in
+dpic, so the elements would be undefined.

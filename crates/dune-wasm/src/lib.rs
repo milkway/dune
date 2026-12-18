@@ -659,10 +659,12 @@ pub fn simulate(netlist: &str, opts: JsValue) -> Result<JsValue, JsValue> {
 /// `prelude()` — the pic prelude dune-pic compiles ahead of the figure.
 ///
 /// Kept for embedders that render with their own rpic: the SVG must
-/// come from exactly `prelude() + "\n" + src` (with rpic's circuits
-/// library on, and — before rpic 0.13 — the `.`-lines blanked) for the
-/// overlay's `sN` shape ids to line up with the map. `render_pic` does
-/// that with dune's own rpic and supersedes it.
+/// come from the figure compiled with this text as a named prelude
+/// (`preludes: [{ name: "spice.pic", text: prelude() }]`, rpic's circuits
+/// library on) for the overlay's `sN` shape ids to line up with the map.
+/// Do not put it in front of the source as text: since rpic 0.20 nothing
+/// ahead of a source's `.PS` is read. `render_pic` does all of this with
+/// dune's own rpic and supersedes it.
 #[wasm_bindgen]
 pub fn prelude() -> String {
     dune_pic::PRELUDE.to_string()

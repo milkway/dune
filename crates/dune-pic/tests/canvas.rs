@@ -120,14 +120,13 @@ line from (0,0) to (2,0); ground((1,0))";
 fn canvas_matches_rpic_scene_header() {
     // The scene's `canvas` (six decimals) is the same frame.
     let src = corpus("rc.pic");
-    let mut full = dune_pic::PRELUDE.to_string();
-    full.push_str(&src);
     let opts = rpic_core::CompileOptions {
         circuits: true,
         includes: rpic_core::IncludePolicy::Deny,
         ..Default::default()
-    };
-    let d = rpic_core::compile_with_diagnostics(&full, &opts).unwrap();
+    }
+    .with_prelude("spice.pic", dune_pic::PRELUDE);
+    let d = rpic_core::compile_with_diagnostics(&src, &opts).unwrap();
     let scene = rpic_core::scene_json(&d, &rpic_core::SceneOptions::default()).json;
     let field = |k: &str| -> f64 {
         let i = scene.find(&format!("\"{k}\":")).unwrap() + k.len() + 3;
