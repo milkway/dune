@@ -1424,3 +1424,78 @@ fn a_deck_reading_temper_follows_the_temp_override_and_set_temp() {
     );
     assert_eq!(seen[1], seen[3]);
 }
+
+/// A figure written in m4 (issue #25, level A) …
+const M4_FIGURE: &str = "\
+.PS
+include(`parts.m4')dnl
+spice = 1
+V1: vsource((0,1), (0,0), DC 10)
+pair(1, `(0,1)', `(1,1)', 1k)
+pair(2, `(1,1)', `(1,0)', 1k)
+line from (0,0) to (1,0)
+ground((0.5,0))
+.op
+.PE
+";
+
+/// … and what `m4 -s -I lib fig.m4` writes for it (GNU m4 and rm4
+/// agree): the text this package is given.
+const M4_MARKED: &str = "\
+#line 1 \"fig.m4\"
+.PS
+#line 3 \"fig.m4\"
+spice = 1
+V1: vsource((0,1), (0,0), DC 10)
+R1: resistor((0,1), (1,1), 1k)
+R2: resistor((1,1), (1,0), 1k)
+line from (0,0) to (1,0)
+ground((0.5,0))
+.op
+.PE
+";
+
+fn synclines(origin: Option<&str>) -> String {
+    serde_json::json!({ "synclines": true, "origin": origin }).to_string()
+}
+
+#[test]
+fn m4_output_extracts_renders_and_runs() {
+    let opts = synclines(Some(M4_FIGURE));
+    let pic: PicJson =
+        serde_json::from_str(&extract_pic_json(M4_MARKED, Some(&opts)).unwrap()).unwrap();
+    assert!(pic.diagnostics.is_empty(), "{:?}", pic.diagnostics);
+    assert!(
+        pic.netlist
+            .contains("V1 n1 0 DC 10\nR1 n1 n2 1k\nR2 n2 0 1k\n.op\n")
+    );
+    // V1 is on a line m4 left alone: its value is where the user wrote
+    // it (line 4 of the figure, 3 of the expansion); R1 is not.
+    let v1 = pic.map.elements[0].value.as_ref().expect("V1 value");
+    assert_eq!((v1.span.line, v1.text.as_str()), (4, "DC 10"));
+    assert!(pic.map.elements[1].value.is_none());
+
+    assert!(
+        render_pic_svg(M4_MARKED, Some(r#"{"synclines":true}"#))
+            .unwrap()
+            .starts_with("<svg")
+    );
+    let run: PicRunJson =
+        serde_json::from_str(&simulate_pic_json(M4_MARKED, Some(&opts)).unwrap()).unwrap();
+    assert_eq!(run.pic.netlist, pic.netlist);
+    assert_eq!(run.raw.plots.len(), 1);
+}
+
+#[test]
+fn m4_output_errors_name_the_line_of_the_figure() {
+    // line 7 of the expansion is line 8 of the figure
+    let bad = M4_MARKED.replace("ground((0.5,0))", "line from (0,0) to");
+    let err = extract_pic_json(&bad, Some(&synclines(None))).unwrap_err();
+    assert_eq!(err.kind, "pic");
+    assert_eq!(err.diagnostics[0].line, Some(8), "{:?}", err.diagnostics);
+    // without the origin no value range is offered
+    let pic: PicJson =
+        serde_json::from_str(&extract_pic_json(M4_MARKED, Some(&synclines(None))).unwrap())
+            .unwrap();
+    assert!(pic.map.elements.iter().all(|e| e.value.is_none()));
+}

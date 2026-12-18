@@ -50,7 +50,7 @@ mod session;
 
 pub use schema::{
     CanvasJson, Columns, DiagnosticJson, ElementOverlayJson, ExtractOptionsJson, FourierJson,
-    MeasurementJson, NetOverlayJson, OverlayMapJson, ParamSpanJson, PicJson, PicRunJson,
+    MeasurementJson, NetOverlayJson, OverlayMapJson, ParamSpanJson, PicFront, PicJson, PicRunJson,
     PicSimOptions, PlotJson, PssFailureJson, PssJson, RawfileJson, RenderOptionsJson,
     ShapeRangeJson, SimError, SimOptions, SourceRangeJson, ValueSpanJson, VariableJson,
 };
@@ -89,7 +89,7 @@ pub fn simulate_json(netlist: &str, opts_json: Option<&str>) -> Result<String, S
 pub fn extract_pic_json(src: &str, opts_json: Option<&str>) -> Result<String, SimError> {
     guarded(|| {
         let opts: ExtractOptionsJson = parse_options(opts_json)?;
-        let pic = extract(src, opts.snap)?;
+        let pic = extract_with(src, opts.front())?;
         serde_json::to_string(&pic).map_err(|e| SimError::new("internal", e.to_string()))
     })
 }
@@ -114,8 +114,12 @@ pub fn simulate_pic_json(src: &str, opts_json: Option<&str>) -> Result<String, S
 /// as in [`extract`].
 pub fn render_pic_svg(src: &str, opts_json: Option<&str>) -> Result<String, SimError> {
     guarded(|| {
-        let _opts: RenderOptionsJson = parse_options(opts_json)?;
-        dune_pic::render_svg(src, &ExtractOptions::default()).map_err(pic_error)
+        let opts: RenderOptionsJson = parse_options(opts_json)?;
+        let eo = ExtractOptions {
+            line_markers: opts.synclines,
+            ..Default::default()
+        };
+        dune_pic::render_svg(src, &eo).map_err(pic_error)
     })
 }
 
@@ -157,8 +161,25 @@ fn guarded<T>(f: impl FnOnce() -> Result<T, SimError>) -> Result<T, SimError> {
 /// error; extraction diagnostics, errors included, come back in the
 /// [`PicJson`].
 pub fn extract(src: &str, snap: Option<f64>) -> Result<PicJson, SimError> {
-    let mut opts = ExtractOptions::default();
-    if let Some(snap) = snap {
+    extract_with(
+        src,
+        PicFront {
+            snap,
+            ..Default::default()
+        },
+    )
+}
+
+/// [`extract`] for a figure that may be the output of `m4 -s`
+/// ([`PicFront::synclines`]): positions in the result are then
+/// positions of what m4 read.
+pub fn extract_with(src: &str, front: PicFront<'_>) -> Result<PicJson, SimError> {
+    let mut opts = ExtractOptions {
+        line_markers: front.synclines,
+        origin: front.origin,
+        ..Default::default()
+    };
+    if let Some(snap) = front.snap {
         if !(snap.is_finite() && snap > 0.0) {
             return Err(SimError::new(
                 "options",
@@ -219,7 +240,7 @@ pub fn run_pic(src: &str, opts: &PicSimOptions) -> Result<PicRunJson, SimError> 
 /// [`run_pic`] with the plots kept in engine form ([`RunData`]).
 pub fn run_pic_data(src: &str, opts: &PicSimOptions) -> Result<(RunData, PicJson), SimError> {
     opts.overrides().check()?;
-    let pic = extract_runnable(src, opts.snap)?;
+    let pic = extract_runnable(src, opts.front())?;
     match run_includes(&pic.netlist, &opts.includes, &opts.overrides()) {
         Ok(data) => Ok((data, pic)),
         Err(mut e) => {
@@ -231,8 +252,8 @@ pub fn run_pic_data(src: &str, opts: &PicSimOptions) -> Result<(RunData, PicJson
 
 /// [`extract`], with extraction errors (any diagnostic of severity
 /// error) turned into a `pic` error carrying the extraction.
-pub(crate) fn extract_runnable(src: &str, snap: Option<f64>) -> Result<PicJson, SimError> {
-    let pic = extract(src, snap)?;
+pub(crate) fn extract_runnable(src: &str, front: PicFront<'_>) -> Result<PicJson, SimError> {
+    let pic = extract_with(src, front)?;
     // dune_pic diagnostics map 1:1, so the severity string decides.
     let first_error = pic
         .diagnostics

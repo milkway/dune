@@ -35,7 +35,20 @@ use dune_netlist::ir::{Output, OutputKind, RandomMode};
 use dune_raw::{Format, Rawfile};
 
 const USAGE: &str = "usage: dune -b INPUT.cir [-r OUTPUT.raw]\n       \
-                     dune pic [--run] FIGURE.pic [-r OUTPUT.raw] [--svg OUTPUT.svg]";
+                     dune pic [--run] FIGURE.pic [-r OUTPUT.raw] [--svg OUTPUT.svg]\n       \
+                     dune pic --m4 [-I DIR]... [-D NAME[=VALUE]]... FIGURE.m4 [...]\n       \
+                     m4 -s FIGURE.m4 | dune pic --synclines - [...]\n\n\
+                     pic options:\n  \
+                     --run             simulate the extracted deck\n  \
+                     -r FILE           with --run: write a rawfile\n  \
+                     --svg FILE        also write the figure's SVG\n  \
+                     --m4              the figure is m4 text: expand it first (built-in m4)\n  \
+                     -I DIR            with --m4: a directory `include` searches\n  \
+                     -D NAME[=VALUE]   with --m4: define a macro\n  \
+                     --synclines       the figure is the output of `m4 -s`: read its\n                    \
+                     `#line` markers, so that messages name the lines of\n                    \
+                     the source m4 read\n  \
+                     -                 read the figure from standard input";
 
 fn main() -> Result<()> {
     // rpic's math hook is process-wide and first-call-wins; nothing
@@ -80,6 +93,10 @@ fn pic_main(args: impl Iterator<Item = String>) -> Result<()> {
     let mut rawfile: Option<PathBuf> = None;
     let mut svg: Option<PathBuf> = None;
     let mut run = false;
+    let mut m4: Option<dune_pic::M4Options> = None;
+    let mut include_dirs = Vec::new();
+    let mut defines = Vec::new();
+    let mut synclines = false;
     let mut args = args;
     while let Some(a) = args.next() {
         match a.as_str() {
@@ -92,7 +109,22 @@ fn pic_main(args: impl Iterator<Item = String>) -> Result<()> {
                     args.next().context("--svg needs a file name")?,
                 ));
             }
-            flag if flag.starts_with('-') => bail!("unknown flag `{flag}`\n{USAGE}"),
+            "--m4" => m4 = Some(dune_pic::M4Options::default()),
+            "--synclines" => synclines = true,
+            "-I" => include_dirs.push(args.next().context("-I needs a directory")?),
+            "-D" => {
+                let d = args.next().context("-D needs NAME[=VALUE]")?;
+                let (name, value) = d.split_once('=').unwrap_or((&d, ""));
+                defines.push((name.to_string(), value.to_string()));
+            }
+            flag if flag.starts_with("-I") => include_dirs.push(flag[2..].to_string()),
+            flag if flag.starts_with("-D") => {
+                let (name, value) = flag[2..].split_once('=').unwrap_or((&flag[2..], ""));
+                defines.push((name.to_string(), value.to_string()));
+            }
+            flag if flag.starts_with('-') && flag != "-" => {
+                bail!("unknown flag `{flag}`\n{USAGE}")
+            }
             _ => {
                 if input.replace(PathBuf::from(&a)).is_some() {
                     bail!("more than one input file\n{USAGE}");
@@ -106,8 +138,41 @@ fn pic_main(args: impl Iterator<Item = String>) -> Result<()> {
     if rawfile.is_some() && !run {
         bail!("-r only makes sense with --run\n{USAGE}");
     }
-    let src =
-        std::fs::read_to_string(&input).with_context(|| format!("reading {}", input.display()))?;
+    if m4.is_none() && !(include_dirs.is_empty() && defines.is_empty()) {
+        bail!("-I and -D only make sense with --m4\n{USAGE}");
+    }
+    if m4.is_some() && synclines {
+        bail!(
+            "--m4 expands the figure itself; --synclines is for a figure m4 already expanded\n{USAGE}"
+        );
+    }
+    let from_stdin = input.as_os_str() == "-";
+    let input = if from_stdin {
+        PathBuf::from("stdin")
+    } else {
+        input
+    };
+    let src = if from_stdin {
+        let mut s = String::new();
+        std::io::Read::read_to_string(&mut std::io::stdin(), &mut s)
+            .context("reading standard input")?;
+        s
+    } else {
+        std::fs::read_to_string(&input).with_context(|| format!("reading {}", input.display()))?
+    };
+    // m4 on the command line is the user's own m4: it reads the files
+    // the figure includes, as `m4` would. It still runs no command.
+    if let Some(m4) = &mut m4 {
+        m4.include_dirs = include_dirs;
+        m4.defines = defines;
+        m4.source_name = Some(input.display().to_string());
+        m4.read_disk = true;
+    }
+    let opts = dune_pic::ExtractOptions {
+        m4: m4.as_ref(),
+        line_markers: synclines,
+        ..Default::default()
+    };
     let pic_err = |e: dune_pic::PicError| match &e {
         dune_pic::PicError::Compile { span: Some(s), .. } => {
             anyhow::anyhow!("{}:{s}: {e}", input.display())
@@ -115,13 +180,14 @@ fn pic_main(args: impl Iterator<Item = String>) -> Result<()> {
         _ => anyhow::anyhow!("{}: {e}", input.display()),
     };
     if let Some(svg) = &svg {
-        let drawing =
-            dune_pic::render_svg(&src, &dune_pic::ExtractOptions::default()).map_err(pic_err)?;
+        let drawing = dune_pic::render_svg(&src, &opts).map_err(pic_err)?;
         std::fs::write(svg, drawing).with_context(|| format!("writing {}", svg.display()))?;
     }
-    let ex = dune_pic::extract(&src, &dune_pic::ExtractOptions::default()).map_err(pic_err)?;
+    let ex = dune_pic::extract(&src, &opts).map_err(pic_err)?;
     for d in &ex.diagnostics {
         match &d.span {
+            // m4's own words already name the file and the line
+            _ if d.kind == dune_pic::PicDiagKind::M4 => eprintln!("{}", d.message),
             Some(s) if s.file.is_none() => eprintln!("{}:{d}", input.display()),
             _ => eprintln!("{}: {d}", input.display()),
         }

@@ -624,6 +624,7 @@ impl DiagnosticJson {
             PicDiagKind::NodeNameConflict => "node-name-conflict",
             PicDiagKind::Prelude => "prelude",
             PicDiagKind::SkippedText => "skipped-text",
+            PicDiagKind::M4 => "m4",
         };
         Self::pic_located(severity, kind, d.message.clone(), d.span.as_ref())
     }
@@ -907,15 +908,42 @@ pub struct PicRunJson {
 /// Options of `extract_pic`. Unknown keys are an error.
 ///
 /// ```json
-/// { "snap": 0.001 }
+/// { "snap": 0.001, "synclines": true, "origin": "…the m4 source…" }
 /// ```
 ///
 /// * `snap` — distance (pic inches) under which two terminals are the
-///   same point; a positive finite number, default `0.001`.
+///   same point; a positive finite number, default `0.001`;
+/// * `synclines` — the figure is the output of m4 run with `-s` (the
+///   `rm4` package's `synclines: true`): its `#line N "file"` lines are
+///   read and taken out, and positions in the result name the lines of
+///   what m4 read. m4 itself is not part of this package;
+/// * `origin` — with `synclines`, the figure as it was before m4. It
+///   tells which lines m4 left untouched: only on those do columns,
+///   and the range of a value, hold.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields, default)]
 pub struct ExtractOptionsJson {
     pub snap: Option<f64>,
+    pub synclines: bool,
+    pub origin: Option<String>,
+}
+
+/// The part of a figure's options that says how its text is read.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct PicFront<'a> {
+    pub snap: Option<f64>,
+    pub synclines: bool,
+    pub origin: Option<&'a str>,
+}
+
+impl ExtractOptionsJson {
+    pub fn front(&self) -> PicFront<'_> {
+        PicFront {
+            snap: self.snap,
+            synclines: self.synclines,
+            origin: self.origin.as_deref(),
+        }
+    }
 }
 
 /// Options of `simulate_pic`: those of `extract_pic` and of
@@ -929,6 +957,10 @@ pub struct ExtractOptionsJson {
 #[serde(deny_unknown_fields, default)]
 pub struct PicSimOptions {
     pub snap: Option<f64>,
+    /// As [`ExtractOptionsJson::synclines`].
+    pub synclines: bool,
+    /// As [`ExtractOptionsJson::origin`].
+    pub origin: Option<String>,
     pub includes: BTreeMap<String, String>,
     pub options: serde_json::Map<String, serde_json::Value>,
     #[serde(rename = "tmaxDivisor")]
@@ -936,6 +968,14 @@ pub struct PicSimOptions {
 }
 
 impl PicSimOptions {
+    pub fn front(&self) -> PicFront<'_> {
+        PicFront {
+            snap: self.snap,
+            synclines: self.synclines,
+            origin: self.origin.as_deref(),
+        }
+    }
+
     /// The engine overrides of the run.
     pub fn overrides(&self) -> Overrides {
         Overrides {
@@ -945,11 +985,14 @@ impl PicSimOptions {
     }
 }
 
-/// Options of `render_pic`: none yet, so `{}` (or no argument).
-/// Unknown keys are an error.
+/// Options of `render_pic`: `synclines` when the figure is the output
+/// of `m4 -s` (as [`ExtractOptionsJson::synclines`]); `{}` (or no
+/// argument) otherwise. Unknown keys are an error.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields, default)]
-pub struct RenderOptionsJson {}
+pub struct RenderOptionsJson {
+    pub synclines: bool,
+}
 
 fn finite(x: f64) -> Option<f64> {
     x.is_finite().then_some(x)

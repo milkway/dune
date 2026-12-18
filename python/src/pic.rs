@@ -85,6 +85,7 @@ pub fn diag_kind(k: PicDiagKind) -> &'static str {
         PicDiagKind::NodeNameConflict => "node-name-conflict",
         PicDiagKind::Prelude => "prelude",
         PicDiagKind::SkippedText => "skipped-text",
+        PicDiagKind::M4 => "m4",
     }
 }
 

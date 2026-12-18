@@ -75,7 +75,9 @@ tolerances. The sources of both diagrams are pic figures in
   measured gate.
 - **Schematics in, waveforms out**: Dune reads figures written in
   [rpic](https://rpic.dev)'s pic language and extracts runnable decks
-  (`dune pic figure.pic`); the same engine powers the Simulate panel in
+  (`dune pic figure.pic`), also when the figure is written in m4
+  (`dune pic --m4 fig.m4`, or `m4 -s fig.m4 | dune pic --synclines -`);
+  the same engine powers the Simulate panel in
   rpic Studio, all client-side WebAssembly.
 - **Rawfiles** in SPICE3's own binary and ASCII formats, so existing
   viewers read them unchanged.

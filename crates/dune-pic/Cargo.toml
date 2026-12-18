@@ -11,8 +11,15 @@ readme = "../../README.md"
 keywords.workspace = true
 categories.workspace = true
 
+[features]
+# `ExtractOptions::m4`: expand a figure written in m4 with the rm4 crate
+# (no dependencies of its own) before pic reads it. Off by default; the
+# `#line` markers of an expansion made elsewhere are read without it.
+m4 = ["dep:rm4"]
+
 [dependencies]
 rpic-core = "=0.21.0"
+rm4 = { version = "0.1.1", optional = true }
 thiserror.workspace = true
 
 [dev-dependencies]

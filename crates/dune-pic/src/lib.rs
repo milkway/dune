@@ -62,7 +62,10 @@
 #![forbid(unsafe_code)]
 
 mod connect;
+pub mod m4;
 mod spans;
+
+pub use m4::M4Options;
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fmt;
@@ -150,6 +153,19 @@ pub struct ExtractOptions<'a> {
     /// Prelude loaded after rpic's std circuit library; `None` uses the
     /// embedded [`PRELUDE`].
     pub prelude: Option<&'a str>,
+    /// The source is m4 text: expand it with m4 first (cargo feature
+    /// `m4`; without it, asking is an error). Positions in the result
+    /// are positions of that source, see [`m4`](crate::m4).
+    pub m4: Option<&'a M4Options>,
+    /// The source is the *output* of m4 run with `-s`: its `#line N
+    /// "file"` lines are read and taken out, and positions in the
+    /// result name the lines they point at. No m4 runs here. Ignored
+    /// when [`Self::m4`] is set.
+    pub line_markers: bool,
+    /// With [`Self::line_markers`]: the figure as it was before m4,
+    /// when the caller has it. It tells which lines m4 left untouched;
+    /// only on those do columns, and the range of a value, hold.
+    pub origin: Option<&'a str>,
 }
 
 impl Default for ExtractOptions<'_> {
@@ -157,6 +173,9 @@ impl Default for ExtractOptions<'_> {
         Self {
             snap: DEFAULT_SNAP,
             prelude: None,
+            m4: None,
+            line_markers: false,
+            origin: None,
         }
     }
 }
@@ -217,6 +236,9 @@ pub enum PicDiagKind {
     /// Text outside `.PS` … `.PE`, which rpic does not read (as dpic):
     /// a card written there is not in the deck.
     SkippedText,
+    /// Something m4 reported while expanding the figure
+    /// ([`ExtractOptions::m4`]).
+    M4,
 }
 
 /// A structured extraction diagnostic.
@@ -471,12 +493,42 @@ impl Extraction {
 /// drawing whose shape ids [`OverlayMap`] refers to. Does not require
 /// `spice = 1`.
 pub fn render_svg(src: &str, opts: &ExtractOptions) -> Result<String, PicError> {
-    let c = compile(src, opts)?;
+    let Some(marked) = marked(src, opts)? else {
+        let c = compile(src, opts)?;
+        return Ok(rpic_core::to_svg(&c.drawing));
+    };
+    let c = compile(&marked.clean, opts).map_err(|e| marked.error(e))?;
     Ok(rpic_core::to_svg(&c.drawing))
+}
+
+/// The source as m4 leaves it, when the options say m4 is involved:
+/// expanded here ([`ExtractOptions::m4`]) or before
+/// ([`ExtractOptions::line_markers`]).
+fn marked(src: &str, opts: &ExtractOptions) -> Result<Option<m4::Marked>, PicError> {
+    if let Some(m) = opts.m4 {
+        let (text, warnings) = m4::expand(src, m)?;
+        let name = m.source_name.as_deref().unwrap_or("stdin");
+        let mut marked = m4::Marked::new(&text, Some(name), Some(src));
+        marked.warnings = warnings;
+        return Ok(Some(marked));
+    }
+    Ok(opts
+        .line_markers
+        .then(|| m4::Marked::new(src, None, opts.origin)))
 }
 
 /// Extract a SPICE3 netlist from a pic figure.
 pub fn extract(src: &str, opts: &ExtractOptions) -> Result<Extraction, PicError> {
+    let Some(marked) = marked(src, opts)? else {
+        return extract_pic(src, opts);
+    };
+    extract_pic(&marked.clean, opts)
+        .map(|ex| marked.extraction(ex))
+        .map_err(|e| marked.error(e))
+}
+
+/// [`extract`], for a source that is pic already.
+fn extract_pic(src: &str, opts: &ExtractOptions) -> Result<Extraction, PicError> {
     let mut c = compile(src, opts)?;
     let marked = c
         .drawing

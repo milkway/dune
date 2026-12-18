@@ -37,7 +37,7 @@
 #'     `severity` (`"error"` or `"warning"`), `kind` (`"dangling-pin"`,
 #'     `"floating-net"`, `"missing-value"`, `"duplicate-refdes"`,
 #'     `"unknown-element"`, `"missing-pin"`, `"unlabeled-element"`,
-#'     `"node-name-conflict"`, `"prelude"`, `"skipped-text"`), `message`, and the span in
+#'     `"node-name-conflict"`, `"prelude"`, `"skipped-text"`, `"m4"`), `message`, and the span in
 #'     the figure: `file` (`NA` for the figure itself, `"spice.pic"` for
 #'     the prelude), 1-based `line`, `column` and an exclusive
 #'     `end_column`;

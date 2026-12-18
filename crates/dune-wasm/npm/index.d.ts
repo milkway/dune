@@ -108,8 +108,11 @@ export class Session {
   [Symbol.dispose](): void;
 }
 
-/** Options of {@link renderPic}: none yet (unknown keys are an error). */
-export interface RenderOptions {}
+/** Options of {@link renderPic} (unknown keys are an error). */
+export interface RenderOptions {
+  /** The figure is the output of `m4 -s`: see {@link ExtractOptions.synclines}. */
+  synclines?: boolean;
+}
 
 /**
  * Engine options by `.options` key (case-insensitive): `reltol`, `abstol`,
@@ -159,6 +162,20 @@ export interface SimOptions {
 export interface ExtractOptions {
   /** Distance (pic inches) under which two terminals are one point; default 0.001. */
   snap?: number;
+  /**
+   * The figure is the output of m4 run with `-s` — `expand(src, { synclines:
+   * true })` of `@strategicprojects/rm4`, or GNU m4. Its `#line N "file"`
+   * lines are read and taken out, and positions in the results (diagnostics,
+   * errors, the range of a value) name the lines of what m4 read. m4 itself
+   * is not part of this package: chain it in front.
+   */
+  synclines?: boolean;
+  /**
+   * With `synclines`: the figure as it was before m4. It tells which lines m4
+   * left untouched; only on those do a column, and the range of a value
+   * (`map.elements[].value`), hold. Elsewhere a position is its line.
+   */
+  origin?: string;
 }
 
 export interface PicSimOptions extends SimOptions, ExtractOptions {}
@@ -325,7 +342,9 @@ export interface Diagnostic {
    * Present on pic diagnostics only: `dangling-pin`, `floating-net`,
    * `missing-value`, `duplicate-refdes`, `unknown-element`, `missing-pin`,
    * `unlabeled-element`, `node-name-conflict`, `prelude`, `skipped-text`
-   * (text outside `.PS` … `.PE`, which is not read), `compile`,
+   * (text outside `.PS` … `.PE`, which is not read), `m4` (reported
+   * by m4 while expanding the figure; from the command line and the
+   * Rust API only), `compile`,
    * `not-marked`.
    */
   kind?: string;

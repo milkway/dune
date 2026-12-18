@@ -306,6 +306,53 @@ não carregam nada fora do subcircuito — viram pontos de teste e o
 13 e nada mais (`check_dangling`). Mapeamento: 1 `In`, 2…5 `N2…N5`,
 11…43 `N11…N43`, 100 `Vp`.
 
+## Figuras em m4 (issue #25, nível A)
+
+Uma figura pode ser escrita em m4: `define`, `ifelse`, laços e
+`include` do usuário **sobre os elementos do prelúdio**. O m4 é outro
+programa (o [rm4](https://crates.io/crates/rm4), ou o GNU m4): ele
+expande a fonte e escreve pic, e a extração não muda. O que o `dune-pic`
+faz é guardar as posições: com `-s`, o m4 marca a saída com linhas
+`#line N "arquivo"`, e o `dune-pic` as lê e as retira, de modo que um
+diagnóstico, um erro e o intervalo de um valor nomeiam a linha do que o
+usuário escreveu, não a do texto expandido.
+
+Duas entradas, o mesmo código depois delas:
+
+| Entrada | Quem roda o m4 | Onde |
+|---|---|---|
+| `ExtractOptions::line_markers` (+ `origin`) | outro programa: `m4 -s fig.m4 \| dune pic --synclines -` | sempre disponível, sem dependência |
+| `ExtractOptions::m4` (`M4Options`) | o `dune-pic`, com o crate rm4 | feature `m4` (ligada no `dune-cli`: `dune pic --m4 -I DIR -D NOME=VALOR fig.m4`) |
+
+O pacote npm (`dune-sim`) fica na primeira entrada: `{ synclines: true,
+origin }` em `extractPic`/`simulatePic`/`renderPic`/sessão, e quem
+expande é o `@strategicprojects/rm4` do chamador (`expand(src, {
+synclines: true })`). Medido: ler as marcas custa 14 KB no wasm
+(3 682 965 → 3 697 304 B); embutir o rm4 custaria 164 KB. Python e R
+ainda não expõem as opções.
+
+Regras:
+
+- **Linha** sempre mapeada. Linha de arquivo incluído sai com o nome
+  dele em `PicSpan::file`; a da figura, com `file = None`.
+- **Coluna** só vale em linha que o m4 copiou sem tocar (comparada,
+  caractere a caractere, com a fonte original: por isso `origin`). Em
+  qualquer outra, o span é a linha (`col = end_col = 1`).
+- **Write-back** (`ElementOverlay::value`/`params`): mantido só quando
+  todas as linhas do intervalo estão intactas; um elemento que sai de
+  uma macro do usuário não tem onde uma edição pousar e fica `None`.
+- O que o m4 diz sem falhar vira diagnóstico `m4` (aviso); falha do m4
+  é `PicError::Compile` com a linha que ele nomeou.
+- O m4 embutido não roda comando (`syscmd`/`esyscmd`), não cria
+  arquivo, e só lê disco com `M4Options::read_disk` (a linha de comando
+  liga; fora dela os arquivos vêm em `files`).
+  `call_limit` limita macros que não terminam.
+
+Um cartão em coluna 1 (`.tran …`) atravessa o m4 intacto, desde que a
+palavra não seja nome de macro. Isto **não** simula uma figura
+Circuit_macros existente: os elementos ali viram segmentos anônimos
+(nível B da issue).
+
 ## Rótulos `$...$` (texlabels, issue #7)
 
 O rpic tipografa um rótulo **inteiro** entre `$...$` (`"$T_1$"`,
