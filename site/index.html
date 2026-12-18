@@ -472,7 +472,7 @@ C1 out 0 1n
 .tran 0.1u 40u
 .end
 """</span>)
-run.plots[0].frame()   <span class="c-cmt"># polars DataFrame: time, v(in), v(out)…</span></code></pre>
+run.plots[0].df()   <span class="c-cmt"># polars DataFrame: time, v(in), v(out)…</span></code></pre>
         </div>
         <div class="panel">
           <div class="cap">r</div>
@@ -493,7 +493,7 @@ spice_pic(<span class="c-card">"lowpass.pic"</span>) |&gt; spice_run()</code></p
       <h2>Berkeley lineage, modern hygiene</h2>
       <p class="sub">SPICE has been free software since before the term existed. Dune keeps the license, the file formats and the semantics — and adds the engineering practices the original couldn't have.</p>
       <div class="grid f3">
-        <div class="card"><div class="ic">✅</div><h3>CI with the oracle in the loop</h3><p>fmt · clippy <code>-D warnings</code> · the full test suite · the 75-circuit oracle run · a wasm build — on every pull request and before every release, on x86-64 as well as arm64.</p></div>
+        <div class="card"><div class="ic">✅</div><h3>CI with the oracle in the loop</h3><p>fmt · clippy <code>-D warnings</code> · the full test suite · the full oracle run · a wasm build — on every pull request and before every release, on x86-64 as well as arm64.</p></div>
         <div class="card"><div class="ic">🔐</div><h3>Trusted publishing</h3><p>PyPI wheels and the npm package are published by CI through OIDC trusted publishing with signed provenance — no long-lived tokens anywhere.</p></div>
         <div class="card"><div class="ic">📖</div><h3>Documented ports</h3><p>Each device and analysis ships with notes on what was ported, what was rewritten and why — equations, parameter defaults and their SPICE3f5 names included.</p></div>
       </div>
