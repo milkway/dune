@@ -36,13 +36,16 @@ use dune_raw::{Format, Rawfile};
 
 const USAGE: &str = "usage: dune -b INPUT.cir [-r OUTPUT.raw]\n       \
                      dune pic [--run] FIGURE.pic [-r OUTPUT.raw] [--svg OUTPUT.svg]\n       \
-                     dune pic --m4 [-I DIR]... [-D NAME[=VALUE]]... FIGURE.m4 [...]\n       \
+                     dune pic --m4 [-I DIR]... [-D NAME[=VALUE]]... [FILE.m4]... FIGURE.m4 [...]\n       \
                      m4 -s FIGURE.m4 | dune pic --synclines - [...]\n\n\
                      pic options:\n  \
                      --run             simulate the extracted deck\n  \
                      -r FILE           with --run: write a rawfile\n  \
                      --svg FILE        also write the figure's SVG\n  \
-                     --m4              the figure is m4 text: expand it first (built-in m4)\n  \
+                     --m4              the figure is m4 text: expand it first (built-in m4).\n                    \
+                     Files named before the figure are read first, as m4\n                    \
+                     reads them (`svg.m4 fig.m4`); `include(libspice.m4)`\n                    \
+                     finds dune's own copy\n  \
                      -I DIR            with --m4: a directory `include` searches\n  \
                      -D NAME[=VALUE]   with --m4: define a macro\n  \
                      --synclines       the figure is the output of `m4 -s`: read its\n                    \
@@ -89,7 +92,7 @@ fn main() -> Result<()> {
 /// `--svg FILE` also writes the figure's SVG (`dune_pic::render_svg`),
 /// before the extraction, so a figure with errors still draws.
 fn pic_main(args: impl Iterator<Item = String>) -> Result<()> {
-    let mut input: Option<PathBuf> = None;
+    let mut inputs: Vec<PathBuf> = Vec::new();
     let mut rawfile: Option<PathBuf> = None;
     let mut svg: Option<PathBuf> = None;
     let mut run = false;
@@ -125,16 +128,17 @@ fn pic_main(args: impl Iterator<Item = String>) -> Result<()> {
             flag if flag.starts_with('-') && flag != "-" => {
                 bail!("unknown flag `{flag}`\n{USAGE}")
             }
-            _ => {
-                if input.replace(PathBuf::from(&a)).is_some() {
-                    bail!("more than one input file\n{USAGE}");
-                }
-            }
+            _ => inputs.push(PathBuf::from(&a)),
         }
     }
-    let Some(input) = input else {
+    // The figure is the last file; with --m4, the ones before it are
+    // read first, as `m4 a.m4 b.m4 fig.m4` reads them.
+    let Some(input) = inputs.pop() else {
         bail!("no input figure\n{USAGE}");
     };
+    if m4.is_none() && !inputs.is_empty() {
+        bail!("more than one input file\n{USAGE}");
+    }
     if rawfile.is_some() && !run {
         bail!("-r only makes sense with --run\n{USAGE}");
     }
@@ -165,8 +169,11 @@ fn pic_main(args: impl Iterator<Item = String>) -> Result<()> {
     if let Some(m4) = &mut m4 {
         m4.include_dirs = include_dirs;
         m4.defines = defines;
+        m4.inputs = inputs.iter().map(|p| p.display().to_string()).collect();
         m4.source_name = Some(input.display().to_string());
         m4.read_disk = true;
+        m4.files
+            .push(("libspice.m4".into(), dune_pic::m4::LIBSPICE_M4.into()));
     }
     let opts = dune_pic::ExtractOptions {
         m4: m4.as_ref(),

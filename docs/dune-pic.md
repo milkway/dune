@@ -353,6 +353,60 @@ palavra não seja nome de macro. Isto **não** simula uma figura
 Circuit_macros existente: os elementos ali viram segmentos anônimos
 (nível B da issue).
 
+## Figuras Circuit_macros: `libspice.m4` (issue #25, nível B, protótipo)
+
+O Circuit_macros entra só pelo m4 (rm4 ou GNU m4); nada dele é
+reescrito em pic. Depois do m4 um elemento do Circuit_macros são
+segmentos anônimos, então quem diz o que ele é para o SPICE é um
+arquivo m4 nosso, `libspice.m4` (embutido no `dune-pic`,
+`dune_pic::m4::LIBSPICE_M4`; `dune pic --m4` o serve ao `include`):
+
+```
+.PS
+include(libspice.m4)
+cct_init
+spice = 1
+spice_src(V1, DC 0 AC 1, `source(up_ elen_); llabel(-,v_s,+)')
+spice_elem(R1, 1k, `resistor(right_ elen_); llabel(,R,)')
+Out: Here
+spice_elem(C1, 1u, `capacitor(down_ elen_); rlabel(,C,)')
+line to V1.N
+spice_ground
+.ac dec 10 1 100k
+.PE
+```
+
+```sh
+dune pic --m4 -I "$CM" svg.m4 fig.m4
+```
+
+Como funciona: todo elemento de dois terminais do Circuit_macros termina
+numa linha invisível do primeiro terminal ao segundo. `spice_elem`
+desenha o elemento (com os rótulos) **dentro de um bloco rotulado**,
+põe ali os marcadores de pino do dune (`P` em `last line.start`, `N` em
+`last line.end`) e o valor como primeiro texto, não desenhado
+(`colored "none"`); o desenho segue do terminal distante. `spice_src`
+troca os pinos: o Circuit_macros desenha a fonte com o + no fim do
+traço. A geometria é a do Circuit_macros, sem alteração.
+
+O que o protótipo mostrou:
+
+- Uma macro serve **todos** os elementos de dois terminais (testado: R,
+  C, L, diodo, fonte); a lista não cresce elemento a elemento.
+- O elemento precisa estar **dentro** do bloco: solto, as linhas do
+  próprio desenho (terminais, zigue-zague) contam como fios e fecham o
+  elemento em curto, e os rótulos internos do Circuit_macros (`M4S`,
+  `M4E`) viram nomes de nó.
+- O nome não pode ser `spice`: a figura diz `spice = 1`.
+- Falta: transistores e demais elementos de três ou mais terminais
+  (pinos por elemento), write-back de valor (o valor está num argumento
+  de macro m4) e uma forma de a mesma figura compilar em LaTeX com as
+  macros `spice_*` neutras.
+
+Testes: `crates/dune-cli/tests/libspice.rs`, que precisam do
+Circuit_macros instalado (`$CIRCUIT_MACROS` ou TeX Live) e passam sem
+testar nada quando ele não está, como no CI.
+
 ## Rótulos `$...$` (texlabels, issue #7)
 
 O rpic tipografa um rótulo **inteiro** entre `$...$` (`"$T_1$"`,
