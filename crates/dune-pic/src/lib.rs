@@ -83,7 +83,8 @@ pub const PRELUDE: &str = include_str!("spice.pic");
 
 /// `libspice.sub`: subcircuits for elements a figure draws and SPICE
 /// has no device for (thyristor, Darlington pair, IGBT, crystal,
-/// potentiometer, relay). A figure reads it with `.include
+/// potentiometer, relays, photovoltaic cell, suppressor, motor,
+/// amplifier, integrator). A figure reads it with `.include
 /// libspice.sub`; an embedder serves it to the deck reader by that
 /// name, as `dune pic --run` does.
 pub const LIBSPICE_SUB: &str = include_str!("libspice.sub");
@@ -110,6 +111,9 @@ const BJT4_PINS: &[&str] = &["C", "B", "E", "S"];
 /// Pins of a generic subcircuit instance (`subckt2` … `subckt7`, an
 /// `X` card with N nodes): the first N of these, in card order.
 const SUBCKT_PINS: &[&str] = &["P1", "P2", "P3", "P4", "P5", "P6", "P7"];
+/// Marker of a block that is drawing only (`spice_none` of
+/// `libspice.m4`): its lines are not wires and its places name no net.
+const DRAWING_MARKER: &str = "Drawing";
 /// Marker of a block whose drawn text is a display, not the value.
 const DISPLAY_MARKER: &str = "Disp";
 /// Prelude macros that take an optional display text after the
@@ -753,6 +757,8 @@ fn pins_for(letter: char) -> Option<&'static [&'static str]> {
 #[derive(Clone, Copy, PartialEq)]
 enum BlockKind {
     Plain,
+    /// Drawing only: not wires, no names (the `Drawing` marker).
+    Drawing,
     Element,
     Ground,
 }
@@ -902,6 +908,8 @@ impl<'a> Extractor<'a> {
                 let ms = self.markers_of(b);
                 if ms.iter().any(|m| m.1 == GROUND_MARKER) {
                     BlockKind::Ground
+                } else if ms.iter().any(|m| m.1 == DRAWING_MARKER) {
+                    BlockKind::Drawing
                 } else if ms.iter().any(|m| ELEMENT_MARKERS.contains(&m.1)) {
                     BlockKind::Element
                 } else {
@@ -932,7 +940,7 @@ impl<'a> Extractor<'a> {
         for &b in &order {
             let ms = self.markers_of(b);
             match kinds[b] {
-                BlockKind::Plain => {}
+                BlockKind::Plain | BlockKind::Drawing => {}
                 BlockKind::Ground => {
                     for &(i, l, p) in &ms {
                         if l == GROUND_MARKER {

@@ -28,7 +28,16 @@ resto ainda não foi rodado.
 | `igbt` | `spice_sub` + `sp_igbt` | X | testado |
 | `potentiometer` | `spice_sub` + `sp_pot` | X | testado |
 | `relay` (um contato normalmente aberto) | `spice_sub` + `sp_relay` | X | testado |
+| `relay` (um contato reversível) | `spice_sub` + `sp_relay2` | X | testado |
 | `xtal` | `spice_sub2` + `sp_xtal` | X | testado |
+| `pvcell` | `spice_sub2` + `sp_pv` | X | testado |
+| `diode` bidirecional (`B`), `arrester` | `spice_sub2` + `sp_tvs` | X | diodo testado |
+| `ttmotor` | `spice_sub2` + `sp_motor` | X | testado |
+| `amp` | `spice_sub2` + `sp_amp` | X | testado |
+| `integrator` | `spice_sub2` + `sp_integrator` | X | testado |
+| `relaycoil` | `spice_map` (`P=V1, N=V2`) | L, R | testado |
+| `ptrans` | `spice_map` (`D=A, G=G, S=B, B=B`) | M | testado |
+| `shielded`, `winding`, `speaker`, `earphone`, `bell`, `buzzer`, `microphone` | `spice_map`, com os dois terminais do elemento | R, L, V | |
 | `tline`, `delay` | `spice_tline` | T, O | `tline` testado |
 | `ground` | `spice_ground` | nó 0 | testado |
 
@@ -43,22 +52,15 @@ Com um substituto simples, pela mesma `spice_elem`: `fuse`, `jumper`,
 |---|---|
 | `tapped`, `KelvinR` | vários R entre as derivações |
 | `FTcap` | C do condutor ao terminal `T` |
-| `shielded` | usar `T.Start`/`T.End` do elemento interno |
-| `amp` | E com a entrada e a saída referidas ao terra |
-| `ptrans` | M com `A`/`B`/`G` como D/S/G |
-| `relaycoil` | L e R entre `V1` e `V2` (é um bloco) |
-| `speaker`, `earphone`, `bell`, `buzzer`, `microphone` | carga ou fonte entre dois dos `In` |
 
 ## Falta o subcircuito
 
 Com `spice_sub`/`spice_sub2` e um `.subckt` do usuário já rodam; falta
 um modelo no `libspice.sub`.
 
-`ttmotor`, `arrester`, `memristor`, `pvcell`, `integrator`, `dac`,
-`adc`, `thyristor_t`, `scr`, `scs`, `sus`, `sbs`, `tgate`, `ujt`,
-`NPDT`, `contacts`, `contact`, `relay` com mais polos ou contato
-fechado, `nport`, `gyrator`, `nullator`, `norator`, `nterm`; os diodos
-bidirecional, DIAC, Shockley e túnel.
+`memristor`, `dac`, `adc`, `thyristor_t`, `scr`, `scs`, `sus`, `sbs`, `tgate`, `ujt`,
+`NPDT`, `contacts`, `contact`, `relay` com mais de um polo, `nport`, `gyrator`, `nullator`, `norator`, `nterm`; os diodos
+DIAC, Shockley e túnel.
 
 Limites: um `X` de figura tem até 7 pinos; fonte comportamental (B) só
 dentro de um `.subckt`, não como elemento da figura.
@@ -71,6 +73,6 @@ dentro de um `.subckt`, não como elemento da figura.
 `Ysymbol`, `Wyesymbol`, `sfgline`, `sfgnode`, `sfgarc`, `sfgself`,
 `winding`, `tstrip`, `jack`, `plug`, `SQUID`.
 
-Um desenho desses dentro de um circuito ainda conta como fio: as
-linhas dele fecham curto entre os pontos que tocam. Falta um bloco que
-não gere cartão.
+Solto na figura, um desenho desses conta como fio: as linhas dele
+fecham curto entre os pontos que tocam. `spice_none` o põe num bloco de
+que o extrator não tira fio nem nó (testado com `antenna`).

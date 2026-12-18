@@ -309,3 +309,73 @@ fn a_transmission_line_has_a_return_at_each_port() {
     assert!(measured(&tran, "early").abs() < 1e-6, "{tran}"); // not there yet
     assert!((measured(&tran, "late") - 1.0).abs() < 1e-3, "{tran}"); // matched: half
 }
+
+#[test]
+fn a_photovoltaic_cell_is_a_current_source_until_its_diode_conducts() {
+    let Some(deck) = deck("pv.m4") else { return };
+    assert!(deck.contains("X1 Out 0 sp_pv iph=1\n"), "{deck}");
+    let sweep = run("pv.m4").unwrap();
+    assert!((row(&sweep, 0)[1] - 0.1).abs() < 1e-3, "{sweep}"); // 1 A in 0.1 ohm
+    assert!((0.7..0.9).contains(&row(&sweep, 1)[1]), "{sweep}"); // the diode
+}
+
+#[test]
+fn a_suppressor_clamps_either_way() {
+    let Some(deck) = deck("tvs.m4") else { return };
+    assert!(deck.contains("X1 Out 0 sp_tvs bv=12\n"), "{deck}");
+    let sweep = run("tvs.m4").unwrap();
+    assert!((row(&sweep, 0)[1] + 12.8).abs() < 0.2, "{sweep}");
+    assert!((row(&sweep, 1)[1] - 12.8).abs() < 0.2, "{sweep}");
+}
+
+#[test]
+fn a_motor_settles_where_its_back_emf_meets_the_supply() {
+    let Some(deck) = deck("motor.m4") else { return };
+    assert!(deck.contains("X1 n1 0 sp_motor\n"), "{deck}");
+    let op = run("motor.m4").unwrap();
+    // 12 = i r + k w and k i = b w, with the defaults: w = 12/0.052
+    assert!(
+        (op_value(&op, "v(x1.w)") - 12.0 / 0.052).abs() < 1e-2,
+        "{op}"
+    );
+}
+
+#[test]
+fn a_change_over_relay_feeds_one_load_or_the_other() {
+    let Some(deck) = deck("relay2.m4") else {
+        return;
+    };
+    assert!(deck.contains("X1 In 0 n1 Off On sp_relay2\n"), "{deck}");
+    let sweep = run("relay2.m4").unwrap();
+    let (rest, pulled) = (row(&sweep, 0), row(&sweep, 1));
+    assert!(rest[1] < 1e-3 && (rest[2] - 12.0).abs() < 1e-2, "{sweep}");
+    assert!(
+        (pulled[1] - 12.0).abs() < 1e-2 && pulled[2] < 1e-3,
+        "{sweep}"
+    );
+}
+
+#[test]
+fn an_integrator_and_an_amplifier_in_a_row() {
+    let Some(deck) = deck("amp.m4") else { return };
+    assert!(deck.contains("X1 n1 Mid sp_integrator k=1k\n"), "{deck}");
+    assert!(deck.contains("X2 Mid Out sp_amp gain=5\n"), "{deck}");
+    let tran = run("amp.m4").unwrap();
+    assert!((measured(&tran, "mid") - 1.0).abs() < 1e-3, "{tran}"); // 1k x 1 V x 1 ms
+    assert!((measured(&tran, "out") - 5.0).abs() < 5e-3, "{tran}");
+}
+
+#[test]
+fn pins_on_the_terminals_a_block_names_and_a_drawing_that_is_no_wire() {
+    // the antenna at Out is drawing only: no warning, no node, no short
+    let Some(deck) = deck("map.m4") else { return };
+    assert!(deck.contains("R1 n1 Out 100\nL1 Out 0 10m\n"), "{deck}");
+    let tran = run("map.m4").unwrap();
+    assert!((measured(&tran, "tau") - 1e-4).abs() < 2e-6, "{tran}"); // L/R
+
+    let pass = crate::deck("pass.m4").unwrap();
+    assert!(pass.contains("M1 In n1 Out Out nsw\n"), "{pass}");
+    let sweep = run("pass.m4").unwrap();
+    assert!(row(&sweep, 0)[1] < 1e-3, "{sweep}"); // gate low: open
+    assert!((row(&sweep, 1)[1] - 1.0).abs() < 0.01, "{sweep}"); // gate high: through
+}

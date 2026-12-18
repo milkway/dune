@@ -144,7 +144,8 @@ define(`spice_opamp',`$1: [ spice_value_(`$2')
   under T (`X1.T.G'). It ends at the block, as the transistors do.
   The body of the subcircuit comes from a file: `.include libspice.sub'
   for the ones dune carries (sp_scr, sp_darlington, sp_igbt, sp_xtal,
-  sp_pot, sp_relay), or a file of yours. A subcircuit cannot have the
+  sp_pot, sp_relay, sp_relay2, sp_pv, sp_tvs, sp_motor, sp_amp,
+  sp_integrator), or a file of yours. A subcircuit cannot have the
   name of a macro of Circuit_macros (scr, igbt, xtal): m4 would expand it.
 define(`spice_sub',`$1: [ spice_value_(`$2')
   T: $3
@@ -176,6 +177,33 @@ $1: [ spice_value_(`$2')
   N1: circle invis rad 0 at (P1.x + spice_cpx_, P1.y + spice_cpy_)
   N2: circle invis rad 0 at (P1.x + spice_cnx_, P1.y + spice_cny_) ] with .P1 at Here
   move to $1.P2')
+
+  Any element drawn as a block, with each pin of the card on a terminal
+  the element names: after the element come `pin=terminal' pairs, the
+  pins being those of the card ($1's first letter says which: P N for
+  R C L V I D, D G S B for M, C B E for Q, D G S for J):
+
+    spice_map(L1, 10m, `relaycoil', P=V1, N=V2)
+    spice_map(M1, pmod, `ptrans(right_ elen)', D=A, G=G, S=B, B=B)
+
+  It ends at the block; the terminals are `L1.P', `L1.N', and what the
+  element names is under T.
+define(`spice_map',`$1: [ spice_value_(`$2')
+  T: $3
+  spice_mapped_(shift(shift(shift($@)))) ]')
+define(`spice_mapped_',`ifelse(`$1',,,`patsubst(`$1',`^ *\([A-Za-z0-9_]+\) *= *\([A-Za-z0-9_]+\) *$',`\1: circle invis rad 0 at T.\2')
+  spice_mapped_(shift($@))')')
+
+`  An element that is drawing only (an antenna, a heat sink, a lamp
+  beside the circuit): nothing of it is a wire or a node. Without this
+  its lines would be wires, and short what they touch.
+
+    spice_none(`antenna') with .T.T at Here
+
+  The element is T inside the block, as in the macros above (the
+  antenna's own T is `T.T').'
+define(`spice_none',`[ ifdef(`spice_neutral',,`Drawing: circle invis rad 0 at Here')
+  T: $1 ]')
 
   Node 0, with the ground symbol, at the current position.
 define(`spice_ground',`{ [ Gnd: circle invis rad 0 at Here; ground ] with .Gnd at Here }')
