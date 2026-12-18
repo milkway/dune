@@ -8,6 +8,11 @@
   transmission line). `.include libspice.sub` reads dune's own file of
   subcircuits — `sp_scr`, `sp_darlington`, `sp_igbt`, `sp_xtal`,
   `sp_pot`, `sp_relay` — when no file of that name is given.
+  A second lot: `spice_map` puts each pin of a card on a terminal the
+  element names (`spice_map(L1, 10m, `relaycoil', P=V1, N=V2)`),
+  `spice_none` keeps a drawing-only element out of the circuit, and
+  `libspice.sub` gains `sp_relay2`, `sp_pv`, `sp_tvs`, `sp_motor`,
+  `sp_amp` and `sp_integrator`.
 - **Figures written in m4.** `spice.pic.extract(fig, m4=True)` expands
   the figure with a built-in m4 before pic reads it; `m4` also takes a
   mapping with `include_dirs` (m4's `-I`), `inputs` (files read before

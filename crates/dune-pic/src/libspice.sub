@@ -58,3 +58,60 @@ L1 n1 cn {lcoil}
 S1 p o cp cn relay_s
 .model relay_s sw(vt={von} vh=0.2 ron=10m roff=1e9)
 .ends
+
+* Relay with a change-over contact (relay(1)): coil +, coil -, the
+* moving contact, the one it rests on and the one it goes to.
+.subckt sp_relay2 cp cn p c o rcoil=100 lcoil=10m von=3
+R1 cp n1 {rcoil}
+L1 n1 cn {lcoil}
+S1 p o cp cn relay_s
+S2 p c cn cp relay_r
+.model relay_s sw(vt={von} vh=0.2 ron=10m roff=1e9)
+.model relay_r sw(vt={-von} vh=0.2 ron=10m roff=1e9)
+.ends
+
+* Photovoltaic cell (pvcell): + and -. A current source iph beside a
+* diode, with a shunt and a series resistance.
+.subckt sp_pv p n iph=1
+I1 n n1 {iph}
+D1 n1 n pv_d
+R1 n1 n 1k
+R2 n1 p 10m
+.model pv_d d(is=1n n=1.5)
+.ends
+
+* Bidirectional suppressor (diode with B, arrester): two zener diodes
+* back to back; it clamps at about bv volts either way.
+.subckt sp_tvs p1 p2 bv=12
+D1 p1 n1 tvs_d
+D2 p2 n1 tvs_d
+.model tvs_d d(bv={bv})
+.ends
+
+* Direct-current motor (ttmotor): its two terminals. Resistance r and
+* inductance l of the armature, constant k (V s/rad and N m/A), inertia
+* j and friction b. The speed, in rad/s, is the voltage of node w.
+.subckt sp_motor p n r=1 l=1m k=50m j=100u b=100u
+R1 p n1 {r}
+L1 n1 n2 {l}
+V1 n2 n3 0
+E1 n3 n w 0 {k}
+F1 0 w V1 {k}
+C1 w 0 {j}
+R2 w 0 {1/b}
+.ends
+
+* Amplifier (amp): input and output against node 0, with gain `gain`.
+.subckt sp_amp in out gain=10
+R1 in 0 1e12
+E1 out 0 in 0 {gain}
+.ends
+
+* Integrator (integrator): the output is k times the integral of the
+* input, both against node 0.
+.subckt sp_integrator in out k=1
+G1 0 n1 in 0 {k}
+C1 n1 0 1
+R1 n1 0 1e12
+E1 out 0 n1 0 1
+.ends
