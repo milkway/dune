@@ -90,7 +90,7 @@ await ready(wasmUrl);
   Phases are in degrees; `thd` is in percent and repeated on each row of a
   vector; `error` is present only on failure (a vector without a table is
   one row of `null`s). A `Session` re-evaluates them on every `run()`.
-- `extractPic(src, { snap? })` → `{ netlist, diagnostics, map }`. `map`
+- `extractPic(src, { snap?, synclines?, origin? })` → `{ netlist, diagnostics, map }`. `map`
   relates netlist names to the shapes (`<g id="sN">`) of the figure as
   rpic compiles it with the dune prelude: `elements[{ refdes, shapes:
   { start, end } }]` and `nets[{ name, shapes: [n] }]`.
@@ -122,7 +122,7 @@ await ready(wasmUrl);
   with, or `null`) and `randomMode` (`'nominal'` | `'seeded'`);
   `{ options: { seed: res.seed } }` repeats a run. A `Session` draws
   once, when it opens.
-- `renderPic(src)` → SVG text of the figure, compiled with the dune
+- `renderPic(src, { synclines? })` → SVG text of the figure, compiled with the dune
   prelude by dune's own rpic — the same compile `map` indexes, so the
   `<g id="sN">` groups always line up with it, whatever rpic version the
   page ships. Any figure rpic accepts renders (`spice = 1` is not
@@ -150,7 +150,7 @@ await ready(wasmUrl);
   transfer it (`npm run bench`).
 
 Errors are thrown as `Error`s with `kind` (`options`, `parse`, `elaborate`,
-`analysis`, `pic`, `internal`), `diagnostics` (with line/column) and, from
+`analysis`, `pss`, `pic`, `alter`, `internal`), `diagnostics` (with line/column) and, from
 `simulatePic`, `pic` (the extraction) once a netlist exists. Pic diagnostics
 carry a `kind` (`dangling-pin`, `missing-value`, …) and `end_column`; `file:
 null` is the figure itself. Types are in `index.d.ts`.
@@ -176,12 +176,13 @@ With `synclines`, the `#line N "file"` lines m4 writes are read and taken
 out, and every position in the result (diagnostics, errors, the range of a
 value) names a line of `source`, not of the expanded text. `origin` tells
 which lines m4 left untouched: only there do a column and
-`map.elements[].value` hold. `simulatePic`, `renderPic` and a session opened on a figure take
-the same options. The output of GNU m4 (`m4 -s`) works as well.
+`map.elements[].value` hold. `simulatePic` and a session opened on a figure take
+the same options; `renderPic` takes `synclines` alone, and any other key
+is an error. The output of GNU m4 (`m4 -s`) works as well.
 
 A figure drawn with [Circuit_macros](https://ctan.org/pkg/circuit-macros)
 says which of its elements are SPICE elements with `libspice.m4`, which
-this package carries as text:
+this package carries as text (`libspiceM4()`):
 
 ```js
 // the same text is the file '@strategicprojects/dune-sim/libspice.m4'

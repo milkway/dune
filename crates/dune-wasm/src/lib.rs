@@ -107,7 +107,7 @@ pub fn simulate_pic_json(src: &str, opts_json: Option<&str>) -> Result<String, S
 /// Render a figure to SVG text with the embedded prelude
 /// ([`dune_pic::render_svg`]): the drawing the overlay map of
 /// [`extract`] indexes (`<g id="sN">`). `opts_json` is a
-/// [`RenderOptionsJson`] object (currently empty), or `None`.
+/// [`RenderOptionsJson`] object (`synclines`), or `None`.
 ///
 /// Any figure rpic compiles renders — `spice = 1` is not required. A
 /// figure rpic rejects is a `pic` error with one `compile` diagnostic,
@@ -723,7 +723,7 @@ pub fn extract_pic(src: &str, opts: JsValue) -> Result<JsValue, JsValue> {
 /// `<g id="sN">` groups line up with the map whatever rpic version the
 /// embedder has. Does not require `spice = 1`; the figure's `.`-lines
 /// (SPICE directives) draw nothing. `opts` is `undefined`/`null` or
-/// `{}` ([`RenderOptionsJson`]). Throws an `Error` of kind `pic` (one
+/// `{ synclines? }` ([`RenderOptionsJson`]). Throws an `Error` of kind `pic` (one
 /// `compile` diagnostic) when rpic rejects the figure, or `options`.
 #[wasm_bindgen]
 pub fn render_pic(src: &str, opts: JsValue) -> Result<String, JsValue> {

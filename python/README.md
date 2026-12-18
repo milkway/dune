@@ -9,9 +9,7 @@ VBIC, the KSPICE transmission lines, the extended diode, `.sp`,
 **ngspice-47**) and validated
 circuit-by-circuit against **ngspice** as numerical oracle.
 
-> **Status: pre-alpha.** This release reserves the package name while
-> the engine's first public version is being finished. The API below
-> works today but may still change.
+> **Status: pre-alpha.** The API below works today but may still change.
 
 ```python
 from pathlib import Path
