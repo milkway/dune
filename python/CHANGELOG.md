@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Subcircuits for Circuit_macros elements.** `libspice.m4` gains
+  `spice_sub` (any block element, with the terminals it names),
+  `spice_sub2` (a two-terminal element) and `spice_tline` (a
+  transmission line). `.include libspice.sub` reads dune's own file of
+  subcircuits — `sp_scr`, `sp_darlington`, `sp_igbt`, `sp_xtal`,
+  `sp_pot`, `sp_relay` — when no file of that name is given.
 - **Figures written in m4.** `spice.pic.extract(fig, m4=True)` expands
   the figure with a built-in m4 before pic reads it; `m4` also takes a
   mapping with `include_dirs` (m4's `-I`), `inputs` (files read before

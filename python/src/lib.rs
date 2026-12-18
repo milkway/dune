@@ -390,16 +390,18 @@ struct MapLoader<'a>(&'a BTreeMap<String, String>);
 impl IncludeLoader for MapLoader<'_> {
     fn load(&mut self, path: &Path, limit: u64) -> Result<String, String> {
         let key = path.to_string_lossy();
-        let text = self
-            .0
-            .get(key.as_ref())
-            .ok_or_else(|| "not among the supplied includes".to_string())?;
+        // dune's own `libspice.sub` where the map has none of that name
+        let text = match self.0.get(key.as_ref()) {
+            Some(text) => text.as_str(),
+            None if path.file_name().is_some_and(|n| n == "libspice.sub") => dune_pic::LIBSPICE_SUB,
+            None => return Err("not among the supplied includes".to_string()),
+        };
         if text.len() as u64 > limit {
             return Err(format!(
                 "larger than the deck's remaining {limit}-byte budget"
             ));
         }
-        Ok(text.clone())
+        Ok(text.to_string())
     }
 }
 

@@ -198,6 +198,17 @@ spice_elem(R1, 1k, `resistor(right_ elen_); llabel(,R_1,)')
 The value keeps its place: `map.elements[].value` is the range of `1k` in
 `source`, so an editor can write a new value back.
 
+An element SPICE has no device for is a subcircuit: `spice_sub` takes the
+terminals the element names, in the order of the `.subckt` line. The
+package carries `libspice.sub` (`libspiceSub()`), with a thyristor, a
+Darlington pair, an IGBT, a crystal, a potentiometer and a relay; a deck
+that says `.include libspice.sub` finds it without `includes`.
+
+```
+spice_sub(X1, sp_scr, `thyristor(down_ elen)', A, K, G)
+spice_cards(`.include libspice.sub')
+```
+
 ## Building
 
 ```sh

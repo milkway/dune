@@ -275,22 +275,24 @@ pub(crate) fn extract_runnable(src: &str, front: PicFront<'_>) -> Result<PicJson
     Ok(pic)
 }
 
-/// `.include` from the in-memory map of [`SimOptions::includes`].
+/// `.include` from the in-memory map of [`SimOptions::includes`], and
+/// dune's own `libspice.sub` where the map has no file of that name.
 struct MapLoader<'a>(&'a BTreeMap<String, String>);
 
 impl IncludeLoader for MapLoader<'_> {
     fn load(&mut self, path: &Path, limit: u64) -> Result<String, String> {
         let key = path.to_string_lossy();
-        let text = self
-            .0
-            .get(key.as_ref())
-            .ok_or_else(|| "not among the supplied includes".to_string())?;
+        let text = match self.0.get(key.as_ref()) {
+            Some(text) => text.as_str(),
+            None if path.file_name().is_some_and(|n| n == "libspice.sub") => dune_pic::LIBSPICE_SUB,
+            None => return Err("not among the supplied includes".to_string()),
+        };
         if text.len() as u64 > limit {
             return Err(format!(
                 "larger than the deck's remaining {limit}-byte budget"
             ));
         }
-        Ok(text.clone())
+        Ok(text.to_string())
     }
 }
 
@@ -697,6 +699,15 @@ pub fn prelude() -> String {
 #[wasm_bindgen]
 pub fn libspice_m4() -> String {
     dune_pic::m4::LIBSPICE_M4.to_string()
+}
+
+/// `libspice.sub`: the subcircuits (thyristor, Darlington pair, IGBT,
+/// crystal, potentiometer, relay) a figure reads with `.include
+/// libspice.sub`. A deck finds it by that name without being given it;
+/// a file of that name among the `includes` takes its place.
+#[wasm_bindgen]
+pub fn libspice_sub() -> String {
+    dune_pic::LIBSPICE_SUB.to_string()
 }
 
 /// `extract_pic(src, opts?)` — the SPICE deck of an rpic figure.
