@@ -154,7 +154,16 @@ struct RecordingLoader<'a> {
 
 impl IncludeLoader for RecordingLoader<'_> {
     fn load(&mut self, path: &Path, limit: u64) -> Result<String, String> {
-        let text = dune_netlist::deck::FsLoader.load(path, limit)?;
+        // dune's own `libspice.sub` where no file of that name is there
+        let text = match dune_netlist::deck::FsLoader.load(path, limit) {
+            Err(_)
+                if path.file_name().is_some_and(|n| n == "libspice.sub")
+                    && dune_pic::LIBSPICE_SUB.len() as u64 <= limit =>
+            {
+                dune_pic::LIBSPICE_SUB.to_string()
+            }
+            other => other?,
+        };
         let key = path.strip_prefix(self.base).unwrap_or(path);
         self.seen
             .insert(key.to_string_lossy().into_owned(), text.clone());

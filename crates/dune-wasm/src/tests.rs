@@ -411,6 +411,20 @@ fn pic_options() {
     assert!(simulate_pic_json(&src, Some(opts)).is_ok());
 }
 
+/// `.include libspice.sub` finds dune's own file; one given by that
+/// name takes its place.
+#[test]
+fn libspice_sub_needs_no_include() {
+    let deck = "t\nv1 1 0 dc 10\nx1 1 0 2 sp_pot k=0.3\nr1 2 0 100meg\n\
+                .include libspice.sub\n.op\n.end\n";
+    assert!(simulate_json(deck, None).is_ok());
+    let own = r#"{"includes":{"libspice.sub":"* nothing here\n"}}"#;
+    assert_eq!(
+        simulate_json(deck, Some(own)).unwrap_err().kind,
+        "parse" // no such subcircuit: the file given has none
+    );
+}
+
 /// The netlist-only output keeps its exact keys: pic additions to the
 /// shared types serialize only when set.
 #[test]

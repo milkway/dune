@@ -6,6 +6,7 @@ import {
   extractPic,
   prelude,
   libspiceM4,
+  libspiceSub,
   ready,
   renderPic,
   simulate,
@@ -114,6 +115,16 @@ assert.equal(
   readFileSync(new URL('../pkg/libspice.m4', import.meta.url), 'utf8'),
   libspiceM4(),
   'the packaged libspice.m4 is the same text',
+);
+assert.match(libspiceSub(), /\.subckt sp_scr /, 'libspiceSub() is the subcircuit library');
+assert.equal(
+  readFileSync(new URL('../pkg/libspice.sub', import.meta.url), 'utf8'),
+  libspiceSub(),
+  'the packaged libspice.sub is the same text',
+);
+assert.ok(
+  simulate('t\nv1 1 0 dc 10\nx1 1 0 2 sp_pot k=0.3\nr1 2 0 100meg\n.include libspice.sub\n.op\n.end\n'),
+  '.include libspice.sub needs no file',
 );
 
 // simulateTyped: same data as the JSON columns, as Float64Arrays.

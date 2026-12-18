@@ -525,3 +525,12 @@ export function prelude(): string;
  * with `@strategicprojects/rm4`.
  */
 export function libspiceM4(): string;
+
+/**
+ * `libspice.sub`: subcircuits for elements a figure draws and SPICE has no
+ * device for — `sp_scr`, `sp_darlington`, `sp_igbt`, `sp_xtal`, `sp_pot`,
+ * `sp_relay` — named by `spice_sub` and `spice_sub2` of `libspice.m4`. A
+ * deck that says `.include libspice.sub` finds this text without being given
+ * it; a file of that name in `includes` takes its place.
+ */
+export function libspiceSub(): string;

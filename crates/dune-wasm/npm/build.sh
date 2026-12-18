@@ -87,6 +87,7 @@ node -e '
 # libspice.m4 as a file too: an embedder's m4 worker serves it to
 # `include` without loading the simulator (same text as libspiceM4()).
 cp "$root/crates/dune-pic/src/libspice.m4" "$here/pkg/libspice.m4"
+cp "$root/crates/dune-pic/src/libspice.sub" "$here/pkg/libspice.sub"
 
 raw=$(wc -c <"$bg" | tr -d ' ')
 gz=$(gzip -9c "$bg" | wc -c | tr -d ' ')

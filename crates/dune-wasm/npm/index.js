@@ -80,6 +80,15 @@ export function libspiceM4() {
   return wasm.libspice_m4();
 }
 
+/**
+ * `libspice.sub`: the subcircuits a figure reads with `.include
+ * libspice.sub`. A deck finds it by that name without being given it.
+ */
+export function libspiceSub() {
+  ensure();
+  return wasm.libspice_sub();
+}
+
 /** Extract the deck of a `spice = 1` pic figure: `{ netlist, diagnostics, map }`. */
 export function extractPic(src, opts) {
   ensure();
