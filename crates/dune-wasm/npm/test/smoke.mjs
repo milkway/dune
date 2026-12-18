@@ -110,6 +110,11 @@ assert.throws(() => renderPic('.PS\nline from (0,0) to\n.PE\n'), (e) => e.kind =
 assert.throws(() => renderPic(rc, { snap: 1 }), (e) => e.kind === 'options');
 assert.equal(typeof prelude(), 'string', 'prelude() still exported');
 assert.match(libspiceM4(), /define\(`spice_elem'/, 'libspiceM4() is the m4 library');
+assert.equal(
+  readFileSync(new URL('../pkg/libspice.m4', import.meta.url), 'utf8'),
+  libspiceM4(),
+  'the packaged libspice.m4 is the same text',
+);
 
 // simulateTyped: same data as the JSON columns, as Float64Arrays.
 const acDeck = 'rc\nv1 1 0 dc 1 ac 1\nr1 1 2 1k\nc1 2 0 1u\n.op\n.ac dec 2 10 1k\n.end\n';

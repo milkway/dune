@@ -12,6 +12,7 @@
       "default": "./index.js"
     },
     "./pkg/dune_wasm_bg.wasm": "./pkg/dune_wasm_bg.wasm",
+    "./libspice.m4": "./pkg/libspice.m4",
     "./package.json": "./package.json"
   },
   "files": [
@@ -21,6 +22,7 @@
     "pkg/dune_wasm.d.ts",
     "pkg/dune_wasm_bg.wasm",
     "pkg/dune_wasm_bg.wasm.d.ts",
+    "pkg/libspice.m4",
     "README.md",
     "LICENSE",
     "NOTICE"

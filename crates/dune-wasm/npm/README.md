@@ -184,6 +184,7 @@ says which of its elements are SPICE elements with `libspice.m4`, which
 this package carries as text:
 
 ```js
+// the same text is the file '@strategicprojects/dune-sim/libspice.m4'
 const files = { ...circuitMacros, 'libspice.m4': libspiceM4() };
 const m4 = expand(source, { synclines: true, files, inputs: ['svg.m4'] });
 ```

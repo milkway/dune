@@ -84,6 +84,10 @@ node -e '
   if (p.version !== v) { p.version = v; fs.writeFileSync(f, JSON.stringify(p, null, 2) + "\n"); }
 ' "$here/package.json" "$crate_ver"
 
+# libspice.m4 as a file too: an embedder's m4 worker serves it to
+# `include` without loading the simulator (same text as libspiceM4()).
+cp "$root/crates/dune-pic/src/libspice.m4" "$here/pkg/libspice.m4"
+
 raw=$(wc -c <"$bg" | tr -d ' ')
 gz=$(gzip -9c "$bg" | wc -c | tr -d ' ')
 echo "dune-wasm $crate_ver -> $here/pkg (wasm $raw B, gzip -9 $gz B)"
