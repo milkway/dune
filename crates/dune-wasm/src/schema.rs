@@ -623,6 +623,7 @@ impl DiagnosticJson {
             PicDiagKind::UnlabeledElement => "unlabeled-element",
             PicDiagKind::NodeNameConflict => "node-name-conflict",
             PicDiagKind::Prelude => "prelude",
+            PicDiagKind::SkippedText => "skipped-text",
         };
         Self::pic_located(severity, kind, d.message.clone(), d.span.as_ref())
     }

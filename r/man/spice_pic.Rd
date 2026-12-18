@@ -32,7 +32,7 @@ A \code{spice_pic}: a list with
 \code{severity} (\code{"error"} or \code{"warning"}), \code{kind} (\code{"dangling-pin"},
 \code{"floating-net"}, \code{"missing-value"}, \code{"duplicate-refdes"},
 \code{"unknown-element"}, \code{"missing-pin"}, \code{"unlabeled-element"},
-\code{"node-name-conflict"}, \code{"prelude"}), \code{message}, and the span in
+\code{"node-name-conflict"}, \code{"prelude"}, \code{"skipped-text"}), \code{message}, and the span in
 the figure: \code{file} (\code{NA} for the figure itself, \code{"spice.pic"} for
 the prelude), 1-based \code{line}, \code{column} and an exclusive
 \code{end_column};

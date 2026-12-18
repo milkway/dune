@@ -1050,3 +1050,26 @@ line from (1.6,0) to (5,0); ground((1.6,0))
     let parsed = dune_netlist::parse_str("z.cir", &e.netlist);
     assert!(parsed.is_clean(), "{:?}", parsed.diags);
 }
+
+#[test]
+fn a_card_outside_the_picture_is_reported() {
+    // rpic 0.20 reads nothing outside `.PS` … `.PE` (as dpic): a card
+    // written after `.PE` is not in the deck, and the extraction says so.
+    let src = ".PS\nspice = 1\nA: (0,0); B: (2,0)\nV1: vsource(A, (0,-1), dc 1)\nR1: resistor(A, B, 1k)\nwire(B, (2,-1)); wire((2,-1), (0,-1)); ground((0,-1))\n.op\n.PE\n.temp 75\n";
+    let ex = dune_pic::extract(src, &dune_pic::ExtractOptions::default()).unwrap();
+    assert!(!ex.netlist.contains(".temp"), "{}", ex.netlist);
+    let d = ex
+        .diagnostics
+        .iter()
+        .find(|d| d.kind == PicDiagKind::SkippedText)
+        .expect("a skipped-text warning");
+    assert_eq!(d.span.as_ref().map(|s| s.line), Some(9));
+    // nothing of the kind for a figure that keeps everything inside
+    let clean = src.replace("\n.temp 75\n", "\n");
+    let ex = dune_pic::extract(&clean, &dune_pic::ExtractOptions::default()).unwrap();
+    assert!(
+        ex.diagnostics
+            .iter()
+            .all(|d| d.kind != PicDiagKind::SkippedText)
+    );
+}

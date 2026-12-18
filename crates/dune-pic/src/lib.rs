@@ -214,6 +214,9 @@ pub enum PicDiagKind {
     NodeNameConflict,
     /// Something in the source that defeats the prelude.
     Prelude,
+    /// Text outside `.PS` … `.PE`, which rpic does not read (as dpic):
+    /// a card written there is not in the deck.
+    SkippedText,
 }
 
 /// A structured extraction diagnostic.
@@ -491,6 +494,26 @@ pub fn extract(src: &str, opts: &ExtractOptions) -> Result<Extraction, PicError>
     let canvas = canvas_of(&mut c.drawing);
     let mut ex = Extractor::new(src, &c, snap).run();
     ex.map.canvas = canvas;
+    // rpic (0.20, as dpic) reads nothing outside `.PS` … `.PE`. A `.temp`
+    // or `.model` card written there used to reach the deck; say so.
+    for n in &c.drawing.notes {
+        if n.kind == "skipped_preamble" && n.file.is_none() {
+            let col = n.col.unwrap_or(1);
+            ex.diagnostics.push(PicDiagnostic {
+                severity: PicSeverity::Warning,
+                kind: PicDiagKind::SkippedText,
+                message: "text outside `.PS` … `.PE` is not read: a card or \
+                          definition written there is not in the deck"
+                    .into(),
+                span: n.line.map(|line| PicSpan {
+                    file: None,
+                    line,
+                    col,
+                    end_col: n.end_col.unwrap_or(col),
+                }),
+            });
+        }
+    }
     Ok(ex)
 }
 

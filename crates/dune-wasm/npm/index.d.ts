@@ -324,7 +324,8 @@ export interface Diagnostic {
   /**
    * Present on pic diagnostics only: `dangling-pin`, `floating-net`,
    * `missing-value`, `duplicate-refdes`, `unknown-element`, `missing-pin`,
-   * `unlabeled-element`, `node-name-conflict`, `prelude`, `compile`,
+   * `unlabeled-element`, `node-name-conflict`, `prelude`, `skipped-text`
+   * (text outside `.PS` … `.PE`, which is not read), `compile`,
    * `not-marked`.
    */
   kind?: string;
