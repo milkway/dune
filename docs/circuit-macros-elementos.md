@@ -1,0 +1,76 @@
+# Elementos do Circuit_macros no dune
+
+O que cada elemento do `libcct.m4` (Circuit_macros 10.8) é para o
+simulador, por meio do `libspice.m4` (ver `dune-pic.md`). São 107
+elementos; `liblog.m4` (portas lógicas) e `libSLD.m4` ficaram de fora.
+
+A classificação veio da leitura do `libcct.m4` e do extrator. Só o que
+está marcado **testado** tem figura em `crates/dune-cli/tests/cm/`; o
+resto ainda não foi rodado.
+
+## Simula hoje
+
+| Elemento | Macro | Cartão | |
+|---|---|---|---|
+| `resistor`, `capacitor`, `inductor` | `spice_elem` | R, C, L | testado |
+| `source` | `spice_elem` / `spice_rev` | V, I | V testado |
+| `battery`, `ebox` | `spice_elem` | V; qualquer de dois pinos | |
+| `diode` (comum, LED, Schottky, zener, varicap: pelo modelo) | `spice_elem` | D | testado |
+| `consource` | `spice_ctl` (E, G), `spice_elem` (F, H) | E, G, F, H | E testado |
+| `switch`, `bswitch`, `lswitch`, `dswitch`, `reed` | `spice_ctl` (S), `spice_elem` (W) | S, W | |
+| `transformer` | `spice_xfmr` | L, L, K | testado |
+| `bi_tr`, `bi_trans` (com base) | `spice_bjt` | Q | testado |
+| `e_fet`, `d_fet`, `c_fet`, `mosfet` | `spice_mos`, `spice_mos4` | M | `e_fet` testado |
+| `j_fet` | `spice_jfet` | J (Z para MESFET) | |
+| `opamp` | `spice_opamp` | X | testado |
+| `thyristor` | `spice_sub` + `sp_scr` | X | testado |
+| `Darlington` | `spice_sub` + `sp_darlington` | X | testado |
+| `igbt` | `spice_sub` + `sp_igbt` | X | testado |
+| `potentiometer` | `spice_sub` + `sp_pot` | X | testado |
+| `relay` (um contato normalmente aberto) | `spice_sub` + `sp_relay` | X | testado |
+| `xtal` | `spice_sub2` + `sp_xtal` | X | testado |
+| `tline`, `delay` | `spice_tline` | T, O | `tline` testado |
+| `ground` | `spice_ground` | nó 0 | testado |
+
+Com um substituto simples, pela mesma `spice_elem`: `fuse`, `jumper`,
+`heater`, `heatere`, `heatert`, `lamp` e os disjuntores (`cbreaker`,
+`tbreaker`, `mbreaker`) como R; `thermocouple` como V; `g_fet` e
+`Fe_fet` com um modelo MOS.
+
+## Falta a macro (o dune tem o dispositivo)
+
+| Elemento | O que falta |
+|---|---|
+| `tapped`, `KelvinR` | vários R entre as derivações |
+| `FTcap` | C do condutor ao terminal `T` |
+| `shielded` | usar `T.Start`/`T.End` do elemento interno |
+| `amp` | E com a entrada e a saída referidas ao terra |
+| `ptrans` | M com `A`/`B`/`G` como D/S/G |
+| `relaycoil` | L e R entre `V1` e `V2` (é um bloco) |
+| `speaker`, `earphone`, `bell`, `buzzer`, `microphone` | carga ou fonte entre dois dos `In` |
+
+## Falta o subcircuito
+
+Com `spice_sub`/`spice_sub2` e um `.subckt` do usuário já rodam; falta
+um modelo no `libspice.sub`.
+
+`ttmotor`, `arrester`, `memristor`, `pvcell`, `integrator`, `dac`,
+`adc`, `thyristor_t`, `scr`, `scs`, `sus`, `sbs`, `tgate`, `ujt`,
+`NPDT`, `contacts`, `contact`, `relay` com mais polos ou contato
+fechado, `nport`, `gyrator`, `nullator`, `norator`, `nterm`; os diodos
+bidirecional, DIAC, Shockley e túnel.
+
+Limites: um `X` de figura tem até 7 pinos; fonte comportamental (B) só
+dentro de um `.subckt`, não como elemento da figura.
+
+## Só desenho
+
+`geiger`, `Proxim`, `Magn`, `gap`, `arrowline`, `crossover`, `antenna`,
+`heatsink`, `adjust`, `ccoax`, `tconn`, `tbox`, `pconnex`, `Header`,
+`HeaderPin`, `proximity`, `ACsymbol`, `DCsymbol`, `Deltasymbol`,
+`Ysymbol`, `Wyesymbol`, `sfgline`, `sfgnode`, `sfgarc`, `sfgself`,
+`winding`, `tstrip`, `jack`, `plug`, `SQUID`.
+
+Um desenho desses dentro de um circuito ainda conta como fio: as
+linhas dele fecham curto entre os pontos que tocam. Falta um bloco que
+não gere cartão.

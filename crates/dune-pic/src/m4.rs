@@ -25,7 +25,7 @@ use crate::{
 /// `libspice.m4`: macros that make an element drawn by Circuit_macros
 /// an element of the deck (issue #25, level B: two-terminal elements,
 /// controlled ones, coupled windings, transistors, the operational
-/// amplifier and ground; `spice_neutral` for the same figure in LaTeX). An embedder serves it to m4 by
+/// amplifier, subcircuits, transmission lines and ground; `spice_neutral` for the same figure in LaTeX). An embedder serves it to m4 by
 /// that name ([`M4Options::files`]); `dune pic --m4` does.
 pub const LIBSPICE_M4: &str = include_str!("libspice.m4");
 

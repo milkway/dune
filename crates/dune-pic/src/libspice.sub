@@ -1,0 +1,60 @@
+* libspice.sub -- subcircuits for elements Circuit_macros draws and
+* SPICE has no device for. A figure names one with spice_sub or
+* spice_sub2 (libspice.m4) and reads this file: .include libspice.sub
+*
+* The names start with sp_ because m4 would expand a bare scr, igbt,
+* xtal or relay: those are macros of Circuit_macros.
+*
+* They are textbook models with round numbers, there to make a figure
+* run; a real part takes its maker's model.
+
+* Thyristor (thyristor, scr): anode, cathode, gate. Two transistors in
+* a loop, and a gate resistor that holds it off.
+.subckt sp_scr a k g
+Q1 g n1 a scr_p off
+Q2 n1 g k scr_n off
+R1 g k 1k
+.model scr_p pnp(bf=1)
+.model scr_n npn(bf=100)
+.ends
+
+* Darlington pair (Darlington): collector, base, emitter.
+.subckt sp_darlington c b e
+Q1 c b n1 dar_n
+Q2 c n1 e dar_n
+.model dar_n npn(bf=100)
+.ends
+
+* Insulated-gate bipolar transistor (igbt): collector, gate, emitter.
+* A MOSFET that drives the base of a pnp.
+.subckt sp_igbt c g e
+M1 n1 g e e igbt_m
+Q1 e n1 c igbt_p
+.model igbt_m nmos(vto=4 kp=5)
+.model igbt_p pnp(bf=1)
+.ends
+
+* Quartz crystal (xtal): the motional arm l, c, r beside the holder
+* capacitance c0. The defaults resonate at 10 MHz.
+.subckt sp_xtal p1 p2 l=10m c=25.33f r=10 c0=5p
+L1 p1 n1 {l}
+C1 n1 n2 {c}
+R1 n2 p2 {r}
+C2 p1 p2 {c0}
+.ends
+
+* Potentiometer (potentiometer): start, end, wiper. r is the whole
+* resistance, k the position of the wiper from the start (0 to 1).
+.subckt sp_pot a b w r=10k k=0.5
+R1 a w {r*k + 1m}
+R2 w b {r*(1-k) + 1m}
+.ends
+
+* Relay with one normally open contact (relay(1,O)): coil +, coil -,
+* and the two sides of the contact. It closes at von volts on the coil.
+.subckt sp_relay cp cn p o rcoil=100 lcoil=10m von=3
+R1 cp n1 {rcoil}
+L1 n1 cn {lcoil}
+S1 p o cp cn relay_s
+.model relay_s sw(vt={von} vh=0.2 ron=10m roff=1e9)
+.ends

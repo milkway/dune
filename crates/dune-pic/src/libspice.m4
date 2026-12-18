@@ -134,6 +134,49 @@ define(`spice_opamp',`$1: [ spice_value_(`$2')
   Inp: circle invis rad 0 at ifelse(`$4',R,`T.In1',`T.In2'); Inm: circle invis rad 0 at ifelse(`$4',R,`T.In2',`T.In1')
   Out: circle invis rad 0 at T.Out ]')
 
+  A subcircuit with any element as its drawing: $1 the name (X...),
+  $2 the subcircuit, $3 the element, and from $4 on the terminals the
+  element names, in the order of the `.subckt' line (up to seven):
+
+    spice_sub(X1, sp_scr, `thyristor(up_ elen)', A, K, G)
+
+  The nodes are `X1.P1', `X1.P2'..., and what the element names is
+  under T (`X1.T.G'). It ends at the block, as the transistors do.
+  The body of the subcircuit comes from a file: `.include libspice.sub'
+  for the ones dune carries (sp_scr, sp_darlington, sp_igbt, sp_xtal,
+  sp_pot, sp_relay), or a file of yours. A subcircuit cannot have the
+  name of a macro of Circuit_macros (scr, igbt, xtal): m4 would expand it.
+define(`spice_sub',`$1: [ spice_value_(`$2')
+  T: $3
+  spice_pins_(1, shift(shift(shift($@)))) ]')
+define(`spice_pins_',`ifelse(`$2',,,`P$1: circle invis rad 0 at T.$2
+  spice_pins_(incr($1), shift(shift($@)))')')
+
+`  The same for a two-terminal element (xtal, pvcell, memristor): the
+  first node is where the stroke starts, and the drawing goes on from
+  the far terminal, as with spice_elem:
+
+    spice_sub2(X1, sp_xtal, `xtal(right_ elen)')'
+define(`spice_sub2',`$1: [ spice_value_(`$2')
+  $3
+  P1: circle invis rad 0 at last line.start; P2: circle invis rad 0 at last line.end ] with .P1 at Here
+  move to $1.P2')
+
+`  A transmission line (T, or O with a model) drawn by a two-terminal
+  element (tline, delay). The stroke is the signal conductor, from port
+  1 to port 2; $4 and $5 are positions of the figure, the return of
+  each port:
+
+    spice_tline(T1, Z0=50 TD=1n, `tline(right_ elen)', Gin, Gout)'
+define(`spice_tline',`spice_cpx_ = ($4).x - Here.x; spice_cpy_ = ($4).y - Here.y
+spice_cnx_ = ($5).x - Here.x; spice_cny_ = ($5).y - Here.y
+$1: [ spice_value_(`$2')
+  $3
+  P1: circle invis rad 0 at last line.start; P2: circle invis rad 0 at last line.end
+  N1: circle invis rad 0 at (P1.x + spice_cpx_, P1.y + spice_cpy_)
+  N2: circle invis rad 0 at (P1.x + spice_cnx_, P1.y + spice_cny_) ] with .P1 at Here
+  move to $1.P2')
+
   Node 0, with the ground symbol, at the current position.
 define(`spice_ground',`{ [ Gnd: circle invis rad 0 at Here; ground ] with .Gnd at Here }')
 divert(0)dnl

@@ -226,3 +226,86 @@ fn the_library_is_printed() {
         dune_pic::m4::LIBSPICE_M4
     );
 }
+
+/// The number after `name =` in the listing of a `.measure`.
+fn measured(listing: &str, name: &str) -> f64 {
+    op_value(listing, name)
+}
+
+/// Row `index` of a `.print` table: its columns after the index.
+fn row(listing: &str, index: usize) -> Vec<f64> {
+    listing
+        .lines()
+        .find_map(|l| {
+            let mut cols = l.split_whitespace();
+            (cols.next()? == index.to_string()).then(|| cols.map(|c| c.parse().unwrap()).collect())
+        })
+        .unwrap_or_else(|| panic!("no row {index} in\n{listing}"))
+}
+
+#[test]
+fn a_subcircuit_takes_the_terminals_the_element_names() {
+    let Some(deck) = deck("scr.m4") else { return };
+    // anode, cathode, gate: the order given to spice_sub
+    assert!(deck.contains("X1 A 0 Gate sp_scr\n"), "{deck}");
+    assert!(deck.contains(".include libspice.sub\n"), "{deck}");
+    // dune's own libspice.sub: there is none beside the figure
+    let tran = run("scr.m4").unwrap();
+    assert!((measured(&tran, "before") - 10.0).abs() < 1e-3, "{tran}"); // blocks
+    assert!(measured(&tran, "during") < 1.0, "{tran}"); // the gate pulse fires it
+    assert!(measured(&tran, "after") < 1.0, "{tran}"); // and it stays on
+}
+
+#[test]
+fn a_darlington_pair_drops_two_junctions() {
+    let Some(deck) = deck("darl.m4") else { return };
+    assert!(deck.contains("X1 n1 In Out sp_darlington\n"), "{deck}");
+    let op = run("darl.m4").unwrap();
+    let drop = 5.0 - op_value(&op, "v(out)");
+    assert!((1.2..1.8).contains(&drop), "{drop}\n{op}");
+}
+
+#[test]
+fn an_igbt_switches_its_load() {
+    let Some(deck) = deck("igbt.m4") else { return };
+    assert!(deck.contains("X1 Out n1 0 sp_igbt\n"), "{deck}");
+    let sweep = run("igbt.m4").unwrap();
+    assert!((row(&sweep, 0)[1] - 100.0).abs() < 1e-3, "{sweep}"); // gate at 0: off
+    assert!(row(&sweep, 1)[1] < 2.0, "{sweep}"); // gate at 10 V: on
+}
+
+#[test]
+fn a_two_terminal_subcircuit_goes_on_from_its_far_end() {
+    let Some(deck) = deck("xtal.m4") else { return };
+    assert!(deck.contains("X1 n1 Out sp_xtal\n"), "{deck}");
+    let ac = run("xtal.m4").unwrap();
+    // series resonance at 10 MHz: 50 ohm against the 10 ohm of the arm
+    assert!(row(&ac, 0)[1] < 0.05, "{ac}");
+    assert!((row(&ac, 1)[1] - 50.0 / 60.0).abs() < 0.01, "{ac}");
+    assert!(row(&ac, 2)[1] < 0.05, "{ac}");
+}
+
+#[test]
+fn a_subcircuit_takes_parameters_after_its_name() {
+    let Some(deck) = deck("pot.m4") else { return };
+    assert!(deck.contains("X1 n1 0 Out sp_pot k=0.3\n"), "{deck}");
+    let op = run("pot.m4").unwrap();
+    assert!((op_value(&op, "v(out)") - 7.0).abs() < 1e-3, "{op}");
+}
+
+#[test]
+fn a_relay_closes_its_contact() {
+    let Some(deck) = deck("relay.m4") else { return };
+    assert!(deck.contains("X1 n1 0 n2 Out sp_relay\n"), "{deck}");
+    let op = run("relay.m4").unwrap();
+    assert!((op_value(&op, "v(out)") - 12.0).abs() < 1e-2, "{op}");
+}
+
+#[test]
+fn a_transmission_line_has_a_return_at_each_port() {
+    let Some(deck) = deck("tline.m4") else { return };
+    assert!(deck.contains("T1 In 0 Out 0 Z0=50 TD=1n\n"), "{deck}");
+    let tran = run("tline.m4").unwrap();
+    assert!(measured(&tran, "early").abs() < 1e-6, "{tran}"); // not there yet
+    assert!((measured(&tran, "late") - 1.0).abs() < 1e-3, "{tran}"); // matched: half
+}

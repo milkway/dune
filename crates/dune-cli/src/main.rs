@@ -38,7 +38,8 @@ const USAGE: &str = "usage: dune -b INPUT.cir [-r OUTPUT.raw]\n       \
                      dune pic [--run] FIGURE.pic [-r OUTPUT.raw] [--svg OUTPUT.svg]\n       \
                      dune pic --m4 [-I DIR]... [-D NAME[=VALUE]]... [FILE.m4]... FIGURE.m4 [...]\n       \
                      m4 -s FIGURE.m4 | dune pic --synclines - [...]\n       \
-                     dune pic --libspice > libspice.m4\n\n\
+                     dune pic --libspice > libspice.m4\n       \
+                     dune pic --libspice-sub > libspice.sub\n\n\
                      pic options:\n  \
                      --run             simulate the extracted deck\n  \
                      -r FILE           with --run: write a rawfile\n  \
@@ -55,7 +56,12 @@ const USAGE: &str = "usage: dune -b INPUT.cir [-r OUTPUT.raw]\n       \
                      -                 read the figure from standard input\n  \
                      --libspice        print libspice.m4 and stop: the file a figure\n                    \
                      includes to compile elsewhere (LaTeX: `m4\n                    \
-                     -Dspice_neutral pgf.m4 fig.m4 | dpic -g`)";
+                     -Dspice_neutral pgf.m4 fig.m4 | dpic -g`)\n  \
+                     --libspice-sub    print libspice.sub and stop: the subcircuits\n                    \
+                     (thyristor, Darlington, IGBT, crystal, potentiometer,\n                    \
+                     relay) a figure reads with `.include libspice.sub`.\n                    \
+                     With --run that card finds dune's own copy when no\n                    \
+                     such file is next to the figure";
 
 fn main() -> Result<()> {
     // rpic's math hook is process-wide and first-call-wins; nothing
@@ -118,6 +124,10 @@ fn pic_main(args: impl Iterator<Item = String>) -> Result<()> {
             }
             "--libspice" => {
                 print!("{}", dune_pic::m4::LIBSPICE_M4);
+                return Ok(());
+            }
+            "--libspice-sub" => {
+                print!("{}", dune_pic::LIBSPICE_SUB);
                 return Ok(());
             }
             "--m4" => m4 = Some(dune_pic::M4Options::default()),
@@ -220,9 +230,26 @@ fn pic_main(args: impl Iterator<Item = String>) -> Result<()> {
     // `.include` in a directive resolves next to the figure, as it
     // would next to a deck.
     let deck_name = input.with_extension("cir");
-    let parsed =
-        dune_netlist::parse_with_loader(&deck_name, ex.netlist, &mut dune_netlist::deck::FsLoader);
+    let parsed = dune_netlist::parse_with_loader(&deck_name, ex.netlist, &mut FigureLoader);
     run_deck(&parsed, &input, rawfile.as_deref())
+}
+
+/// The files a figure's deck includes: those of the file system, and
+/// dune's own `libspice.sub` where the figure has none beside it.
+struct FigureLoader;
+
+impl dune_netlist::deck::IncludeLoader for FigureLoader {
+    fn load(&mut self, path: &Path, limit: u64) -> Result<String, String> {
+        match dune_netlist::deck::FsLoader.load(path, limit) {
+            Err(_)
+                if path.file_name().is_some_and(|n| n == "libspice.sub")
+                    && dune_pic::LIBSPICE_SUB.len() as u64 <= limit =>
+            {
+                Ok(dune_pic::LIBSPICE_SUB.into())
+            }
+            other => other,
+        }
+    }
 }
 
 /// Simulate a parsed deck: every analysis card through `Circuit::run`,
