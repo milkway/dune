@@ -1,12 +1,13 @@
 name: release-cli
 
-# Builds the `dune` command-line simulator for macOS (arm64, x86_64)
-# and Linux (x86_64, static musl) and attaches the archives to the
-# GitHub release of a tag. The Homebrew formula (milkway/homebrew-tap,
+# Builds the `dune` command-line simulator for macOS (arm64, x86_64),
+# Linux (x86_64, static musl; also as a .deb) and Windows (x86_64) and
+# attaches the archives to the GitHub release of a tag. The Homebrew formula (milkway/homebrew-tap,
 # Formula/dune.rb) downloads these.
 #
 #   push of a tag v*    build, create the release if it is not there,
-#                       upload dune-<target>.tar.gz
+#                       upload dune-<target>.tar.gz, the Windows .zip
+#                       and the .deb
 #   workflow_dispatch   build only: proves the matrix compiles without
 #                       cutting a tag
 on:
@@ -29,6 +30,7 @@ jobs:
           - { os: ubuntu-latest, target: x86_64-unknown-linux-musl }
           - { os: macos-15, target: aarch64-apple-darwin }
           - { os: macos-15, target: x86_64-apple-darwin }
+          - { os: windows-latest, target: x86_64-pc-windows-msvc }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -39,21 +41,57 @@ jobs:
         if: contains(matrix.target, 'musl')
         run: sudo apt-get update && sudo apt-get install -y musl-tools
       - name: Build
+        # Windows: the C runtime is linked in, so dune.exe starts on a
+        # machine with no Visual C++ Redistributable.
+        env:
+          RUSTFLAGS: ${{ runner.os == 'Windows' && '-C target-feature=+crt-static' || '' }}
         run: cargo build --release --locked -p dune-cli --target ${{ matrix.target }}
       - name: Smoke test
+        shell: bash
         # The x86_64 macOS binary is cross-compiled on an arm64 runner
         # and runs there under Rosetta.
         run: |
           "target/${{ matrix.target }}/release/dune" -b corpus/basic/acrc.cir -r "$RUNNER_TEMP/rc.raw"
           test -s "$RUNNER_TEMP/rc.raw"
       - name: Archive
+        if: runner.os != 'Windows'
         run: |
-          tar -czf "dune-${{ matrix.target }}.tar.gz" -C "target/${{ matrix.target }}/release" dune
+          # Every archive carries the licences next to the binary: LICENSE
+          # and NOTICE (BSIM4's ECL-2.0 among them) and the SIL Open Font
+          # License of the KaTeX fonts the binary embeds.
+          mkdir pkg
+          cp "target/${{ matrix.target }}/release/dune" LICENSE NOTICE licenses/KaTeX-fonts-OFL.txt licenses/KaTeX-fonts-NOTICE.txt pkg/
+          tar -czf "dune-${{ matrix.target }}.tar.gz" -C pkg dune LICENSE NOTICE KaTeX-fonts-OFL.txt KaTeX-fonts-NOTICE.txt
+          tar -tzf "dune-${{ matrix.target }}.tar.gz"
           shasum -a 256 "dune-${{ matrix.target }}.tar.gz" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Archive (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          mkdir pkg
+          cp "target/${{ matrix.target }}/release/dune.exe" LICENSE NOTICE licenses/KaTeX-fonts-OFL.txt licenses/KaTeX-fonts-NOTICE.txt pkg/
+          (cd pkg && 7z a "../dune-${{ matrix.target }}.zip" .)
+          7z l "dune-${{ matrix.target }}.zip"
+          sha256sum "dune-${{ matrix.target }}.zip" | tee -a "$GITHUB_STEP_SUMMARY"
+      # The .deb carries the static musl binary: it installs on any
+      # x86_64 Debian or Ubuntu, whatever its glibc.
+      - name: Debian package
+        if: contains(matrix.target, 'musl')
+        run: |
+          cargo install cargo-deb --locked
+          cargo deb -p dune-cli --target ${{ matrix.target }} --no-build --output .
+          dpkg-deb --info dune-spice_*.deb
+          sudo dpkg -i dune-spice_*.deb
+          /usr/bin/dune -b corpus/basic/acrc.cir -r "$RUNNER_TEMP/deb.raw"
+          test -s "$RUNNER_TEMP/deb.raw"
+          shasum -a 256 dune-spice_*.deb | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
         with:
           name: dune-${{ matrix.target }}
-          path: dune-${{ matrix.target }}.tar.gz
+          path: |
+            dune-${{ matrix.target }}.tar.gz
+            dune-${{ matrix.target }}.zip
+            dune-spice_*.deb
           if-no-files-found: error
 
   release:
@@ -74,5 +112,5 @@ jobs:
         run: |
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 ||
             gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "Dune ${TAG#v}" --generate-notes
-          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber dune-*.tar.gz
-          shasum -a 256 dune-*.tar.gz | tee -a "$GITHUB_STEP_SUMMARY"
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber dune-*.tar.gz dune-*.zip dune-spice_*.deb
+          shasum -a 256 dune-*.tar.gz dune-*.zip dune-spice_*.deb | tee -a "$GITHUB_STEP_SUMMARY"

@@ -38,3 +38,26 @@ texlabels = ["dep:rpic-core", "dep:rpic-render"]
 
 [dev-dependencies]
 tempfile.workspace = true
+
+# `cargo deb -p dune-cli --target x86_64-unknown-linux-musl` (release-cli):
+# the static binary, so the package asks nothing of the system's libc.
+# Debian's own `dune` is the OCaml build system (binary package
+# `ocaml-dune`, also /usr/bin/dune): the package is `dune-spice` and
+# conflicts with it, as the Homebrew formula does.
+[package.metadata.deb]
+name = "dune-spice"
+maintainer = "André Leite <leite@castlab.org>"
+copyright = "2026, André Leite"
+license-file = ["../../LICENSE", "0"]
+extended-description = "Dune is a SPICE3-compatible circuit simulator: batch mode (dune -b deck.cir -r out.raw), and netlists extracted from pic figures (dune pic)."
+section = "electronics"
+priority = "optional"
+depends = ""
+conflicts = "ocaml-dune"
+assets = [
+    ["target/release/dune", "usr/bin/", "755"],
+    ["../../README.md", "usr/share/doc/dune-spice/README.md", "644"],
+    ["../../NOTICE", "usr/share/doc/dune-spice/NOTICE", "644"],
+    ["../../licenses/KaTeX-fonts-OFL.txt", "usr/share/doc/dune-spice/KaTeX-fonts-OFL.txt", "644"],
+    ["../../licenses/KaTeX-fonts-NOTICE.txt", "usr/share/doc/dune-spice/KaTeX-fonts-NOTICE.txt", "644"],
+]
