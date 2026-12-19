@@ -33,7 +33,7 @@ One engine, the same numbers from every one of them.
 | | Package | Install | Docs |
 |---|---|---|---|
 | Python | [`spice3`](https://pypi.org/project/spice3/) (`import spice`) | `pip install spice3` | [PyPI](https://pypi.org/project/spice3/) |
-| R | [`spice`](https://milkway.github.io/dune/r/) | `remotes::install_github("milkway/dune", subdir = "r")` | [milkway.github.io/dune/r](https://milkway.github.io/dune/r/) |
+| R | [`spice`](https://milkway.github.io/dune/r/) | `install.packages("spice")` | [milkway.github.io/dune/r](https://milkway.github.io/dune/r/) |
 | JavaScript / WebAssembly | [`@strategicprojects/dune-sim`](https://www.npmjs.com/package/@strategicprojects/dune-sim) | `npm install @strategicprojects/dune-sim` | [npm](https://www.npmjs.com/package/@strategicprojects/dune-sim) |
 | Rust | [`dune-core`](https://crates.io/crates/dune-core), [`dune-netlist`](https://crates.io/crates/dune-netlist), [`dune-raw`](https://crates.io/crates/dune-raw), [`dune-pic`](https://crates.io/crates/dune-pic) | `cargo add dune-core dune-netlist` | [docs.rs](https://docs.rs/dune-core) |
 | C | `dune-ffi` (C ABI, `include/dune.h`) | built from this repository | [`crates/dune-ffi`](crates/dune-ffi) |
@@ -99,8 +99,9 @@ pip install spice3
 # JavaScript / WebAssembly — npm (runs in the browser)
 npm install @strategicprojects/dune-sim
 
-# R — tidy tibbles (CRAN submission planned)
-Rscript -e 'remotes::install_github("milkway/dune", subdir = "r")'
+# R — tidy tibbles (on CRAN; the development version is
+# remotes::install_github("milkway/dune", subdir = "r"))
+Rscript -e 'install.packages("spice")'
 
 # Rust library — crates.io (dune-netlist, dune-raw, dune-core, dune-pic)
 cargo add dune-core dune-netlist

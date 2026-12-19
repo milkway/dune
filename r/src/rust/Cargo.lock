@@ -156,7 +156,7 @@ checksum = "930c7171c8df9fb1782bdf9b918ed9ed2d33d1d22300abb754f9085bc48bf8e8"
 
 [[package]]
 name = "dune-core"
-version = "0.9.1"
+version = "0.10.0"
 dependencies = [
  "dune-netlist",
  "dune-raw",
@@ -169,7 +169,7 @@ dependencies = [
 
 [[package]]
 name = "dune-netlist"
-version = "0.9.1"
+version = "0.10.0"
 dependencies = [
  "libm",
  "thiserror 2.0.21",
@@ -177,7 +177,7 @@ dependencies = [
 
 [[package]]
 name = "dune-pic"
-version = "0.9.1"
+version = "0.10.0"
 dependencies = [
  "rm4",
  "rpic-core",
@@ -186,7 +186,7 @@ dependencies = [
 
 [[package]]
 name = "dune-raw"
-version = "0.9.1"
+version = "0.10.0"
 dependencies = [
  "num-complex",
  "thiserror 2.0.21",
