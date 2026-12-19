@@ -117,10 +117,26 @@ pub fn render_pic_svg(src: &str, opts_json: Option<&str>) -> Result<String, SimE
         let opts: RenderOptionsJson = parse_options(opts_json)?;
         let eo = ExtractOptions {
             line_markers: opts.synclines,
+            texlabels: opts.texlabels,
             ..Default::default()
         };
+        math_init();
         dune_pic::render_svg(src, &eo).map_err(pic_error)
     })
+}
+
+/// Whether this build typesets `$…$` labels (cargo feature
+/// `texlabels`): without it the `texlabels` option draws them as
+/// written.
+#[wasm_bindgen]
+pub fn has_math() -> bool {
+    cfg!(feature = "texlabels")
+}
+
+/// Register rpic's math renderer (RaTeX) once; the first call wins.
+fn math_init() {
+    #[cfg(feature = "texlabels")]
+    rpic_core::set_math_renderer(rpic_render::math::render_math);
 }
 
 /// Parse an `opts` object (`None` = defaults) into `T`.
@@ -177,8 +193,10 @@ pub fn extract_with(src: &str, front: PicFront<'_>) -> Result<PicJson, SimError>
     let mut opts = ExtractOptions {
         line_markers: front.synclines,
         origin: front.origin,
+        texlabels: front.texlabels,
         ..Default::default()
     };
+    math_init();
     if let Some(snap) = front.snap {
         if !(snap.is_finite() && snap > 0.0) {
             return Err(SimError::new(
@@ -734,7 +752,7 @@ pub fn extract_pic(src: &str, opts: JsValue) -> Result<JsValue, JsValue> {
 /// `<g id="sN">` groups line up with the map whatever rpic version the
 /// embedder has. Does not require `spice = 1`; the figure's `.`-lines
 /// (SPICE directives) draw nothing. `opts` is `undefined`/`null` or
-/// `{ synclines? }` ([`RenderOptionsJson`]). Throws an `Error` of kind `pic` (one
+/// `{ synclines?, texlabels? }` ([`RenderOptionsJson`]). Throws an `Error` of kind `pic` (one
 /// `compile` diagnostic) when rpic rejects the figure, or `options`.
 #[wasm_bindgen]
 pub fn render_pic(src: &str, opts: JsValue) -> Result<String, JsValue> {

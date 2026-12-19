@@ -1,10 +1,18 @@
 // Types of the JSON shapes dune-wasm returns (crates/dune-wasm/src/schema.rs
 // is the reference; keep the two in step).
 
-/** Initialize the wasm. Browser: no argument or the `.wasm` URL; Node: its bytes. */
+/**
+ * Initialize the wasm. Browser: no argument or the `.wasm` URL; Node: its bytes.
+ * `{ math: true }` loads the math build (`pkg/dune_wasm_math_bg.wasm`), the one
+ * that typesets `$…$` labels under `texlabels: true`; give it that file.
+ */
 export function ready(
   wasmInput?: string | URL | Request | Response | BufferSource | WebAssembly.Module,
+  opts?: { math?: boolean },
 ): Promise<void>;
+
+/** Whether the loaded build typesets `$…$` labels (the math build). */
+export function hasMath(): boolean;
 
 /** Run a SPICE3 deck. Throws a {@link SimError}. */
 export function simulate(netlist: string, opts?: SimOptions | null): Rawfile;
@@ -112,6 +120,11 @@ export class Session {
 export interface RenderOptions {
   /** The figure is the output of `m4 -s`: see {@link ExtractOptions.synclines}. */
   synclines?: boolean;
+  /**
+   * As {@link ExtractOptions.texlabels}. Ask for the drawing the way the
+   * extraction was asked for, or the overlay map does not fit it.
+   */
+  texlabels?: boolean;
 }
 
 /**
@@ -176,6 +189,11 @@ export interface ExtractOptions {
    * (`map.elements[].value`), hold. Elsewhere a position is its line.
    */
   origin?: string;
+  /**
+   * Typeset `$…$` labels as TeX math, as rpic's `texlabels = 1`. Only the
+   * math build typesets ({@link hasMath}); the other draws them as written.
+   */
+  texlabels?: boolean;
 }
 
 export interface PicSimOptions extends SimOptions, ExtractOptions {}

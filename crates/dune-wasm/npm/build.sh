@@ -50,32 +50,35 @@ find_wasm_opt() {
 
 wasm_bindgen="$(find_wasm_bindgen)"
 
-cargo build -p dune-wasm --target wasm32-unknown-unknown --release
 target_dir="$(cargo metadata --format-version 1 --no-deps |
   node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).target_directory))')"
 wasm="$target_dir/wasm32-unknown-unknown/release/dune_wasm.wasm"
+wasm_opt=""
+[ -n "${NO_OPT:-}" ] || wasm_opt="$(find_wasm_opt)"
+[ -n "$wasm_opt" ] || [ -n "${NO_OPT:-}" ] ||
+  echo "build.sh: wasm-opt not found; shipping the unoptimized .wasm" >&2
 
-rm -rf "$here/pkg"
-# `--target web`: an ES module whose default export takes the .wasm
-# URL/bytes — the shape @strategicprojects/rpic ships, which Vite
-# (`?url`), Web Workers and Node all load.
-"$wasm_bindgen" --target web --out-dir "$here/pkg" --out-name dune_wasm "$wasm"
-
-bg="$here/pkg/dune_wasm_bg.wasm"
-if [ -z "${NO_OPT:-}" ]; then
-  wasm_opt="$(find_wasm_opt)"
+# One build of the module: $1 = its name in pkg/, the rest = cargo flags.
+build_one() {
+  local name="$1"; shift
+  cargo build -p dune-wasm --target wasm32-unknown-unknown --release "$@"
+  "$wasm_bindgen" --target web --out-dir "$here/pkg" --out-name "$name" "$wasm"
+  local bg="$here/pkg/${name}_bg.wasm"
   if [ -n "$wasm_opt" ]; then
     # Features rustc's wasm32 target emits by default.
     "$wasm_opt" -Oz --enable-bulk-memory --enable-nontrapping-float-to-int \
       --enable-sign-ext --enable-reference-types --enable-multivalue \
       --enable-mutable-globals "$bg" -o "$bg.opt"
     mv "$bg.opt" "$bg"
-  else
-    echo "build.sh: wasm-opt not found; shipping the unoptimized .wasm" >&2
   fi
-fi
+}
 
-# package.json's version follows the crate's.
+rm -rf "$here/pkg"
+# The lean build, and the math one (`$…$` labels typeset, feature
+# `texlabels`): the same API, loaded by `ready(input, { math: true })`.
+build_one dune_wasm
+build_one dune_wasm_math --features texlabels
+
 crate_ver="$(cargo metadata --format-version 1 --no-deps |
   node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).packages.find(p=>p.name==="dune-wasm").version))')"
 node -e '
@@ -89,6 +92,9 @@ node -e '
 cp "$root/crates/dune-pic/src/libspice.m4" "$here/pkg/libspice.m4"
 cp "$root/crates/dune-pic/src/libspice.sub" "$here/pkg/libspice.sub"
 
-raw=$(wc -c <"$bg" | tr -d ' ')
-gz=$(gzip -9c "$bg" | wc -c | tr -d ' ')
-echo "dune-wasm $crate_ver -> $here/pkg (wasm $raw B, gzip -9 $gz B)"
+for name in dune_wasm dune_wasm_math; do
+  bg="$here/pkg/${name}_bg.wasm"
+  raw=$(wc -c <"$bg" | tr -d ' ')
+  gz=$(gzip -9c "$bg" | wc -c | tr -d ' ')
+  echo "dune-wasm $crate_ver -> $bg (wasm $raw B, gzip -9 $gz B)"
+done

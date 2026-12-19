@@ -926,6 +926,10 @@ pub struct ExtractOptionsJson {
     pub snap: Option<f64>,
     pub synclines: bool,
     pub origin: Option<String>,
+    /// Typeset `$…$` labels as TeX math (rpic's `texlabels`). Only the
+    /// math build of the module typesets (`has_math`); the other leaves
+    /// the labels as written.
+    pub texlabels: bool,
 }
 
 /// The part of a figure's options that says how its text is read.
@@ -934,6 +938,7 @@ pub struct PicFront<'a> {
     pub snap: Option<f64>,
     pub synclines: bool,
     pub origin: Option<&'a str>,
+    pub texlabels: bool,
 }
 
 impl ExtractOptionsJson {
@@ -942,6 +947,7 @@ impl ExtractOptionsJson {
             snap: self.snap,
             synclines: self.synclines,
             origin: self.origin.as_deref(),
+            texlabels: self.texlabels,
         }
     }
 }
@@ -961,6 +967,8 @@ pub struct PicSimOptions {
     pub synclines: bool,
     /// As [`ExtractOptionsJson::origin`].
     pub origin: Option<String>,
+    /// As [`ExtractOptionsJson::texlabels`].
+    pub texlabels: bool,
     pub includes: BTreeMap<String, String>,
     pub options: serde_json::Map<String, serde_json::Value>,
     #[serde(rename = "tmaxDivisor")]
@@ -973,6 +981,7 @@ impl PicSimOptions {
             snap: self.snap,
             synclines: self.synclines,
             origin: self.origin.as_deref(),
+            texlabels: self.texlabels,
         }
     }
 
@@ -992,6 +1001,9 @@ impl PicSimOptions {
 #[serde(deny_unknown_fields, default)]
 pub struct RenderOptionsJson {
     pub synclines: bool,
+    /// As [`ExtractOptionsJson::texlabels`]: the drawing must be asked
+    /// for the way the extraction was, or the overlay map does not fit.
+    pub texlabels: bool,
 }
 
 fn finite(x: f64) -> Option<f64> {

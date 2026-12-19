@@ -44,7 +44,7 @@ jobs:
         run: ./build.sh
       - name: Smoke test
         working-directory: crates/dune-wasm/npm
-        run: node test/smoke.mjs
+        run: node test/smoke.mjs && node test/smoke-math.mjs
       - uses: actions/upload-artifact@v7
         with:
           name: npm-package
