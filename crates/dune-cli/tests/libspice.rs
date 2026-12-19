@@ -491,3 +491,108 @@ fn four_bits_there_and_back_round_the_input_down() {
         assert!((output - (input - 0.25)).abs() < 1e-3, "{sweep}");
     }
 }
+
+#[test]
+fn a_subcircuit_takes_more_than_seven_pins() {
+    // eight pins: a relay of two change-over contacts
+    let Some(deck) = deck("relay2co.m4") else {
+        return;
+    };
+    assert!(
+        deck.contains("X1 In 0 Top OffA OnA Top OffB OnB sp_relay_2co\n"),
+        "{deck}"
+    );
+    let sweep = run("relay2co.m4").unwrap();
+    let at_rest = row(&sweep, 0);
+    let on = row(&sweep, 1);
+    for pole in [1, 3] {
+        assert!(at_rest[pole] < 1e-3 && (at_rest[pole + 1] - 12.0).abs() < 1e-2);
+        assert!(
+            (on[pole] - 12.0).abs() < 1e-2 && on[pole + 1] < 1e-3,
+            "{sweep}"
+        );
+    }
+
+    // ten pins: eight bits, a step is 8 V / 256
+    let Some(deck) = crate::deck("adcdac8.m4") else {
+        return;
+    };
+    assert!(
+        deck.contains("X1 In Ref n1 n2 n3 n4 n5 n6 n7 n8 sp_adc8\n"),
+        "{deck}"
+    );
+    assert!(
+        deck.contains("X2 n1 n2 n3 n4 n5 n6 n7 n8 Ref Out sp_dac8\n"),
+        "{deck}"
+    );
+    let sweep = run("adcdac8.m4").unwrap();
+    for i in 0..6 {
+        let [input, output] = row(&sweep, i)[..] else {
+            panic!("{sweep}")
+        };
+        let step = 8.0 / 256.0;
+        assert!(
+            (output - (input / step).floor() * step).abs() < 1e-3,
+            "{sweep}"
+        );
+    }
+}
+
+#[test]
+fn a_manual_contact_goes_where_its_parameter_says() {
+    let Some(deck) = deck("contact.m4") else {
+        return;
+    };
+    assert!(
+        deck.contains("X1 n1 Rest Thrown sp_contact pos=1\n"),
+        "{deck}"
+    );
+    let op = run("contact.m4").unwrap();
+    assert!(op_value(&op, "v(rest)") < 1e-3, "{op}");
+    assert!((op_value(&op, "v(thrown)") - 12.0).abs() < 1e-2, "{op}");
+}
+
+#[test]
+fn kelvin_taps_read_the_resistor_without_its_leads() {
+    let Some(deck) = deck("kelvin.m4") else {
+        return;
+    };
+    assert!(
+        deck.contains("X1 n1 0 Sa Sb sp_kelvin r=1 rlead=10m\n"),
+        "{deck}"
+    );
+    let op = run("kelvin.m4").unwrap();
+    // 1.02 V over 1 ohm and two leads of 10 mohm: 1 A, and 1 V between the taps
+    let sensed = op_value(&op, "v(sa)") - op_value(&op, "v(sb)");
+    assert!((sensed - 1.0).abs() < 1e-6, "{op}");
+}
+
+#[test]
+fn a_feed_through_capacitor_and_a_tapped_resistor() {
+    let Some(deck) = deck("ftcap.m4") else { return };
+    assert!(deck.contains("X1 In Out 0 0 sp_ftcap c=1u\n"), "{deck}");
+    let tran = run("ftcap.m4").unwrap();
+    assert!((measured(&tran, "tau") - 1e-3).abs() < 2e-5, "{tran}"); // 1 k, 1 u
+
+    let tap = crate::deck("tap.m4").unwrap();
+    assert!(tap.contains("X1 n1 0 Out sp_pot r=10k k=0.25\n"), "{tap}");
+    let op = run("tap.m4").unwrap();
+    // a quarter of the way from the 8 V end
+    assert!((op_value(&op, "v(out)") - 6.0).abs() < 1e-3, "{op}");
+}
+
+#[test]
+fn a_nullator_and_a_norator_make_an_ideal_amplifier() {
+    let Some(deck) = deck("nullor.m4") else {
+        return;
+    };
+    // the norator is a source of large gain, the nullator makes no card
+    assert!(deck.contains("E1 Out 0 0 X 1e6\n"), "{deck}");
+    assert_eq!(
+        deck.lines().filter(|l| !l.starts_with(['*', '.'])).count(),
+        4
+    );
+    let op = run("nullor.m4").unwrap();
+    assert!((op_value(&op, "v(out)") + 2.0).abs() < 1e-4, "{op}"); // -R2/R1
+    assert!(op_value(&op, "v(x)").abs() < 1e-5, "{op}"); // the nullator's zero
+}

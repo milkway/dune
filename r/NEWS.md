@@ -14,6 +14,9 @@
   A third lot of subcircuits: `sp_relay_2no`, `sp_sus`, `sp_diac`,
   `sp_tgate`, `sp_memristor` and `sp_gyrator`.
   A fourth lot: `sp_ujt`, `sp_tunnel`, `sp_dac4` and `sp_adc4`.
+  A fifth lot: `sp_relay_2co`, `sp_contact`, `sp_kelvin`, `sp_ftcap`,
+  `sp_dac8` and `sp_adc8`. A subcircuit of a figure takes up to 16 pins
+  (it was 7).
 * **Figures written in m4.** `spice_pic(fig, m4 = TRUE)` expands the
   figure with a built-in m4 before pic reads it; `m4` also takes a list
   with `include_dirs` (m4's `-I`), `inputs` (files read before the
