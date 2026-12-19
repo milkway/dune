@@ -3,32 +3,63 @@
 // Browser:  await ready();                        // wasm fetched next to the module
 // Vite:     await ready(wasmUrl);                 // import wasmUrl from '…/pkg/dune_wasm_bg.wasm?url'
 // Node:     await ready(fs.readFileSync(url));     // pass the .wasm bytes
+// Math:     await ready(mathWasm, { math: true }); // `$…$` labels typeset (texlabels)
 //
 // Every call runs to completion on the calling thread: run it in a Web
 // Worker you can terminate (a runaway deck cannot be interrupted from
 // inside the wasm).
-import init, * as glue from './pkg/dune_wasm.js';
-
 let initPromise = null;
+let initMath = null; // whether the pending/done init is the math build
 let wasm = null;
 
 /**
  * Initialize the WebAssembly module (idempotent; concurrent calls share
  * one init). A failed init (bad bytes, fetch error) clears the slot so
  * `ready()` can be retried.
+ *
+ * `{ math: true }` loads the math build instead (`pkg/dune_wasm_math_bg.wasm`,
+ * about twice the size): the one that typesets `$…$` labels when a figure
+ * call is given `texlabels: true`. One build per page: a second `ready()`
+ * asking for the other one rejects.
  */
-export function ready(wasmInput) {
-  if (initPromise) return initPromise;
-  const attempt = init(wasmInput === undefined ? undefined : { module_or_path: wasmInput })
-    .then(() => {
-      wasm = glue;
-    })
+export function ready(wasmInput, opts = {}) {
+  const math = !!opts.math;
+  if (initPromise) {
+    if (initMath !== math) {
+      return Promise.reject(
+        new Error(`dune-sim: already initialized with the ${initMath ? 'math' : 'lean'} build`),
+      );
+    }
+    return initPromise;
+  }
+  const attempt = (math ? import('./pkg/dune_wasm_math.js') : import('./pkg/dune_wasm.js'))
+    .then((glue) =>
+      glue
+        .default(wasmInput === undefined ? undefined : { module_or_path: wasmInput })
+        .then(() => {
+          wasm = glue;
+        }),
+    )
     .catch((e) => {
-      if (initPromise === attempt) initPromise = null;
+      if (initPromise === attempt) {
+        initPromise = null;
+        initMath = null;
+      }
       throw e;
     });
   initPromise = attempt;
+  initMath = math;
   return initPromise;
+}
+
+/**
+ * Whether the loaded build typesets `$…$` labels: true after
+ * `ready(input, { math: true })`. The `texlabels` option of the figure
+ * calls draws the labels as written in the other build.
+ */
+export function hasMath() {
+  ensure();
+  return wasm.has_math();
 }
 
 function ensure() {

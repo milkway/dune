@@ -2,7 +2,7 @@
 name = "dune-wasm"
 description = "WebAssembly build of the Dune simulator: simulate SPICE3 netlists and rpic figures, render figures to SVG"
 # Own version: the npm package (dune-sim) follows it (npm/build.sh).
-version = "0.19.2"
+version = "0.20.0"
 edition.workspace = true
 rust-version.workspace = true
 # BSIM4 (crates/dune-core/src/bsim4, feature `bsim`, on by default) is
@@ -19,6 +19,11 @@ default = []
 # Route Rust panics to `console.error` (debug builds of the Studio).
 # Off by default: a panic is a bug either way, and the hook costs size.
 console-panic = ["dep:console_error_panic_hook"]
+# Typeset `$…$` figure labels (rpic `texlabels`) with RaTeX, via
+# `rpic-render`'s `math` feature only (no raster/PDF backends). Off by
+# default: it more than doubles the module, so the npm package ships it
+# as a second, lazily fetched build (`ready(input, { math: true })`).
+texlabels = ["dep:rpic-core", "dep:rpic-render"]
 
 [dependencies]
 dune-netlist.workspace = true
@@ -30,3 +35,5 @@ serde_json = { version = "1", default-features = false, features = ["std", "floa
 wasm-bindgen = { version = "0.2", default-features = false, features = ["std"] }
 js-sys = { version = "0.3", default-features = false, features = ["std"] }
 console_error_panic_hook = { version = "0.1", optional = true }
+rpic-core = { version = "=0.21.2", optional = true }
+rpic-render = { version = "=0.21.2", default-features = false, features = ["math"], optional = true }

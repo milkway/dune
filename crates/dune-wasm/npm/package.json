@@ -1,6 +1,6 @@
 {
   "name": "@strategicprojects/dune-sim",
-  "version": "0.19.2",
+  "version": "0.20.0",
   "description": "The Dune circuit simulator (derived from Berkeley SPICE3f5 and ngspice; independent project) in WebAssembly: run a SPICE3 netlist, or extract and simulate an rpic (pic) schematic figure. Browser + Node.",
   "type": "module",
   "main": "./index.js",
@@ -12,6 +12,7 @@
       "default": "./index.js"
     },
     "./pkg/dune_wasm_bg.wasm": "./pkg/dune_wasm_bg.wasm",
+    "./pkg/dune_wasm_math_bg.wasm": "./pkg/dune_wasm_math_bg.wasm",
     "./libspice.m4": "./pkg/libspice.m4",
     "./libspice.sub": "./pkg/libspice.sub",
     "./package.json": "./package.json"
@@ -23,6 +24,10 @@
     "pkg/dune_wasm.d.ts",
     "pkg/dune_wasm_bg.wasm",
     "pkg/dune_wasm_bg.wasm.d.ts",
+    "pkg/dune_wasm_math.js",
+    "pkg/dune_wasm_math.d.ts",
+    "pkg/dune_wasm_math_bg.wasm",
+    "pkg/dune_wasm_math_bg.wasm.d.ts",
     "pkg/libspice.m4",
     "pkg/libspice.sub",
     "README.md",
@@ -31,7 +36,7 @@
   ],
   "scripts": {
     "build": "./build.sh",
-    "test": "node test/smoke.mjs",
+    "test": "node test/smoke.mjs && node test/smoke-math.mjs",
     "bench": "node test/bench.mjs",
     "bench:session": "node test/session-bench.mjs"
   },

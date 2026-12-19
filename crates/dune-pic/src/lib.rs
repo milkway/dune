@@ -186,6 +186,11 @@ pub struct ExtractOptions<'a> {
     /// when the caller has it. It tells which lines m4 left untouched;
     /// only on those do columns, and the range of a value, hold.
     pub origin: Option<&'a str>,
+    /// Typeset `$…$` labels as TeX math, as if the figure said
+    /// `texlabels = 1` (rpic's `-t`). It takes a math renderer
+    /// registered in the process (`rpic_core::set_math_renderer`);
+    /// without one the labels stay as written.
+    pub texlabels: bool,
 }
 
 impl Default for ExtractOptions<'_> {
@@ -196,6 +201,7 @@ impl Default for ExtractOptions<'_> {
             m4: None,
             line_markers: false,
             origin: None,
+            texlabels: false,
         }
     }
 }
@@ -662,6 +668,7 @@ fn compile(src: &str, opts: &ExtractOptions) -> Result<Compiled, PicError> {
     let prelude_lines = 0;
     let copts = CompileOptions {
         circuits: true,
+        texlabels: opts.texlabels,
         includes: IncludePolicy::Deny,
         ..Default::default()
     }

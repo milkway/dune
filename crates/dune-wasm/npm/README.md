@@ -42,6 +42,15 @@ await ready(wasmUrl);
 ## API
 
 - `ready(wasm?)` — initialize once (idempotent; a failed init can be retried).
+- `ready(wasm, { math: true })` — the math build instead
+  (`pkg/dune_wasm_math_bg.wasm`, 6.9 MB against 3.7 MB; gzipped 2.5 MB
+  against 1.3 MB): it carries rpic's TeX typesetter (RaTeX). A figure call
+  given `texlabels: true` then draws its `$…$` labels as math, as
+  `rpic -t` and the `dune` command line do; the lean build draws them as
+  written. `hasMath()` says which build is loaded. One build per page or
+  worker. Give `extractPic`, `simulatePic`, `Session.fromPic` and
+  `renderPic` the same `texlabels`: a typeset label changes the page, and
+  the overlay map is that of the page it was extracted with.
 - `simulate(netlist, { includes? })` → `{ plots, measurements, fourier, notes, diagnostics, pss }`. Plots
   mirror the SPICE rawfile: `variables` (first = scale) and `columns`
   (numbers, or `[re, im]` pairs in complex plots; NaN/±inf as `null`).
@@ -90,7 +99,7 @@ await ready(wasmUrl);
   Phases are in degrees; `thd` is in percent and repeated on each row of a
   vector; `error` is present only on failure (a vector without a table is
   one row of `null`s). A `Session` re-evaluates them on every `run()`.
-- `extractPic(src, { snap?, synclines?, origin? })` → `{ netlist, diagnostics, map }`. `map`
+- `extractPic(src, { snap?, synclines?, origin?, texlabels? })` → `{ netlist, diagnostics, map }`. `map`
   relates netlist names to the shapes (`<g id="sN">`) of the figure as
   rpic compiles it with the dune prelude: `elements[{ refdes, shapes:
   { start, end } }]` and `nets[{ name, shapes: [n] }]`.
@@ -122,7 +131,7 @@ await ready(wasmUrl);
   with, or `null`) and `randomMode` (`'nominal'` | `'seeded'`);
   `{ options: { seed: res.seed } }` repeats a run. A `Session` draws
   once, when it opens.
-- `renderPic(src, { synclines? })` → SVG text of the figure, compiled with the dune
+- `renderPic(src, { synclines?, texlabels? })` → SVG text of the figure, compiled with the dune
   prelude by dune's own rpic — the same compile `map` indexes, so the
   `<g id="sN">` groups always line up with it, whatever rpic version the
   page ships. Any figure rpic accepts renders (`spice = 1` is not
@@ -177,7 +186,7 @@ out, and every position in the result (diagnostics, errors, the range of a
 value) names a line of `source`, not of the expanded text. `origin` tells
 which lines m4 left untouched: only there do a column and
 `map.elements[].value` hold. `simulatePic` and a session opened on a figure take
-the same options; `renderPic` takes `synclines` alone, and any other key
+the same options; `renderPic` takes `synclines` and `texlabels`, and any other key
 is an error. The output of GNU m4 (`m4 -s`) works as well.
 
 A figure drawn with [Circuit_macros](https://ctan.org/pkg/circuit-macros)
