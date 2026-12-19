@@ -19,6 +19,8 @@
   A fifth lot: `sp_relay_2co`, `sp_contact`, `sp_kelvin`, `sp_ftcap`,
   `sp_dac8` and `sp_adc8`. A subcircuit of a figure takes up to 16 pins
   (it was 7).
+  A sixth lot: `spice_subt` (a two-terminal element with its gate inside
+  the block: `scr`, `scs`), `sp_scs`, `sp_contact2` and `sp_tap2`.
 - **Figures written in m4.** `spice.pic.extract(fig, m4=True)` expands
   the figure with a built-in m4 before pic reads it; `m4` also takes a
   mapping with `include_dirs` (m4's `-I`), `inputs` (files read before

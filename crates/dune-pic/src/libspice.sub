@@ -337,3 +337,32 @@ E1 d1 0 b1 0 {vdd}
 E0 d0 0 b0 0 {vdd}
 .model adc_s sw(vt=0 vh=0 ron=1 roff=1e12)
 .ends
+
+* Silicon controlled switch (scs): anode, cathode, gate and anode gate.
+* A thyristor that either gate turns on.
+.subckt sp_scs a k g ga
+Q1 g ga a scs_p off
+Q2 ga g k scs_n off
+R1 g k 1k
+R2 a ga 100k
+.model scs_p pnp(bf=1 cje=10p cjc=10p tf=1n)
+.model scs_n npn(bf=100 cje=10p cjc=10p tf=1n)
+.ends
+
+* Manual contact of two poles (contacts(2), NPDT(2)): for each, the
+* pole, the side closed at rest and the other side. pos=0 is at rest,
+* pos=1 is thrown, both poles together.
+.subckt sp_contact2 p1 c1 o1 p2 c2 o2 pos=0
+R1 p1 c1 {10m + 1e9*pos}
+R2 p1 o1 {10m + 1e9*(1-pos)}
+R3 p2 c2 {10m + 1e9*pos}
+R4 p2 o2 {10m + 1e9*(1-pos)}
+.ends
+
+* Resistor with two taps (tapped): the ends and the taps, at the
+* fractions k1 and k2 of the way from the first end.
+.subckt sp_tap2 a b t1 t2 r=10k k1=0.25 k2=0.75
+R1 a t1 {r*k1}
+R2 t1 t2 {r*(k2-k1)}
+R3 t2 b {r*(1-k2)}
+.ends

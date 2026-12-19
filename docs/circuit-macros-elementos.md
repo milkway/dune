@@ -43,6 +43,10 @@ resto ainda não foi rodado.
 | `tapped` (uma derivação) | `spice_sub` + `sp_pot` | X | testado |
 | `norator` (com um `nullator`) | `spice_ctl`, ganho grande | E | testado |
 | `nullator` | `spice_none` | — | testado |
+| `scr`, `thyristor_t` (dois terminais) | `spice_subt` + `sp_scr` | X | `scr` testado |
+| `scs` | `spice_subt` + `sp_scs` | X | testado |
+| `NPDT(2)`, `contacts(2)` | `spice_sub` + `sp_contact2` | X | `NPDT` testado |
+| `tapped` (duas derivações) | `spice_sub` + `sp_tap2` | X | testado |
 | `xtal` | `spice_sub2` + `sp_xtal` | X | testado |
 | `pvcell` | `spice_sub2` + `sp_pv` | X | testado |
 | `diode` bidirecional (`B`), `arrester` | `spice_sub2` + `sp_tvs` | X | diodo testado |
@@ -69,10 +73,9 @@ Com um substituto simples, pela mesma `spice_elem`: `fuse`, `jumper`,
 Com `spice_sub`/`spice_sub2` e um `.subckt` do usuário já rodam; falta
 um modelo no `libspice.sub`.
 
-`thyristor_t`, `scr`, `scs` (o gate fica dentro do elemento; o
-`thyristor` de três terminais usa o `sp_scr`), `NPDT`, `contacts` de
-vários polos, `nport`, `nterm`; `dac` e `adc` com outro número de bits
-que 4 e 8; `tapped` com mais de uma derivação.
+`NPDT` e `contacts` com mais de dois polos, `nport`, `nterm`; `dac` e
+`adc` com outro número de bits que 4 e 8; `tapped` com mais de duas
+derivações.
 
 Limites: um `X` de figura tem até 16 pinos; fonte comportamental (B) só
 dentro de um `.subckt`, não como elemento da figura.

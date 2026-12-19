@@ -461,6 +461,14 @@ fundo de escala é a referência). Do quinto: `sp_relay_2co` (dois
 contatos reversíveis, 8 pinos), `sp_dac8` e `sp_adc8` (10 pinos),
 `sp_contact` (contato manual, `pos=0` em repouso e `pos=1` acionado),
 `sp_kelvin` e `sp_ftcap`. Um `tapped` com uma derivação usa o `sp_pot`.
+Do sexto: `sp_scs`, `sp_contact2` (dois polos: `contacts(2)`,
+`NPDT(2)`) e `sp_tap2` (duas derivações).
+
+`spice_subt(X1, subckt, elem, t1, t2, t3…)` é para o elemento de dois
+terminais que são vários comandos e rotulam o próprio bloco, com mais
+terminais dentro dele: `scr`, `scs`, `thyristor_t`. O rótulo dado ao
+elemento tem de ser `T` (`scr(down_ elen,,T)`); o elemento é posto do
+primeiro terminal ao segundo, e os outros são `P3` em diante.
 
 Um `X` de figura (`spice_sub`, `spice_map`) leva até 16 pinos, `P1` a
 `P16`; as caixas `subckt2…7` do prelúdio continuam até 7.

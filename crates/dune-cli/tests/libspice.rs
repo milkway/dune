@@ -596,3 +596,43 @@ fn a_nullator_and_a_norator_make_an_ideal_amplifier() {
     assert!((op_value(&op, "v(out)") + 2.0).abs() < 1e-4, "{op}"); // -R2/R1
     assert!(op_value(&op, "v(x)").abs() < 1e-5, "{op}"); // the nullator's zero
 }
+
+#[test]
+fn a_thyristor_written_as_a_two_terminal_element_keeps_its_gate() {
+    let Some(deck) = deck("scr2.m4") else { return };
+    // the same card as the three-terminal thyristor of scr.m4
+    assert!(deck.contains("X1 A 0 Gate sp_scr\n"), "{deck}");
+    let tran = run("scr2.m4").unwrap();
+    assert!((measured(&tran, "before") - 10.0).abs() < 1e-3, "{tran}");
+    assert!(measured(&tran, "after") < 1.0, "{tran}");
+
+    // a switch with a gate on each side, fired from the anode gate
+    let scs = crate::deck("scs.m4").unwrap();
+    assert!(scs.contains("X1 A 0 n2 n3 sp_scs\n"), "{scs}");
+    let tran = run("scs.m4").unwrap();
+    assert!((measured(&tran, "before") - 10.0).abs() < 1e-2, "{tran}");
+    assert!(measured(&tran, "after") < 1.0, "{tran}");
+}
+
+#[test]
+fn a_contact_of_two_poles_and_a_resistor_of_two_taps() {
+    let Some(deck) = deck("npdt.m4") else { return };
+    assert!(
+        deck.contains("X1 n1 RestA OnA n2 RestB OnB sp_contact2 pos=1\n"),
+        "{deck}"
+    );
+    let op = run("npdt.m4").unwrap();
+    assert!((op_value(&op, "v(ona)") - 12.0).abs() < 1e-2, "{op}");
+    assert!((op_value(&op, "v(onb)") - 5.0).abs() < 1e-2, "{op}");
+    assert!(op_value(&op, "v(resta)") < 1e-3, "{op}");
+    assert!(op_value(&op, "v(restb)") < 1e-3, "{op}");
+
+    let tap = crate::deck("tap2.m4").unwrap();
+    assert!(
+        tap.contains("X1 n1 0 Hi Lo sp_tap2 r=10k k1=0.25 k2=0.75\n"),
+        "{tap}"
+    );
+    let op = run("tap2.m4").unwrap();
+    assert!((op_value(&op, "v(hi)") - 6.0).abs() < 1e-3, "{op}");
+    assert!((op_value(&op, "v(lo)") - 2.0).abs() < 1e-3, "{op}");
+}
