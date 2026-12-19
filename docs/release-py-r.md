@@ -137,3 +137,36 @@ cargo publish           -p dune-netlist -p dune-raw -p dune-core -p dune-pic
 
 O `--dry-run` empacota e compila cada crate fora do workspace (os
 internos vêm de um registro temporário). Publicado não se apaga.
+
+## CLI (binários, .deb, Homebrew)
+
+O `dune` de linha de comando sai da tag: `git tag -a vX.Y.Z` + push
+dispara `.github/workflows/release-cli.yml`, que compila para Linux
+(x86_64, musl estático), macOS (arm64 e x86_64) e Windows (x86_64, com
+a runtime C ligada estaticamente), testa cada binário com um deck e
+anexa à release do GitHub:
+
+- `dune-<alvo>.tar.gz` e `dune-x86_64-pc-windows-msvc.zip` — o binário
+  com `LICENSE`, `NOTICE` e as licenças das fontes KaTeX (`licenses/`);
+- `dune-spice_X.Y.Z-1_amd64.deb` — o binário estático como pacote
+  Debian (`cargo deb`, metadados em `crates/dune-cli/Cargo.toml`). O
+  nome é `dune-spice` e o pacote conflita com `ocaml-dune`: o `dune` do
+  Debian é o sistema de build do OCaml, com o mesmo `/usr/bin/dune`. O
+  job instala o pacote e roda um deck antes de anexar.
+
+`workflow_dispatch` compila tudo sem tag e não anexa nada.
+
+A fórmula do Homebrew fica em `milkway/homebrew-tap`
+(`Formula/dune.rb`). O job `homebrew` do mesmo workflow a aponta para a
+release — versão, URLs e o sha256 de cada arquivo, por
+`.github/scripts/bump-formula.py` — e faz o push, desde que o
+repositório tenha o secret `HOMEBREW_TAP_TOKEN` (token com escrita no
+tap). Sem o secret o job só avisa; à mão é
+
+```sh
+python3 .github/scripts/bump-formula.py <tap>/Formula/dune.rb X.Y.Z
+```
+
+O evento de release criado pelo workflow não dispara o PyPI nem o npm:
+esses dois saem por `gh workflow run publish-pypi.yml` e
+`gh workflow run publish-npm.yml`.
