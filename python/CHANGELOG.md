@@ -1,5 +1,10 @@
 # Changelog — spice3 (Python)
 
+## Unreleased
+
+- Built on rpic 0.21.1 (no change to what a figure draws). **Building
+  from source needs Rust 1.89** (it was 1.88): rpic declares it.
+
 ## 0.10.0
 
 - **Subcircuits for Circuit_macros elements.** `libspice.m4` gains

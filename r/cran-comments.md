@@ -17,7 +17,7 @@
 
 The package statically links compiled Rust code (via 'savvy'):
 
-* `SystemRequirements: Cargo (Rust's package manager), rustc (>= 1.88.0)`;
+* `SystemRequirements: Cargo (Rust's package manager), rustc (>= 1.89.0)`;
   `configure` reports the `cargo`/`rustc` versions.
 * All Rust sources are vendored in `src/rust/vendor.tar.xz`: the
   crates.io dependencies (`cargo vendor`, pinned by `Cargo.lock`) and
