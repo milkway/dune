@@ -38,7 +38,12 @@ All with `R CMD check --as-cran` on the source tarball, unpacked away
 from the development repository (offline Rust build from the vendored
 sources):
 
-@CI@
+* GitHub Actions: windows-latest (x86_64-w64-mingw32), R 4.6.2 ucrt,
+  rustc 1.100.1 — 0 errors, 0 warnings, 1 note (incoming
+  feasibility).
+* GitHub Actions: ubuntu-latest (x86_64-pc-linux-gnu), R 4.6.2,
+  rustc 1.100.1 — 0 errors, 0 warnings, 1 note (incoming
+  feasibility).
 * local: macOS 26 (aarch64-apple-darwin), R 4.6.0, rustc 1.100.1 —
   0 errors, 0 warnings, 2 notes (the incoming-feasibility note above;
   "HTML version of manual" from the old `tidy` shipped with macOS, not
