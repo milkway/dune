@@ -1,0 +1,363 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Expressions and random functions — Dune</title>
+<meta name="description" content="What a Dune netlist accepts inside { }: numbers and scale letters, operators, the built-in functions, and the random functions agauss, gauss, aunif, unif and limit with their seed." />
+<meta property="og:title" content="Expressions and random functions — Dune" />
+<meta property="og:description" content="Numbers, operators, functions and the random functions of a Dune netlist, with the seed that draws them." />
+<meta property="og:type" content="website" />
+<meta property="og:url" content="https://milkway.github.io/dune/expressions/" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8F%9C%EF%B8%8F%3C/text%3E%3C/svg%3E" />
+<style>
+  :root {
+    --bg: #171108;
+    --bg-soft: #1f1709;
+    --card: #231a0d;
+    --border: #41331c;
+    --fg: #f2e9d8;
+    --muted: #b5a687;
+    --brand: #e8a33d;          /* dune amber */
+    --trace-1: #4ad6a0;        /* scope green */
+    --trace-2: #e8a33d;
+    --code-bg: #140f07;
+    --grid: #342918;
+    --shadow: 0 14px 44px rgba(0,0,0,.45);
+    --radius: 14px;
+    --maxw: 1080px;
+  }
+  @media (prefers-color-scheme: light) {
+    :root {
+      --bg: #f7f1e3;
+      --bg-soft: #f1e8d3;
+      --card: #fffdf6;
+      --border: #e2d5b6;
+      --fg: #241c0e;
+      --muted: #6f6248;
+      --code-bg: #171108;
+      --grid: #ded2b4;
+      --shadow: 0 12px 34px rgba(90,70,30,.14);
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    font: 16px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    color: var(--fg);
+    background:
+      radial-gradient(1000px 540px at 14% -6%, rgba(232,163,61,.14), transparent 60%),
+      radial-gradient(820px 480px at 94% 2%, rgba(74,214,160,.08), transparent 55%),
+      var(--bg);
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: var(--brand); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  .wrap { max-width: var(--maxw); margin: 0 auto; padding: 0 22px; }
+
+  header.nav {
+    position: sticky; top: 0; z-index: 10;
+    backdrop-filter: blur(10px);
+    background: color-mix(in srgb, var(--bg) 82%, transparent);
+    border-bottom: 1px solid var(--border);
+  }
+  .nav-inner { display: flex; align-items: center; gap: 22px; height: 58px; }
+  .logo { font-weight: 750; letter-spacing: .01em; font-size: 18px; color: var(--fg); }
+  .logo b { color: var(--brand); font-weight: 750; }
+  .nav-links { margin-left: auto; display: flex; gap: 18px; font-size: 14.5px; }
+  .nav-links a { color: var(--muted); }
+  .nav-links a:hover { color: var(--fg); text-decoration: none; }
+
+  .hero { padding: 72px 0 56px; }
+  .hero-grid { display: grid; grid-template-columns: 1.05fr .95fr; gap: 42px; align-items: center; }
+  .eyebrow { color: var(--brand); font-size: 13.5px; letter-spacing: .04em; }
+  h1 { font-size: clamp(32px, 5vw, 46px); line-height: 1.12; letter-spacing: -.015em; margin: 10px 0 14px; font-weight: 760; }
+  .lead { color: var(--muted); font-size: 17.5px; max-width: 54ch; margin: 0 0 18px; }
+  /* the note on authorship and credits under the introduction */
+  .authorship { max-width: 62ch; margin: 0 0 20px; padding: 12px 16px; font-size: 14.5px; color: var(--muted);
+    background: var(--card); border: 1px solid var(--border); border-left: 3px solid var(--brand); border-radius: 10px; }
+  .authorship strong { color: var(--fg); }
+  .badges { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 20px; }
+  .badges img { height: 20px; display: block; }
+  .cta { display: flex; flex-wrap: wrap; gap: 10px; }
+  .btn {
+    display: inline-block; padding: 10px 16px; border-radius: 10px;
+    border: 1px solid var(--border); color: var(--fg); font-weight: 600; font-size: 15px;
+    background: var(--card);
+  }
+  .btn:hover { text-decoration: none; border-color: var(--brand); }
+  .btn.primary { background: var(--brand); border-color: var(--brand); color: #221604; }
+  .btn.primary:hover { filter: brightness(1.06); }
+
+  .scope {
+    background: var(--code-bg); border: 1px solid var(--border);
+    border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden;
+  }
+  .scope-bar {
+    display: flex; align-items: center; gap: 7px; padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+  }
+  .dot { width: 11px; height: 11px; border-radius: 50%; display: inline-block; }
+  .dot.r { background: #ff5f57; } .dot.y { background: #febc2e; } .dot.g { background: #28c840; }
+  .scope-title { margin-left: 8px; color: #8d7f63; font-size: 12.5px; font-family: ui-monospace, Menlo, monospace; }
+  .scope pre {
+    margin: 0; padding: 14px 16px 10px; font-size: 12.5px; line-height: 1.55;
+    color: #d9cdb4; overflow-x: auto;
+  }
+  .c-prompt { color: #8d7f63; } .c-cmd { color: #e8a33d; } .c-cmt { color: #7a6c50; }
+  .c-card { color: #4ad6a0; }
+  .scope svg { display: block; width: 100%; height: auto; }
+  .plot-grid line { stroke: var(--grid); stroke-width: 1; }
+  /* the scope card keeps its dark bg in light mode; keep its grid dark too */
+  .scope .plot-grid line { stroke: #342918; }
+  .plot-axis { fill: #8d7f63; font: 10.5px ui-monospace, Menlo, monospace; }
+  .tr1 { fill: none; stroke: var(--trace-1); stroke-width: 2; }
+  .tr2 { fill: none; stroke: var(--trace-2); stroke-width: 1.6; opacity: .85; }
+  @media (prefers-reduced-motion: no-preference) {
+    .tr1 { stroke-dasharray: 1; stroke-dashoffset: 1; animation: sweep 1.6s ease-out .25s forwards; }
+    @keyframes sweep { to { stroke-dashoffset: 0; } }
+  }
+  .legend { display: flex; gap: 16px; padding: 8px 16px 12px; font: 11.5px ui-monospace, Menlo, monospace; color: #8d7f63; }
+  .legend .sw { display: inline-block; width: 14px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 6px; }
+
+  section { padding: 56px 0; }
+  section.alt { background: var(--bg-soft); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+  h2 { font-size: clamp(24px, 3.4vw, 31px); letter-spacing: -.012em; margin: 0 0 8px; font-weight: 740; }
+  .sub { color: var(--muted); margin: 0 0 26px; max-width: 70ch; }
+  .grid { display: grid; gap: 16px; }
+  .f2 { grid-template-columns: 1fr 1fr; }
+  .f3 { grid-template-columns: repeat(3, 1fr); }
+  .card {
+    background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 18px 18px 16px;
+  }
+  .card h3 { margin: 8px 0 6px; font-size: 16.5px; }
+  .card p { margin: 0; color: var(--muted); font-size: 14.5px; }
+  .ic { font-size: 20px; }
+
+  .pills { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 6px; }
+  .pill {
+    font: 12.5px/1 ui-monospace, Menlo, monospace; color: var(--fg);
+    border: 1px solid var(--border); background: var(--card);
+    padding: 7px 10px; border-radius: 999px;
+  }
+  .pill.hd { background: transparent; border-style: dashed; color: var(--muted); }
+  .note { color: var(--muted); font-size: 14px; max-width: 76ch; }
+
+  .duo { display: grid; grid-template-columns: 1.1fr auto 1fr auto .9fr; gap: 14px; align-items: stretch; }
+  .duo .arrow { align-self: center; color: var(--brand); font-size: 22px; }
+  .canvas { display: flex; flex-direction: column; }
+  /* The schematic reads like ink on paper: a fixed light sheet in both
+     themes, so the hairline strokes keep their contrast on the dark page. */
+  .canvas .fig { flex: 1; display: flex; align-items: center; justify-content: center; padding: 18px 14px; background: #f7f1e3; color: #241c0e; }
+  .canvas .fig svg { width: 100%; max-width: 320px; height: auto; }
+  .diagram { margin: 18px 0 0; }
+  .diagram img { display: block; width: 100%; height: auto; border: 1px solid var(--border); border-radius: var(--radius); }
+  .diagram figcaption { color: var(--muted); font-size: 14px; margin-top: 8px; max-width: 76ch; }
+  .panel {
+    background: var(--code-bg); border: 1px solid var(--border); border-radius: var(--radius);
+    overflow: hidden;
+  }
+  .panel .cap {
+    padding: 8px 14px; border-bottom: 1px solid var(--border);
+    color: #8d7f63; font: 12px ui-monospace, Menlo, monospace;
+  }
+  .panel pre { margin: 0; padding: 13px 16px; font-size: 12.5px; line-height: 1.6; color: #d9cdb4; overflow-x: auto; }
+
+  .lic { width: 100%; border-collapse: collapse; font-size: 14px; }
+  .lic th, .lic td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  .lic th { color: var(--muted); font-weight: 600; }
+  .tag { font-size: 12px; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--border); white-space: nowrap; }
+  .tag.bsd { color: var(--trace-1); border-color: color-mix(in srgb, var(--trace-1) 40%, var(--border)); }
+
+  footer { border-top: 1px solid var(--border); padding: 26px 0 34px; color: var(--muted); font-size: 14px; }
+  .foot-inner { display: flex; flex-wrap: wrap; gap: 14px; justify-content: space-between; }
+  .foot-links { display: flex; flex-wrap: wrap; gap: 16px; }
+
+  @media (max-width: 860px) {
+    .hero { padding: 48px 0 40px; }
+    .hero-grid { grid-template-columns: 1fr; gap: 28px; }
+    .f3 { grid-template-columns: 1fr; }
+    .f2 { grid-template-columns: 1fr; }
+    .duo { grid-template-columns: 1fr; }
+    .duo .arrow { transform: rotate(90deg); justify-self: center; }
+    .nav-links { display: none; }
+  }
+
+  /* Reference page */
+  .ref h3 { font-size: 19px; margin: 34px 0 8px; }
+  .ref p, .ref li { max-width: 76ch; }
+  .ref table { width: 100%; border-collapse: collapse; font-size: 14.5px; margin: 12px 0 6px; }
+  .ref th, .ref td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  .ref th { color: var(--muted); font-weight: 600; }
+  .ref td code, .ref p code, .ref li code { font-size: 13px; }
+  .ref .panel { margin: 14px 0; }
+  .ref .toc { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 0 0 8px; font-size: 14.5px; }
+</style>
+</head>
+<body>
+
+<header class="nav">
+  <div class="wrap nav-inner">
+    <a class="logo" href="../" style="text-decoration:none;color:inherit">dune<b>.</b></a>
+    <nav class="nav-links">
+      <a href="../#coverage">Coverage</a>
+      <a href="../#figures">Figures</a>
+      <a href="../examples/">Examples</a>
+      <a href="./">Expressions</a>
+      <a href="../r/">R package</a>
+      <a href="../#install">Install</a>
+      <a href="https://github.com/milkway/dune">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="ref">
+  <section>
+    <div class="wrap">
+      <h2>Expressions and random functions</h2>
+      <p class="sub">What a netlist accepts where a value is computed: between braces, in <code>.param</code> and in <code>.func</code>. The language is ngspice's, read the way ngspice&nbsp;47 reads it; where Dune differs on purpose, this page says so.</p>
+      <p class="toc">
+        <a href="#where">Where an expression goes</a>
+        <a href="#numbers">Numbers</a>
+        <a href="#operators">Operators</a>
+        <a href="#functions">Functions</a>
+        <a href="#random">Random functions</a>
+        <a href="#seed">The seed</a>
+        <a href="#sharing">Which uses share a draw</a>
+      </p>
+
+      <h3 id="where">Where an expression goes</h3>
+      <p>Anywhere a card takes a number, <code>{…}</code> or <code>'…'</code> holds an expression. After an <code>=</code> the braces may be left out (<code>w=wv*2</code>), up to the first blank outside parentheses.</p>
+      <div class="panel"><div class="cap">a divider from two parameters</div><pre>.param vdd=5 ratio=0.25
+.param rtop={10k*(1-ratio)}
+v1 in 0 dc {vdd}
+r1 in out {rtop}
+r2 out 0 {10k*ratio}
+.func par(a,b) {a*b/(a+b)}
+r3 out 0 {par(100k, 220k)}</pre></div>
+      <p>A <code>.param</code> may be used before the line that defines it, and the last definition of a name is the one that exists. A name that is not defined is an error, also in the branch of a <code>?:</code> that is not taken. There are no built-in constants: <code>pi</code> and <code>e</code> are names like any other, to be defined with <code>.param</code>. Names do not tell upper case from lower.</p>
+      <p>In a figure drawn in pic (<code>spice = 1</code>), the value of an element is written the same way: <code>resistor(A, B, {agauss(1k,50,3)})</code>.</p>
+
+      <h3 id="numbers">Numbers</h3>
+      <p>A decimal number, an optional exponent (<code>2.5e-3</code>), then letters; the start of the letters gives the scale and the rest is ignored (<code>10kohm</code> is 10&nbsp;000).</p>
+      <table>
+        <tr><th>Letters</th><th>Scale</th><th>Letters</th><th>Scale</th></tr>
+        <tr><td><code>t</code></td><td>10<sup>12</sup></td><td><code>m</code></td><td>10<sup>−3</sup> (<code>mil</code> too)</td></tr>
+        <tr><td><code>g</code></td><td>10<sup>9</sup></td><td><code>u</code></td><td>10<sup>−6</sup></td></tr>
+        <tr><td><code>meg</code></td><td>10<sup>6</sup></td><td><code>n</code></td><td>10<sup>−9</sup></td></tr>
+        <tr><td><code>k</code></td><td>10<sup>3</sup></td><td><code>p</code></td><td>10<sup>−12</sup></td></tr>
+        <tr><td></td><td></td><td><code>f</code>, <code>a</code></td><td>10<sup>−15</sup>, 10<sup>−18</sup></td></tr>
+      </table>
+      <p class="note"><code>m</code> is milli and <code>meg</code> is mega: <code>1M</code> is a thousandth. Inside an expression <code>mil</code> is milli as well.</p>
+
+      <h3 id="operators">Operators</h3>
+      <p>From the weakest to the strongest:</p>
+      <table>
+        <tr><th>Operator</th><th>Notes</th></tr>
+        <tr><td><code>c ? a : b</code></td><td>right to left; true is “not zero”</td></tr>
+        <tr><td><code>||</code></td><td>gives 0 or 1</td></tr>
+        <tr><td><code>&amp;&amp;</code></td><td></td></tr>
+        <tr><td><code>== != &lt;&gt; &lt; &gt; &lt;= &gt;=</code></td><td>one level, left to right (<code>3&gt;2&gt;1</code> is 0); a lone <code>=</code> compares</td></tr>
+        <tr><td><code>+ -</code></td><td></td></tr>
+        <tr><td><code>* / %</code></td><td><code>%</code> is C's <code>fmod</code>: <code>7.5%2</code> is 1.5</td></tr>
+        <tr><td>unary <code>-</code></td><td>weaker than <code>^</code>: <code>-2^2</code> is −4</td></tr>
+        <tr><td><code>^</code>, <code>**</code></td><td>left to right (<code>2^3^2</code> is 64); the base enters by its magnitude: <code>(-2)^3</code> is 8</td></tr>
+        <tr><td><code>!</code></td><td></td></tr>
+      </table>
+      <p>After another operator a <code>-</code> must be stuck to a number (<code>3*-2</code>); before a name or a parenthesis write <code>3*(-x)</code>. ngspice rejects those forms or reads two of them wrongly, so Dune makes them an error and says how to write them.</p>
+
+      <h3 id="functions">Functions</h3>
+      <table>
+        <tr><th>Function</th><th>Value</th></tr>
+        <tr><td><code>sqrt(x)</code> <code>abs(x)</code> <code>sqr(x)</code></td><td>square root, magnitude, <code>x*x</code></td></tr>
+        <tr><td><code>exp(x)</code> <code>ln(x)</code> <code>log(x)</code> <code>log10(x)</code></td><td><code>log</code> is the <strong>natural</strong> logarithm, as <code>ln</code></td></tr>
+        <tr><td><code>sin cos tan asin acos atan</code></td><td>radians</td></tr>
+        <tr><td><code>sinh cosh tanh asinh acosh atanh</code></td><td></td></tr>
+        <tr><td><code>floor(x)</code> <code>ceil(x)</code></td><td></td></tr>
+        <tr><td><code>int(x)</code></td><td>towards zero: <code>int(-2.7)</code> is −2</td></tr>
+        <tr><td><code>nint(x)</code></td><td>nearest, a half to the even one: <code>nint(2.5)</code> is 2</td></tr>
+        <tr><td><code>sgn(x)</code></td><td>−1, 0 or 1</td></tr>
+        <tr><td><code>min(a,b)</code> <code>max(a,b)</code></td><td></td></tr>
+        <tr><td><code>pow(a,b)</code></td><td>C's <code>pow</code>: <code>pow(-2,3)</code> is −8</td></tr>
+        <tr><td><code>pwr(a,b)</code></td><td><code>|a|</code> to the <code>b</code>: <code>pwr(-2,3)</code> is 8, as <code>^</code></td></tr>
+        <tr><td><code>ternary_fcn(c,a,b)</code></td><td><code>a</code> if <code>c</code> is not zero, else <code>b</code></td></tr>
+        <tr><td><code>agauss gauss aunif unif limit</code></td><td>random, <a href="#random">below</a></td></tr>
+      </table>
+      <p>Out of its domain a function gives NaN (<code>sqrt(-4)</code>). A wrong number of arguments is an error; ngspice reads such a call in its own way instead. Functions ngspice&nbsp;47 does not have are not here either: <code>round</code>, <code>atan2</code>, <code>if</code>, <code>rand</code>. More are made with <code>.func</code>.</p>
+
+      <h3 id="random">Random functions</h3>
+      <p>Five functions give a part its tolerance. Each has a nominal value, its first argument, and a spread.</p>
+      <table>
+        <tr><th>Function</th><th>Value drawn</th><th>Example</th></tr>
+        <tr><td><code>agauss(nom, avar, sigma)</code></td><td>Gaussian around <code>nom</code>; the <strong>absolute</strong> deviation <code>avar</code> is <code>sigma</code> standard deviations</td><td><code>agauss(1k, 50, 3)</code>: 1&nbsp;kΩ, ±50&nbsp;Ω at 3σ (σ&nbsp;=&nbsp;16.7&nbsp;Ω)</td></tr>
+        <tr><td><code>gauss(nom, rvar, sigma)</code></td><td>the same, with the deviation <strong>relative</strong> to <code>nom</code></td><td><code>gauss(1k, 0.05, 3)</code>: the same part, written as ±5&nbsp;%</td></tr>
+        <tr><td><code>aunif(nom, avar)</code></td><td>uniform between <code>nom − avar</code> and <code>nom + avar</code></td><td><code>aunif(1k, 100)</code>: 900&nbsp;Ω to 1.1&nbsp;kΩ</td></tr>
+        <tr><td><code>unif(nom, rvar)</code></td><td>uniform between <code>nom·(1 − rvar)</code> and <code>nom·(1 + rvar)</code></td><td><code>unif(1k, 0.1)</code>: the same range</td></tr>
+        <tr><td><code>limit(nom, avar)</code></td><td><code>nom − avar</code> or <code>nom + avar</code>, one chance in two each</td><td><code>limit(1k, 100)</code>: 900&nbsp;Ω or 1.1&nbsp;kΩ</td></tr>
+      </table>
+      <p>A Gaussian is not cut at <code>sigma</code>: a draw may fall outside <code>nom ± avar</code>, three times in a thousand at 3σ. With two arguments <code>agauss</code> and <code>gauss</code> give the nominal value and draw nothing, as in ngspice.</p>
+
+      <h3 id="seed">The seed</h3>
+      <p><strong>Without a seed the random functions give their nominal value</strong>, and the deck gets one warning that says so. This is where Dune leaves ngspice on purpose: ngspice draws new values at every run, so the same deck gives different numbers twice. With a seed the draws are a function of the seed and the deck: the same seed repeats a run exactly, on any machine.</p>
+      <div class="panel"><div class="cap">each resistor against a 1 A source, so the node voltage is its resistance</div><pre>what each random function gives
+i1 0 a 1
+ra a 0 {agauss(1k,50,3)}
+i2 0 b 1
+rb b 0 {aunif(1k,100)}
+i3 0 c 1
+rc c 0 {limit(1k,100)}
+.options seed=7
+.op
+.end</pre></div>
+      <table>
+        <tr><th></th><th>no seed</th><th><code>seed=7</code></th><th><code>seed=8</code></th></tr>
+        <tr><td><code>agauss(1k,50,3)</code></td><td>1000</td><td>989.806</td><td>991.398</td></tr>
+        <tr><td><code>aunif(1k,100)</code></td><td>1000</td><td>960.072</td><td>966.435</td></tr>
+        <tr><td><code>limit(1k,100)</code></td><td>1000</td><td>900</td><td>1100</td></tr>
+      </table>
+      <p>The numbers are Dune's: ngspice has another generator, and a seed there gives other values.</p>
+      <p>Where the seed is given:</p>
+      <ul>
+        <li><strong>In the deck</strong>: <code>.options seed=N</code>, an integer from 1 to 2<sup>32</sup>&nbsp;−&nbsp;1. The first such card counts. <code>.options seed=random</code> asks for a fresh seed at every run; the <code>dune</code> command picks one and prints it, so the run can be repeated.</li>
+        <li><strong>In <a href="https://studio.rpic.dev">rpic Studio</a></strong>: the Simulate tab shows a “Random values” control when the figure calls a random function. <em>Draw</em> runs with a new seed, one Monte Carlo sample; <em>Nominal</em> goes back.</li>
+        <li><strong>In JavaScript</strong> (<code>@strategicprojects/dune-sim</code>): <code>simulate(deck, { options: { seed: 7 } })</code>, or <code>seed: 'random'</code>. Every result carries the <code>seed</code> it was drawn with and <code>randomMode</code>.</li>
+        <li><strong>As a sweep</strong>, for a Monte Carlo of N runs: in Python, <code>spice.sweep(deck, {"seed": range(1, 201)})</code> (package <code>spice3</code>); run <code>i</code> is the deck with <code>.options seed=s<sub>i</sub></code> in it.</li>
+      </ul>
+      <p>The seed also drives the transient noise sources (<code>trnoise</code>), in a deck with no random function.</p>
+
+      <h3 id="sharing">Which uses share a draw</h3>
+      <p>The rule is ngspice's, and it decides whether two parts are matched or independent.</p>
+      <ul>
+        <li>A <code>.param</code> whose <strong>own</strong> expression calls a random function is drawn again at <strong>every use</strong>: two resistors that take <code>{rv}</code> get two values.</li>
+        <li>A <code>.param</code> that only <strong>reads</strong> one keeps the draw: every use of it sees the same value.</li>
+      </ul>
+      <div class="panel"><div class="cap">independent parts, and a matched pair</div><pre>.param rv={agauss(1k,50,3)}
+.param pair={rv}
+ra a 0 {rv}      $ seed=7: 1014.747
+rb b 0 {rv}      $ seed=7:  998.470   another draw
+rc c 0 {pair}    $ seed=7:  990.212
+rd d 0 {pair}    $ seed=7:  990.212   the same one</pre></div>
+      <p>Inside a subcircuit the same holds per instance: a local <code>.param</code> that reads a draw is evaluated once for each <code>X</code>, so the parts of one instance match and two instances differ.</p>
+
+      <p class="note" style="margin-top:28px">The cases behind this page, each checked against ngspice&nbsp;47, are in <a href="https://github.com/milkway/dune/blob/main/docs/dune-netlist.md">docs/dune-netlist.md</a> (in Portuguese); the Monte Carlo sweep is in <a href="https://github.com/milkway/dune/blob/main/docs/dune-sweep.md">docs/dune-sweep.md</a>.</p>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap foot-inner">
+    <div><strong>dune</strong> · BSD-3-Clause · built with 🦀 Rust · the spice must flow</div>
+    <div class="foot-links">
+      <a href="https://github.com/milkway/dune">Repository</a>
+      <a href="https://pypi.org/project/spice3/">PyPI</a>
+      <a href="https://www.npmjs.com/package/@strategicprojects/dune-sim">npm</a>
+      <a href="https://github.com/milkway/dune/blob/main/LICENSE">License</a>
+      <a href="https://github.com/milkway/dune/blob/main/NOTICE">Credits</a>
+    </div>
+  </div>
+</footer>
+</body>
+</html>
