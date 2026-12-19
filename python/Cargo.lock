@@ -146,7 +146,7 @@ checksum = "930c7171c8df9fb1782bdf9b918ed9ed2d33d1d22300abb754f9085bc48bf8e8"
 
 [[package]]
 name = "dune-core"
-version = "0.9.0"
+version = "0.9.1"
 dependencies = [
  "dune-netlist",
  "dune-raw",
@@ -159,7 +159,7 @@ dependencies = [
 
 [[package]]
 name = "dune-netlist"
-version = "0.9.0"
+version = "0.9.1"
 dependencies = [
  "libm",
  "thiserror 2.0.21",
@@ -167,7 +167,7 @@ dependencies = [
 
 [[package]]
 name = "dune-pic"
-version = "0.9.0"
+version = "0.9.1"
 dependencies = [
  "rm4",
  "rpic-core",
@@ -176,7 +176,7 @@ dependencies = [
 
 [[package]]
 name = "dune-raw"
-version = "0.9.0"
+version = "0.9.1"
 dependencies = [
  "num-complex",
  "thiserror 2.0.21",
@@ -1116,15 +1116,15 @@ checksum = "6c20b6793b5c2fa6553b250154b78d6d0db37e72700ae35fad9387a46f487c97"
 
 [[package]]
 name = "rpic-core"
-version = "0.21.1"
+version = "0.21.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "53742ae132f28a558a35ddcf456d2a03adc30a6aca05ac146f0f4768c145ffb0"
+checksum = "51d0e85131142d028f11ba667ebeeed0641af0c22093c2171c659845b8745d1c"
 
 [[package]]
 name = "rpic-render"
-version = "0.21.1"
+version = "0.21.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5f90597079cb6f83d68c82ab2202516b092c154cc5f3ffc545fbde2167f7113d"
+checksum = "bedf3c252f848623896ce06b6beaeee497aeef37df1d7082308254b46460f74b"
 dependencies = [
  "ratex-layout",
  "ratex-parser",
@@ -1226,7 +1226,7 @@ dependencies = [
 
 [[package]]
 name = "spice-py"
-version = "0.10.0"
+version = "0.10.1"
 dependencies = [
  "dune-core",
  "dune-netlist",
