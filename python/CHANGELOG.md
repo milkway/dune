@@ -1,6 +1,6 @@
 # Changelog — spice3 (Python)
 
-## Unreleased
+## 0.10.0
 
 - **Subcircuits for Circuit_macros elements.** `libspice.m4` gains
   `spice_sub` (any block element, with the terminals it names),
