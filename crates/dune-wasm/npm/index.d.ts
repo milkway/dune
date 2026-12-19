@@ -532,7 +532,8 @@ export function libspiceM4(): string;
  * `sp_relay`, `sp_relay2`, `sp_relay_2no`, `sp_pv`, `sp_tvs`, `sp_sus`,
  * `sp_diac`, `sp_tgate`, `sp_memristor`, `sp_gyrator`, `sp_motor`,
  * `sp_ujt`, `sp_tunnel`, `sp_dac4`, `sp_adc4`, `sp_dac8`, `sp_adc8`,
- * `sp_relay_2co`, `sp_contact`, `sp_kelvin`, `sp_ftcap`, `sp_amp`,
+ * `sp_relay_2co`, `sp_contact`, `sp_kelvin`, `sp_ftcap`, `sp_scs`,
+ * `sp_contact2`, `sp_tap2`, `sp_amp`,
  * `sp_integrator` — named by `spice_sub` and `spice_sub2` of `libspice.m4`. A
  * deck that says `.include libspice.sub` finds this text without being given
  * it; a file of that name in `includes` takes its place.

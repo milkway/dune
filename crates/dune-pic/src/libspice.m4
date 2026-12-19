@@ -147,8 +147,8 @@ define(`spice_opamp',`$1: [ spice_value_(`$2')
   sp_pot, sp_relay, sp_relay2, sp_relay_2no, sp_pv, sp_tvs, sp_sus,
   sp_diac, sp_tgate, sp_memristor, sp_gyrator, sp_ujt, sp_tunnel,
   sp_dac4, sp_adc4, sp_dac8, sp_adc8, sp_relay_2co, sp_contact,
-  sp_kelvin, sp_ftcap, sp_motor, sp_amp, sp_integrator), or a file of
-  yours. A subcircuit cannot have the
+  sp_kelvin, sp_ftcap, sp_scs, sp_contact2, sp_tap2, sp_motor, sp_amp,
+  sp_integrator), or a file of yours. A subcircuit cannot have the
   name of a macro of Circuit_macros (scr, igbt, xtal): m4 would expand it.
 define(`spice_sub',`$1: [ spice_value_(`$2')
   T: $3
@@ -164,6 +164,18 @@ define(`spice_pins_',`ifelse(`$2',,,`P$1: circle invis rad 0 at T.$2
 define(`spice_sub2',`$1: [ spice_value_(`$2')
   $3
   P1: circle invis rad 0 at last line.start; P2: circle invis rad 0 at last line.end ] with .P1 at Here
+  move to $1.P2')
+
+`  A two-terminal element that is several statements and labels its
+  own block, with more terminals inside it than its two ends: scr, scs,
+  thyristor_t. Give T as the label of that block; the terminals follow
+  as in spice_sub. It is placed from its first terminal to its second,
+  and the others are P3 and on:
+
+    spice_subt(X1, sp_scr, `scr(down_ elen,,T)', A, K, G)'
+define(`spice_subt',`$1: [ spice_value_(`$2')
+  $3
+  spice_pins_(1, shift(shift(shift($@)))) ] with .P1 at Here
   move to $1.P2')
 
 `  A transmission line (T, or O with a model) drawn by a two-terminal

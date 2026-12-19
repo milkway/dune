@@ -87,7 +87,8 @@ pub const PRELUDE: &str = include_str!("spice.pic");
 /// diode, DIAC, transmission gate, memristor, gyrator, unijunction
 /// transistor, tunnel diode, 4-bit and 8-bit converters, manual
 /// contact, Kelvin resistor, feed-through capacitor, motor, amplifier,
-/// integrator). A figure reads it with `.include
+/// integrator, silicon controlled switch, two-pole contact, resistor
+/// with two taps). A figure reads it with `.include
 /// libspice.sub`; an embedder serves it to the deck reader by that
 /// name, as `dune pic --run` does.
 pub const LIBSPICE_SUB: &str = include_str!("libspice.sub");
