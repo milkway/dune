@@ -457,7 +457,18 @@ lote: `sp_relay2` (contato reversível), `sp_pv`, `sp_tvs`, `sp_motor`
 e `sp_diac` (ruptura), `sp_tgate`, `sp_gyrator` e `sp_memristor` (o
 estado, de 0 a 1, é a tensão do nó interno `x`). Do quarto: `sp_ujt`,
 `sp_tunnel`, `sp_dac4` e `sp_adc4` (4 bits, do mais significativo; o
-fundo de escala é a referência).
+fundo de escala é a referência). Do quinto: `sp_relay_2co` (dois
+contatos reversíveis, 8 pinos), `sp_dac8` e `sp_adc8` (10 pinos),
+`sp_contact` (contato manual, `pos=0` em repouso e `pos=1` acionado),
+`sp_kelvin` e `sp_ftcap`. Um `tapped` com uma derivação usa o `sp_pot`.
+
+Um `X` de figura (`spice_sub`, `spice_map`) leva até 16 pinos, `P1` a
+`P16`; as caixas `subckt2…7` do prelúdio continuam até 7.
+
+Um `nullator` e um `norator` juntos são um amplificador ideal: o
+`norator` entra como fonte E de ganho grande controlada pelos dois nós
+do `nullator` (`spice_ctl`), e o `nullator`, que não leva corrente, como
+`spice_none`.
 
 Uma fonte B não aceita `{parâmetro}` na expressão. Num subcircuito
 comportamental o parâmetro entra como a tensão de uma fonte V interna

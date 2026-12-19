@@ -136,7 +136,7 @@ define(`spice_opamp',`$1: [ spice_value_(`$2')
 
   A subcircuit with any element as its drawing: $1 the name (X...),
   $2 the subcircuit, $3 the element, and from $4 on the terminals the
-  element names, in the order of the `.subckt' line (up to seven):
+  element names, in the order of the `.subckt' line (up to sixteen):
 
     spice_sub(X1, sp_scr, `thyristor(up_ elen)', A, K, G)
 
@@ -146,7 +146,8 @@ define(`spice_opamp',`$1: [ spice_value_(`$2')
   for the ones dune carries (sp_scr, sp_darlington, sp_igbt, sp_xtal,
   sp_pot, sp_relay, sp_relay2, sp_relay_2no, sp_pv, sp_tvs, sp_sus,
   sp_diac, sp_tgate, sp_memristor, sp_gyrator, sp_ujt, sp_tunnel,
-  sp_dac4, sp_adc4, sp_motor, sp_amp, sp_integrator), or a file of
+  sp_dac4, sp_adc4, sp_dac8, sp_adc8, sp_relay_2co, sp_contact,
+  sp_kelvin, sp_ftcap, sp_motor, sp_amp, sp_integrator), or a file of
   yours. A subcircuit cannot have the
   name of a macro of Circuit_macros (scr, igbt, xtal): m4 would expand it.
 define(`spice_sub',`$1: [ spice_value_(`$2')

@@ -85,7 +85,8 @@ pub const PRELUDE: &str = include_str!("spice.pic");
 /// has no device for (thyristor, Darlington pair, IGBT, crystal,
 /// potentiometer, relays, photovoltaic cell, suppressor, breakover
 /// diode, DIAC, transmission gate, memristor, gyrator, unijunction
-/// transistor, tunnel diode, 4-bit converters, motor, amplifier,
+/// transistor, tunnel diode, 4-bit and 8-bit converters, manual
+/// contact, Kelvin resistor, feed-through capacitor, motor, amplifier,
 /// integrator). A figure reads it with `.include
 /// libspice.sub`; an embedder serves it to the deck reader by that
 /// name, as `dune pic --run` does.
@@ -106,13 +107,18 @@ const COUPLING_MARKER: &str = "Mutual";
 /// `At` anchor of centered elements and the coupling marker.
 const ELEMENT_MARKERS: &[&str] = &[
     "P", "N", "Cp", "Cn", "C", "B", "E", "D", "G", "S", "Inp", "Inm", "Out", "P1", "N1", "P2",
-    "N2", "P3", "P4", "P5", "P6", "P7", "At", "Mutual",
+    "N2", "P3", "P4", "P5", "P6", "P7", "P8", "P9", "P10", "P11", "P12", "P13", "P14", "P15",
+    "P16", "At", "Mutual",
 ];
 /// Pins of a `Q` drawn with its substrate (`npn4`/`pnp4`).
 const BJT4_PINS: &[&str] = &["C", "B", "E", "S"];
-/// Pins of a generic subcircuit instance (`subckt2` … `subckt7`, an
-/// `X` card with N nodes): the first N of these, in card order.
-const SUBCKT_PINS: &[&str] = &["P1", "P2", "P3", "P4", "P5", "P6", "P7"];
+/// Pins of a generic subcircuit instance (`subckt2` … `subckt7` of the
+/// prelude, `spice_sub` and `spice_map` of `libspice.m4`; an `X` card
+/// with N nodes): the first N of these, in card order.
+const SUBCKT_PINS: &[&str] = &[
+    "P1", "P2", "P3", "P4", "P5", "P6", "P7", "P8", "P9", "P10", "P11", "P12", "P13", "P14", "P15",
+    "P16",
+];
 /// Marker of a block that is drawing only (`spice_none` of
 /// `libspice.m4`): its lines are not wires and its places name no net.
 const DRAWING_MARKER: &str = "Drawing";

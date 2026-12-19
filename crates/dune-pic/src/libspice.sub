@@ -236,3 +236,104 @@ E1 d1 0 b1 0 {vdd}
 E0 d0 0 b0 0 {vdd}
 .model adc_s sw(vt=0 vh=0 ron=1 roff=1e12)
 .ends
+
+* Relay with two change-over contacts (relay(2)): coil +, coil -, then
+* for each contact the pole, the side closed at rest and the side
+* closed when the coil is on.
+.subckt sp_relay_2co cp cn p1 c1 o1 p2 c2 o2 rcoil=100 lcoil=10m von=3
+R1 cp n1 {rcoil}
+L1 n1 cn {lcoil}
+S1 p1 o1 cp cn relay_s
+S2 p1 c1 cn cp relay_r
+S3 p2 o2 cp cn relay_s
+S4 p2 c2 cn cp relay_r
+.model relay_s sw(vt={von} vh=0.2 ron=10m roff=1e9)
+.model relay_r sw(vt={-von} vh=0.2 ron=10m roff=1e9)
+.ends
+
+* Manual contact (contact): pole, side closed at rest, other side.
+* pos=0 is at rest, pos=1 is thrown.
+.subckt sp_contact p c o pos=0
+R1 p c {10m + 1e9*pos}
+R2 p o {10m + 1e9*(1-pos)}
+.ends
+
+* Resistor with Kelvin taps (KelvinR): the two force terminals and the
+* two sense terminals. rlead is the resistance of each force lead.
+.subckt sp_kelvin f1 f2 s1 s2 r=1 rlead=10m
+R1 f1 s1 {rlead}
+R2 s1 s2 {r}
+R3 s2 f2 {rlead}
+.ends
+
+* Feed-through capacitor (FTcap): the two ends of the conductor and the
+* two ends of the body, half the capacitance to each.
+.subckt sp_ftcap t1 t2 g1 g2 c=1n
+R1 t1 t2 1m
+C1 t1 g1 {c/2}
+C2 t2 g2 {c/2}
+.ends
+
+* 8-bit converter from digital to analogue (dac): bits from the most
+* significant, the reference and the output. A bit is 1 above vth.
+.subckt sp_dac8 d7 d6 d5 d4 d3 d2 d1 d0 ref out vth=2.5
+V1 one 0 1
+S7 one b7 d7 0 dac_s
+R7 b7 0 1Meg
+S6 one b6 d6 0 dac_s
+R6 b6 0 1Meg
+S5 one b5 d5 0 dac_s
+R5 b5 0 1Meg
+S4 one b4 d4 0 dac_s
+R4 b4 0 1Meg
+S3 one b3 d3 0 dac_s
+R3 b3 0 1Meg
+S2 one b2 d2 0 dac_s
+R2 b2 0 1Meg
+S1 one b1 d1 0 dac_s
+R1 b1 0 1Meg
+S0 one b0 d0 0 dac_s
+R0 b0 0 1Meg
+B1 out 0 V=v(ref)*(128*v(b7) + 64*v(b6) + 32*v(b5) + 16*v(b4) + 8*v(b3) + 4*v(b2) + 2*v(b1) + v(b0))/256
+.model dac_s sw(vt={vth} vh=0.1 ron=1 roff=1e12)
+.ends
+
+* 8-bit converter from analogue to digital (adc): input, reference and
+* the bits from the most significant, each at 0 or vdd. Full scale is
+* the reference.
+.subckt sp_adc8 in ref d7 d6 d5 d4 d3 d2 d1 d0 vdd=5
+V1 one 0 1
+B7 c7 0 V=v(in) - v(ref)/2
+S7 one b7 c7 0 adc_s
+R7 b7 0 1Meg
+B6 c6 0 V=v(c7) + v(ref)/2 - v(b7)*v(ref)/2 - v(ref)/4
+S6 one b6 c6 0 adc_s
+R6 b6 0 1Meg
+B5 c5 0 V=v(c6) + v(ref)/4 - v(b6)*v(ref)/4 - v(ref)/8
+S5 one b5 c5 0 adc_s
+R5 b5 0 1Meg
+B4 c4 0 V=v(c5) + v(ref)/8 - v(b5)*v(ref)/8 - v(ref)/16
+S4 one b4 c4 0 adc_s
+R4 b4 0 1Meg
+B3 c3 0 V=v(c4) + v(ref)/16 - v(b4)*v(ref)/16 - v(ref)/32
+S3 one b3 c3 0 adc_s
+R3 b3 0 1Meg
+B2 c2 0 V=v(c3) + v(ref)/32 - v(b3)*v(ref)/32 - v(ref)/64
+S2 one b2 c2 0 adc_s
+R2 b2 0 1Meg
+B1 c1 0 V=v(c2) + v(ref)/64 - v(b2)*v(ref)/64 - v(ref)/128
+S1 one b1 c1 0 adc_s
+R1 b1 0 1Meg
+B0 c0 0 V=v(c1) + v(ref)/128 - v(b1)*v(ref)/128 - v(ref)/256
+S0 one b0 c0 0 adc_s
+R0 b0 0 1Meg
+E7 d7 0 b7 0 {vdd}
+E6 d6 0 b6 0 {vdd}
+E5 d5 0 b5 0 {vdd}
+E4 d4 0 b4 0 {vdd}
+E3 d3 0 b3 0 {vdd}
+E2 d2 0 b2 0 {vdd}
+E1 d1 0 b1 0 {vdd}
+E0 d0 0 b0 0 {vdd}
+.model adc_s sw(vt=0 vh=0 ron=1 roff=1e12)
+.ends

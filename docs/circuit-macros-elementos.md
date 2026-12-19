@@ -35,6 +35,14 @@ resto ainda não foi rodado.
 | `ujt` | `spice_sub` + `sp_ujt` | X | testado |
 | `dac` (4 bits) | `spice_sub` + `sp_dac4` | X | testado |
 | `adc` (4 bits) | `spice_sub` + `sp_adc4` | X | testado |
+| `dac`, `adc` (8 bits) | `spice_sub` + `sp_dac8`, `sp_adc8` | X | testado |
+| `relay` (dois contatos reversíveis) | `spice_sub` + `sp_relay_2co` | X | testado |
+| `contact` | `spice_sub` + `sp_contact` | X | testado |
+| `KelvinR` | `spice_sub` + `sp_kelvin` | X | testado |
+| `FTcap` | `spice_sub` + `sp_ftcap` | X | testado |
+| `tapped` (uma derivação) | `spice_sub` + `sp_pot` | X | testado |
+| `norator` (com um `nullator`) | `spice_ctl`, ganho grande | E | testado |
+| `nullator` | `spice_none` | — | testado |
 | `xtal` | `spice_sub2` + `sp_xtal` | X | testado |
 | `pvcell` | `spice_sub2` + `sp_pv` | X | testado |
 | `diode` bidirecional (`B`), `arrester` | `spice_sub2` + `sp_tvs` | X | diodo testado |
@@ -56,26 +64,17 @@ Com um substituto simples, pela mesma `spice_elem`: `fuse`, `jumper`,
 `tbreaker`, `mbreaker`) como R; `thermocouple` como V; `g_fet` e
 `Fe_fet` com um modelo MOS.
 
-## Falta a macro (o dune tem o dispositivo)
-
-| Elemento | O que falta |
-|---|---|
-| `tapped`, `KelvinR` | vários R entre as derivações |
-| `FTcap` | C do condutor ao terminal `T` |
-
 ## Falta o subcircuito
 
 Com `spice_sub`/`spice_sub2` e um `.subckt` do usuário já rodam; falta
 um modelo no `libspice.sub`.
 
 `thyristor_t`, `scr`, `scs` (o gate fica dentro do elemento; o
-`thyristor` de três terminais usa o `sp_scr`), `NPDT`, `contacts`,
-`contact`, `relay` de dois polos reversíveis (8 pinos), `nport`,
-`nullator`, `norator`, `nterm`; `dac` e `adc` com outro número de
-bits. Um `tapped` com uma derivação num resistor tem a topologia do
-`sp_pot`.
+`thyristor` de três terminais usa o `sp_scr`), `NPDT`, `contacts` de
+vários polos, `nport`, `nterm`; `dac` e `adc` com outro número de bits
+que 4 e 8; `tapped` com mais de uma derivação.
 
-Limites: um `X` de figura tem até 7 pinos; fonte comportamental (B) só
+Limites: um `X` de figura tem até 16 pinos; fonte comportamental (B) só
 dentro de um `.subckt`, não como elemento da figura.
 
 ## Só desenho
