@@ -32,6 +32,9 @@ resto ainda não foi rodado.
 | `relay` (dois contatos normalmente abertos) | `spice_sub` + `sp_relay_2no` | X | testado |
 | `tgate` | `spice_sub` + `sp_tgate` | X | testado |
 | `gyrator` | `spice_sub` + `sp_gyrator` | X | testado |
+| `ujt` | `spice_sub` + `sp_ujt` | X | testado |
+| `dac` (4 bits) | `spice_sub` + `sp_dac4` | X | testado |
+| `adc` (4 bits) | `spice_sub` + `sp_adc4` | X | testado |
 | `xtal` | `spice_sub2` + `sp_xtal` | X | testado |
 | `pvcell` | `spice_sub2` + `sp_pv` | X | testado |
 | `diode` bidirecional (`B`), `arrester` | `spice_sub2` + `sp_tvs` | X | diodo testado |
@@ -39,6 +42,7 @@ resto ainda não foi rodado.
 | `memristor` | `spice_sub2` + `sp_memristor` | X | testado |
 | `sus`, diodo Shockley (`Sh`) | `spice_sub2` + `sp_sus` | X | `sus` testado |
 | `sbs`, DIAC (`D`) | `spice_sub2` + `sp_diac` | X | `sbs` testado |
+| `diode(,T)`, diodo túnel | `spice_sub2` + `sp_tunnel` | X | testado |
 | `amp` | `spice_sub2` + `sp_amp` | X | testado |
 | `integrator` | `spice_sub2` + `sp_integrator` | X | testado |
 | `relaycoil` | `spice_map` (`P=V1, N=V2`) | L, R | testado |
@@ -64,11 +68,12 @@ Com um substituto simples, pela mesma `spice_elem`: `fuse`, `jumper`,
 Com `spice_sub`/`spice_sub2` e um `.subckt` do usuário já rodam; falta
 um modelo no `libspice.sub`.
 
-`dac`, `adc`, `thyristor_t`, `scr`, `scs` (o gate fica dentro do
-elemento), `ujt` (um modelo comportamental simples diverge), `NPDT`,
-`contacts`, `contact`, `relay` de dois polos reversíveis (8 pinos),
-`nport`, `nullator`, `norator`, `nterm`; o diodo túnel. Um `tapped`
-com uma derivação num resistor tem a topologia do `sp_pot`.
+`thyristor_t`, `scr`, `scs` (o gate fica dentro do elemento; o
+`thyristor` de três terminais usa o `sp_scr`), `NPDT`, `contacts`,
+`contact`, `relay` de dois polos reversíveis (8 pinos), `nport`,
+`nullator`, `norator`, `nterm`; `dac` e `adc` com outro número de
+bits. Um `tapped` com uma derivação num resistor tem a topologia do
+`sp_pot`.
 
 Limites: um `X` de figura tem até 7 pinos; fonte comportamental (B) só
 dentro de um `.subckt`, não como elemento da figura.

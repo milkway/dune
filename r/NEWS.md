@@ -13,6 +13,7 @@
   `sp_amp` and `sp_integrator`.
   A third lot of subcircuits: `sp_relay_2no`, `sp_sus`, `sp_diac`,
   `sp_tgate`, `sp_memristor` and `sp_gyrator`.
+  A fourth lot: `sp_ujt`, `sp_tunnel`, `sp_dac4` and `sp_adc4`.
 * **Figures written in m4.** `spice_pic(fig, m4 = TRUE)` expands the
   figure with a built-in m4 before pic reads it; `m4` also takes a list
   with `include_dirs` (m4's `-I`), `inputs` (files read before the

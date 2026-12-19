@@ -455,7 +455,9 @@ lote: `sp_relay2` (contato reversível), `sp_pv`, `sp_tvs`, `sp_motor`
 (a velocidade é a tensão do nó interno `w`), `sp_amp`,
 `sp_integrator`. Do terceiro: `sp_relay_2no` (dois contatos), `sp_sus`
 e `sp_diac` (ruptura), `sp_tgate`, `sp_gyrator` e `sp_memristor` (o
-estado, de 0 a 1, é a tensão do nó interno `x`).
+estado, de 0 a 1, é a tensão do nó interno `x`). Do quarto: `sp_ujt`,
+`sp_tunnel`, `sp_dac4` e `sp_adc4` (4 bits, do mais significativo; o
+fundo de escala é a referência).
 
 Uma fonte B não aceita `{parâmetro}` na expressão. Num subcircuito
 comportamental o parâmetro entra como a tensão de uma fonte V interna

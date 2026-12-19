@@ -172,3 +172,67 @@ R1 x 0 1e12
 G1 p2 n2 p1 n1 {g}
 G2 n1 p1 p2 n2 {g}
 .ends
+
+* Unijunction transistor (ujt): emitter, base 1, base 2. The emitter
+* diode fires when the emitter passes eta of the voltage between the
+* bases; its current then lowers the resistance to base 1 (im is the
+* current that halves it).
+.subckt sp_ujt e b1 b2 eta=0.6 rbb=7k im=100u
+D1 e n3 ujt_d
+V1 n3 n1 0
+R1 b2 n1 {rbb*(1-eta)}
+V2 g1 0 {1/(rbb*eta)}
+V3 g2 0 {1/im}
+B1 n1 b1 I=v(n1,b1)*v(g1)*(1 + abs(i(V1))*v(g2))
+C1 n1 b1 1n
+.model ujt_d d(cjo=10p)
+.ends
+
+* Tunnel diode (diode(,T)): peak current ip at vp, then a negative
+* resistance down to about iv before the ordinary diode takes over.
+.subckt sp_tunnel p n ip=1m vp=65m iv=0.1m
+V1 a 0 {ip}
+V2 b 0 {vp}
+V3 c 0 {iv}
+B1 p n I=v(a)*v(p,n)/v(b)*exp(1 - v(p,n)/v(b)) + v(c)*exp((v(p,n) - 0.35)/0.05)
+.ends
+
+* 4-bit converter from digital to analogue (dac): bits from the most
+* significant, the reference and the output. A bit is 1 above vth.
+.subckt sp_dac4 d3 d2 d1 d0 ref out vth=2.5
+V1 one 0 1
+S3 one b3 d3 0 dac_s
+S2 one b2 d2 0 dac_s
+S1 one b1 d1 0 dac_s
+S0 one b0 d0 0 dac_s
+R3 b3 0 1Meg
+R2 b2 0 1Meg
+R1 b1 0 1Meg
+R0 b0 0 1Meg
+B1 out 0 V=v(ref)*(8*v(b3) + 4*v(b2) + 2*v(b1) + v(b0))/16
+.model dac_s sw(vt={vth} vh=0.1 ron=1 roff=1e12)
+.ends
+
+* 4-bit converter from analogue to digital (adc): input, reference and
+* the bits from the most significant, each at 0 or vdd. Full scale is
+* the reference.
+.subckt sp_adc4 in ref d3 d2 d1 d0 vdd=5
+V1 one 0 1
+B3 c3 0 V=v(in) - v(ref)/2
+S3 one b3 c3 0 adc_s
+R3 b3 0 1Meg
+B2 c2 0 V=v(c3) + v(ref)/2 - v(b3)*v(ref)/2 - v(ref)/4
+S2 one b2 c2 0 adc_s
+R2 b2 0 1Meg
+B1 c1 0 V=v(c2) + v(ref)/4 - v(b2)*v(ref)/4 - v(ref)/8
+S1 one b1 c1 0 adc_s
+R1 b1 0 1Meg
+B0 c0 0 V=v(c1) + v(ref)/8 - v(b1)*v(ref)/8 - v(ref)/16
+S0 one b0 c0 0 adc_s
+R0 b0 0 1Meg
+E3 d3 0 b3 0 {vdd}
+E2 d2 0 b2 0 {vdd}
+E1 d1 0 b1 0 {vdd}
+E0 d0 0 b0 0 {vdd}
+.model adc_s sw(vt=0 vh=0 ron=1 roff=1e12)
+.ends

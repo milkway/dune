@@ -444,3 +444,50 @@ fn a_gyrator_inverts_the_impedance_of_its_other_port() {
     // 1/(g g 1k) = 1k against the 1k of the source
     assert!((op_value(&op, "v(in)") - 0.5).abs() < 1e-6, "{op}");
 }
+
+#[test]
+fn a_unijunction_transistor_makes_a_relaxation_oscillator() {
+    let Some(deck) = deck("ujt.m4") else { return };
+    assert!(deck.contains("X1 Em n1 n2 sp_ujt\n"), "{deck}");
+    let tran = run("ujt.m4").unwrap();
+    // fires near eta 12 V plus a diode, and the capacitor is discharged
+    assert!((7.0..8.5).contains(&measured(&tran, "peak")), "{tran}");
+    assert!(measured(&tran, "valley") < 2.5, "{tran}");
+    // R1 C1 ln((12 - valley)/(12 - peak)) = 1 ms ln(10.2/4.4)
+    let period = measured(&tran, "t2") - measured(&tran, "t1");
+    assert!((0.7e-3..1.0e-3).contains(&period), "{tran}");
+}
+
+#[test]
+fn a_tunnel_diode_has_a_negative_resistance() {
+    let Some(deck) = deck("tunnel.m4") else {
+        return;
+    };
+    assert!(deck.contains("X1 n1 0 sp_tunnel\n"), "{deck}");
+    let sweep = run("tunnel.m4").unwrap();
+    let current = |i: usize| row(&sweep, i)[1].abs();
+    assert!((current(1) - 1e-3).abs() < 1e-5, "{sweep}"); // the peak, at vp
+    assert!(
+        current(3) < current(2) && current(2) < current(1),
+        "{sweep}"
+    );
+    assert!(current(5) < 0.2e-3, "{sweep}"); // the valley
+    assert!(current(7) > current(5), "{sweep}"); // the ordinary diode
+}
+
+#[test]
+fn four_bits_there_and_back_round_the_input_down() {
+    let Some(deck) = deck("adcdac.m4") else {
+        return;
+    };
+    assert!(deck.contains("X1 In Ref n1 n2 n3 n4 sp_adc4\n"), "{deck}");
+    assert!(deck.contains("X2 n1 n2 n3 n4 Ref Out sp_dac4\n"), "{deck}");
+    let sweep = run("adcdac.m4").unwrap();
+    // a step is 8 V / 16: 0.25 V gives 0, 1.75 V gives 1.5 V, …
+    for i in 0..6 {
+        let [input, output] = row(&sweep, i)[..] else {
+            panic!("{sweep}")
+        };
+        assert!((output - (input - 0.25)).abs() < 1e-3, "{sweep}");
+    }
+}
