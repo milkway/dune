@@ -1,4 +1,4 @@
-# spice (development version)
+# spice 0.2.0
 
 * **A figure in a `{spice}` chunk.** The knitr engine takes a pic
   figure marked `spice = 1` as well as a deck: the chunk draws the

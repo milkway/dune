@@ -1,17 +1,20 @@
-# CRAN comments — spice 0.1.0 (new submission)
+# CRAN comments — spice 0.2.0 (update of 0.1.0)
+
+## What changed
+
+An update with new features and fixes (see `NEWS.md`): circuit figures
+written in m4 and subcircuits for their elements, a figure in a
+`{spice}` knitr chunk, and three fixes to the transient analysis and
+the operating point. The minimum Rust version goes from 1.88 to 1.89
+(`SystemRequirements`): the vendored 'rpic' crates declare it.
 
 ## R CMD check results
 
-0 errors | 0 warnings | 1 note (Linux, Windows, win-builder R-devel);
+0 errors | 0 warnings | 1 note (Linux, Windows);
 2 notes on the local macOS machine (see the test environments below)
 
-* New submission.
 * Size of tarball (~12 MB), from the vendored Rust sources (see
   below).
-* Possibly misspelled words in DESCRIPTION: "netlists", "rawfiles"
-  and "tibbles" are the usual terms (a circuit description in 'SPICE'
-  syntax; the 'SPICE3' output file format; data frames of the
-  'tibble' package).
 
 ## Rust code (CRAN policy compliance)
 
@@ -35,16 +38,13 @@ All with `R CMD check --as-cran` on the source tarball, unpacked away
 from the development repository (offline Rust build from the vendored
 sources):
 
-* win-builder: R Under development (unstable) (2026-11-11 r90876
-  ucrt), rustc 1.92.0 — 0 errors, 0 warnings, 1 note (incoming
+* GitHub Actions: windows-latest (x86_64-w64-mingw32), R 4.6.2 ucrt,
+  rustc 1.100.1 — 0 errors, 0 warnings, 1 note (incoming
   feasibility).
-* GitHub Actions: windows-latest (x86_64-w64-mingw32, Rtools45),
-  R 4.6.2 ucrt, rustc 1.100.0 — 0 errors, 0 warnings, 1 note
-  (incoming feasibility).
 * GitHub Actions: ubuntu-latest (x86_64-pc-linux-gnu), R 4.6.2,
-  rustc 1.100.0 — 0 errors, 0 warnings, 1 note (incoming
+  rustc 1.100.1 — 0 errors, 0 warnings, 1 note (incoming
   feasibility).
-* local: macOS 26 (aarch64-apple-darwin), R 4.6.0, rustc 1.100.0 —
+* local: macOS 26 (aarch64-apple-darwin), R 4.6.0, rustc 1.100.1 —
   0 errors, 0 warnings, 2 notes (the incoming-feasibility note above;
   "HTML version of manual" from the old `tidy` shipped with macOS, not
   a package issue).
@@ -61,4 +61,4 @@ the corpus files the other tests read.
 
 ## Reverse dependencies
 
-None: this is a new package.
+None.
