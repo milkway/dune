@@ -12,8 +12,8 @@ repository-code: "https://github.com/milkway/dune"
 url: "https://milkway.github.io/dune/"
 license: BSD-3-Clause
 doi: 10.5281/zenodo.24052213
-version: 0.8.3
-date-released: 2026-12-13
+version: 0.9.0
+date-released: 2026-12-19
 keywords:
   - SPICE
   - circuit simulation
