@@ -92,3 +92,118 @@ test_that("eval = FALSE shows the deck without running it", {
   expect_true(any(out$md == "vin 1 0 pulse(0 1)"))
   expect_false(exists("ne", envir = out$env, inherits = FALSE))
 })
+
+# ---- a figure in the chunk -------------------------------------------
+
+rc_figure <- function(header) {
+  c(
+    paste0("```{", header, "}"),
+    ".PS",
+    "spice = 1",
+    "In: (0,1); Out: (2,1)",
+    "V1: vsource(In, (0,0), PULSE(0 5 0 1u 1u 10m 20m))",
+    "R1: resistor(In, Out, 1k)",
+    "C1: capacitor(Out, (2,0), 1u)",
+    "line from C1.N to V1.N; ground(V1.N)",
+    ".tran 10u 5m",
+    ".PE",
+    "```"
+  )
+}
+
+test_that("a figure chunk is drawn, extracted, run and assigned", {
+  out <- knit_text(c(
+    rc_figure("spice rc, spice.pic.var = 'rc_pic'"),
+    "",
+    "```{r}",
+    "round(max(spice_plots(rc)[[1]]$values[['v(out)']]), 2)",
+    "```"
+  ))
+  md <- out$md
+  # the source, the drawing and the printed result, in that order
+  src <- which(md == "R1: resistor(In, Out, 1k)")
+  img <- grep("![", md, fixed = TRUE)
+  tib <- grep("A tibble", md, fixed = TRUE)
+  expect_length(img, 1L)
+  expect_true(src < img && img < tib[[1L]])
+  # knitr counts Markdown as HTML: the drawing is the SVG itself
+  file <- sub(".*\\((.*)\\).*", "\\1", md[[img]])
+  expect_match(file, "rc-1\\.svg$")
+  expect_s3_class(out$env$rc, "spice_result")
+  expect_s3_class(out$env$rc_pic, "spice_pic")
+  expect_match(out$env$rc_pic$netlist, "R1 In Out 1k", fixed = TRUE)
+  expect_true(any(grepl("[1] 4.97", md, fixed = TRUE)))
+})
+
+test_that("the drawing file is a real picture, SVG in an HTML document", {
+  skip_if_not_installed("knitr")
+  skip_if_not_installed("rmarkdown")
+  skip_if_not(rmarkdown::pandoc_available())
+  dir <- test_tempdir()
+  input <- file.path(dir, "doc.Rmd")
+  writeLines(c("---", "output:", "  html_document:", "    self_contained: false", "---", "", rc_figure("spice rc")), input)
+  html <- suppressMessages(rmarkdown::render(input, quiet = TRUE, envir = new.env()))
+  svg <- list.files(dir, pattern = "rc-1\\.svg$", recursive = TRUE, full.names = TRUE)
+  expect_length(svg, 1L)
+  expect_true(startsWith(readLines(svg, n = 1L, warn = FALSE), "<svg"))
+  expect_true(any(grepl("rc-1.svg", readLines(html, warn = FALSE), fixed = TRUE)))
+})
+
+test_that("spice.output = 'netlist', fig.show = 'hide' and spice.figure", {
+  out <- knit_text(rc_figure("spice rc, echo = FALSE, spice.output = 'netlist', fig.show = 'hide'"))
+  md <- out$md
+  expect_false(any(grepl("![", md, fixed = TRUE)))
+  expect_false(any(md == ".PS"))
+  expect_true(any(md == "## R1 In Out 1k"))
+  expect_true(any(md == "## .tran 10u 5m"))
+
+  # spice.figure = FALSE: the body is a deck, and `.PS` is no deck
+  expect_error(
+    knit_text(rc_figure("spice rc, error = FALSE, spice.figure = FALSE")),
+    class = "spice_error"
+  )
+  # a deck has no netlist to print, and the flag is TRUE or FALSE
+  expect_error(knit_text(rc_chunk("spice rc, error = FALSE, spice.output = 'netlist'")), class = "spice_error_input")
+  expect_error(knit_text(rc_figure("spice rc, error = FALSE, spice.figure = 'yes'")), class = "spice_error_input")
+})
+
+test_that("a deck chunk is not taken for a figure", {
+  out <- knit_text(rc_chunk("spice rc"))
+  expect_false(any(grepl("![", out$md, fixed = TRUE)))
+  expect_s3_class(out$env$rc, "spice_result")
+})
+
+test_that("a figure that does not compile stops, or prints with error = TRUE", {
+  bad <- rc_figure("spice rc, error = FALSE")
+  bad[[6]] <- "R1: resistor(In, Nowhere, 1k)"
+  expect_error(knit_text(bad), class = "spice_error_pic")
+  bad[[1]] <- "```{spice rc, error = TRUE}"
+  out <- knit_text(bad)
+  expect_true(any(grepl("Error:", out$md, fixed = TRUE)))
+  expect_null(out$env$rc)
+})
+
+test_that("a figure written in m4 takes spice.m4", {
+  lib <- file.path(test_tempdir(), "lib")
+  dir.create(lib)
+  writeLines("define(`pair', `R$1: resistor($2, $3, VALUE)')dnl", file.path(lib, "parts.m4"))
+  env <- new.env()
+  env$m4 <- list(include_dirs = lib, defines = list(VALUE = "2k"))
+  out <- knit_text(c(
+    "```{spice fig, spice.m4 = m4, spice.output = 'netlist'}",
+    ".PS",
+    "include(`parts.m4')dnl",
+    "spice = 1",
+    "In: (0,1); Out: (2,1)",
+    "V1: vsource(In, (0,0), DC 5)",
+    "pair(1, In, Out)",
+    "C1: capacitor(Out, (2,0), 1u)",
+    "line from C1.N to V1.N; ground(V1.N)",
+    ".op",
+    ".PE",
+    "```"
+  ), envir = env)
+  expect_true(any(out$md == "## R1 In Out 2k"))
+  expect_length(grep("![", out$md, fixed = TRUE), 1L)
+  expect_s3_class(env$fig, "spice_result")
+})

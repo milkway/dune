@@ -29,6 +29,32 @@ The chunk body is the netlist, title line first, exactly as
 disk; see \code{spice.includes} below). The engine runs it and assigns the
 \code{spice_result} to a variable in the knitting environment.
 }
+\section{A figure in the chunk}{
+
+The chunk may hold a figure instead of a deck: a pic drawing marked
+\code{spice = 1}, as \code{\link[=spice_pic]{spice_pic()}} takes it. The engine draws it in the
+document, extracts its netlist and runs it, so the circuit, its
+picture and its results come from one text:
+
+\if{html}{\out{<div class="sourceCode">}}\preformatted{```\{spice rc\}
+.PS
+spice = 1
+In: (0,1); Out: (2,1)
+V1: vsource(In, (0,0), PULSE(0 5 0 1u 1u 10m 20m))
+R1: resistor(In, Out, 1k)
+C1: capacitor(Out, (2,0), 1u)
+line from C1.N to V1.N; ground(V1.N)
+.tran 10u 5m
+.PE
+```
+}\if{html}{\out{</div>}}
+
+A body whose first line starts with \code{.PS} is a figure (a deck's first
+line is its title); \code{spice.figure} says so explicitly. The drawing is
+SVG in an HTML document; for PDF (LaTeX) it is converted to PDF and
+for other formats to PNG, which needs the rsvg package.
+}
+
 \section{Chunk options}{
 
 \itemize{
@@ -37,9 +63,20 @@ disk; see \code{spice.includes} below). The engine runs it and assigns the
 (default) prints \code{\link[=spice_tidy]{spice_tidy()}} of the result, as a tibble prints
 (its first rows), followed by any notes and parser diagnostics;
 \code{"raw"} prints the result itself (see \code{\link[=spice_run]{spice_run()}}: the plots and
-their sizes, notes and diagnostics). \code{results = "hide"} prints
-nothing. \code{output} is read only when it is one of these two
+their sizes, notes and diagnostics); \code{"netlist"}, for a figure,
+prints the netlist extracted from it. \code{results = "hide"} prints
+nothing. \code{output} is read only when it is one of these
 strings, so Quarto's own \code{output: false} keeps its meaning.
+\item \code{spice.figure}: \code{TRUE} when the body is a figure, \code{FALSE} when it
+is a deck; left out, a body that starts with \code{.PS} is a figure.
+\item \code{spice.m4}: for a figure written in m4, the \code{m4} argument of
+\code{\link[=spice_pic]{spice_pic()}}: \code{TRUE}, or a list with \code{include_dirs} (where
+Circuit_macros is), \code{inputs} and \code{defines}.
+\item \code{spice.snap}: the \code{snap} argument of \code{\link[=spice_pic]{spice_pic()}}.
+\item \code{spice.pic.var}: the name of a variable that receives the
+extraction (the \code{spice_pic}: netlist, diagnostics, overlay map).
+\item \code{fig.show = "hide"}: do not show the drawing. \code{fig.cap},
+\code{out.width}, \code{fig.align} apply to it as to any figure.
 \item \code{spice.var}: the name of the variable that receives the result.
 Defaults to the chunk label; chunks without a label (knitr's
 \code{unnamed-chunk-N}) assign nothing unless \code{spice.var} is given.

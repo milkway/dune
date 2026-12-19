@@ -29,8 +29,11 @@ against ngspice.
 - **Sessions and sweeps**: alter a part and rerun without rebuilding
   (`spice_session()`), or sweep parameters across threads
   (`spice_sweep()`).
-- **Decks as chunks**: a knitr engine runs ```` ```{spice} ```` chunks
-  in R Markdown and Quarto.
+- **Decks and figures as chunks**: a knitr engine runs
+  ```` ```{spice} ```` chunks in R Markdown and Quarto. The chunk holds
+  a deck, or a pic figure marked `spice = 1`, which is then drawn in
+  the document and simulated from the same text (an example report is
+  in `inst/examples/rc-report.qmd`).
 - **Circuits from figures**: `spice_pic()` extracts the netlist of a
   schematic drawn in the pic language.
 - **Rawfiles** in SPICE3's own format, to exchange with other
