@@ -1,5 +1,11 @@
 # Changelog — spice3 (Python)
 
+## 0.10.2
+
+- Built on dune 0.10.0. Nothing changes for Python: the engine's new
+  minor is a field added to the Rust API of `dune-pic`
+  (`ExtractOptions::texlabels`).
+
 ## 0.10.1
 
 - Built on rpic 0.21.2 (no change to what a figure draws). **Building
