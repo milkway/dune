@@ -1,7 +1,7 @@
 # dune-pic — extrator de netlist de figuras rpic
 
 Fase 5 (PLAN §2.5; D-0003/D-0004/D-0019/D-0020/D-0021). Depende de
-`rpic-core = "=0.21.0"` (crates.io, zero deps, wasm-friendly; a feature
+`rpic-core = "=0.21.1"` (crates.io, zero deps, wasm-friendly; a feature
 `m4` acrescenta o `rm4`) — só
 API pública, como o D-0003 manda. Os três interinos do D-0020
 foram aposentados na 0.13.0 (PRs #414/#415/#416), e os shims de
@@ -557,7 +557,7 @@ display compara o texto, que não muda).
 | `dune-sim` (wasm: `renderPic`, galeria, painel do Studio) | literal | nada registrado; custo medido abaixo |
 | pacotes Python/R (`spice.pic.render`, `spice_pic_svg`) | **tipografado** | feature `texlabels` de cada pacote: uma linha de registro + a mesma feature |
 
-`dune-cli` fixa `rpic-core = "=0.21.0"` igual ao do dune-pic: o
+`dune-cli` fixa `rpic-core = "=0.21.1"` igual ao do dune-pic: o
 gancho é um `static` do crate, e um segundo `rpic-core` no grafo
 teria o seu próprio, que ninguém leria. Testes em
 `crates/dune-cli/tests/texlabels.rs`: o SVG da CLI tem um `<svg x=`

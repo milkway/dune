@@ -28,7 +28,7 @@ solver-faer = ["dep:faer"]
 # Sparse LU backend over the published `xingo-sparse` crate (D-0005's
 # target; D-0013). When enabled it replaces faer as the engine's
 # solver. Opt-in: it needs rustc >= 1.90 (xingo-sparse's MSRV; the
-# workspace's own stays 1.88 without it).
+# workspace's own stays 1.89 without it).
 solver-xingo = ["dep:xingo-sparse"]
 # `sweep_parallel`: the runs of a sweep over a rayon thread pool
 # (issue #10); `Options::load_threads`: the per-iteration device load

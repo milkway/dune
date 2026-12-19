@@ -54,7 +54,7 @@ BugReports: https://github.com/milkway/dune/issues
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
 RoxygenNote: 8.0.0
-SystemRequirements: Cargo (Rust's package manager), rustc (>= 1.88.0)
+SystemRequirements: Cargo (Rust's package manager), rustc (>= 1.89.0)
 Depends:
     R (>= 4.2)
 Imports:

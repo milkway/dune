@@ -14,9 +14,10 @@ members = [
 [workspace.package]
 version = "0.9.0"
 edition = "2024"
-# MSRV: 1.88 — dune-raw uses let-chains (stable 1.88); was declared
-# 1.85 but never true since then (the msrv CI job caught up 2026-11-06).
-rust-version = "1.88"
+# MSRV: 1.89 — what rpic-core and rpic-render declare since 0.21.1
+# (dune-pic, the CLI and the bindings build on them). The engine crates
+# alone need 1.88 (dune-raw uses let-chains).
+rust-version = "1.89"
 license = "BSD-3-Clause"
 repository = "https://github.com/milkway/dune"
 homepage = "https://milkway.github.io/dune/"

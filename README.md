@@ -116,7 +116,7 @@ sudo dpkg -i dune-spice_*_amd64.deb
 # CLI — a single binary, from the latest release: Linux (static, x86_64),
 # macOS (arm64, x86_64) and Windows (x86_64, dune.exe in a .zip)
 
-# CLI — from source (Rust 1.88+)
+# CLI — from source (Rust 1.89+)
 git clone https://github.com/milkway/dune && cd dune && cargo build --release
 ```
 

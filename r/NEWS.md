@@ -1,5 +1,8 @@
 # spice (development version)
 
+* Built on rpic 0.21.1 (no change to what a figure draws). **Building
+  the package needs Rust 1.89** (it was 1.88): rpic declares it.
+
 * **Subcircuits for Circuit_macros elements.** `libspice.m4` gains
   `spice_sub` (any block element, with the terminals it names),
   `spice_sub2` (a two-terminal element) and `spice_tline` (a

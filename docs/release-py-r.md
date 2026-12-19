@@ -21,7 +21,7 @@ dependências por caminho (`crates/dune-{core,netlist,raw,pic}`) e o
 manifesto do workspace de que elas herdam (`version.workspace` etc.),
 mantendo o layout `python/` + `crates/`, e leva o `python/Cargo.lock`.
 Crates do crates.io são baixados pelo cargo do consumidor (precisa de
-Rust ≥ 1.88). Regra que isso impõe: **nenhum crate do motor pode ler
+Rust ≥ 1.89). Regra que isso impõe: **nenhum crate do motor pode ler
 arquivo fora do próprio diretório** em código de biblioteca
 (`include_str!("../../../corpus/...")` quebra o sdist — foi o caso do
 prelude `spice.pic`, hoje em `crates/dune-pic/src/`). Em teste
