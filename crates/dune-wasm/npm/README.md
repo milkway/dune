@@ -203,7 +203,8 @@ terminals the element names, in the order of the `.subckt` line. The
 package carries `libspice.sub` (`libspiceSub()`), with a thyristor, a
 Darlington pair, an IGBT, a crystal, a potentiometer, relays, a
 photovoltaic cell, a suppressor, a breakover diode, a DIAC, a transmission
-gate, a memristor, a gyrator, a motor, an amplifier and an integrator;
+gate, a memristor, a gyrator, a unijunction transistor, a tunnel diode,
+4-bit converters, a motor, an amplifier and an integrator;
 a deck that says `.include libspice.sub` finds it without `includes`.
 `spice_map` puts the pins of a card on the terminals a block element
 names, and `spice_none` keeps a drawing-only element out of the circuit.

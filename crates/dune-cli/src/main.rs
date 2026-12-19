@@ -60,8 +60,9 @@ const USAGE: &str = "usage: dune -b INPUT.cir [-r OUTPUT.raw]\n       \
                      --libspice-sub    print libspice.sub and stop: the subcircuits\n                    \
                      (thyristor, Darlington, IGBT, crystal, potentiometer,\n                    \
                      relay, photovoltaic cell, suppressor, breakover diode,\n                    \
-                     DIAC, transmission gate, memristor, gyrator, motor,\n                    \
-                     amplifier, integrator) a figure reads with `.include libspice.sub`.\n                    \
+                     DIAC, transmission gate, memristor, gyrator,\n                    \
+                     unijunction transistor, tunnel diode, 4-bit converters,\n                    \
+                     motor, amplifier, integrator) a figure reads with `.include libspice.sub`.\n                    \
                      With --run that card finds dune's own copy when no\n                    \
                      such file is next to the figure";
 
