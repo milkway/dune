@@ -117,9 +117,9 @@ savvy-bindgen                0.11.0     MIT                                Hiroa
 savvy-ffi                    0.11.0     MIT                                Hiroaki Yutani
 savvy-macro                  0.11.0     MIT                                Hiroaki Yutani
 seq-macro                    0.3.6      MIT OR Apache-2.0                  David Tolnay <dtolnay@gmail.com>
-serde                        1.0.229    MIT OR Apache-2.0                  Erick Tryzelaar <erick.tryzelaar@gmail.com>; David Tolnay <dtolnay@gmail.com>
-serde_core                   1.0.229    MIT OR Apache-2.0                  Erick Tryzelaar <erick.tryzelaar@gmail.com>; David Tolnay <dtolnay@gmail.com>
-serde_derive                 1.0.229    MIT OR Apache-2.0                  Erick Tryzelaar <erick.tryzelaar@gmail.com>; David Tolnay <dtolnay@gmail.com>
+serde                        1.0.230    MIT OR Apache-2.0                  Erick Tryzelaar <erick.tryzelaar@gmail.com>; David Tolnay <dtolnay@gmail.com>
+serde_core                   1.0.230    MIT OR Apache-2.0                  Erick Tryzelaar <erick.tryzelaar@gmail.com>; David Tolnay <dtolnay@gmail.com>
+serde_derive                 1.0.230    MIT OR Apache-2.0                  Erick Tryzelaar <erick.tryzelaar@gmail.com>; David Tolnay <dtolnay@gmail.com>
 serde_json                   1.0.154    MIT OR Apache-2.0                  (not stated)
 shlex                        2.0.1      MIT OR Apache-2.0                  comex <comexk@gmail.com>; Fenhl <fenhl@fenhl.net>; Adrian Taylor <adetaylor@chromium.org>; Alex Touchet <alextouchet@outlook.com>; Daniel Parks <dp+git@oxidized.org>; Garrett Berg <googberg@gmail.com>
 siphasher                    1.0.4      MIT OR Apache-2.0                  Frank Denis <github@pureftpd.org>
