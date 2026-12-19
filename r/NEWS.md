@@ -1,5 +1,14 @@
 # spice (development version)
 
+* **A figure in a `{spice}` chunk.** The knitr engine takes a pic
+  figure marked `spice = 1` as well as a deck: the chunk draws the
+  figure in the document, extracts its netlist and runs it, and the
+  result is the variable named after the chunk. New chunk options:
+  `spice.figure`, `spice.m4`, `spice.snap`, `spice.pic.var`, and
+  `spice.output = "netlist"`. The drawing is SVG in HTML, and PDF or
+  PNG elsewhere through the rsvg package (now suggested). An example
+  report: `system.file("examples/rc-report.qmd", package = "spice")`.
+
 * Built on rpic 0.21.2 (no change to what a figure draws). **Building
   the package needs Rust 1.89** (it was 1.88): rpic declares it.
 

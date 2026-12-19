@@ -1,0 +1,96 @@
+---
+title: "An RC low-pass, from the drawing to the numbers"
+format:
+  html:
+    embed-resources: true
+  pdf: default
+---
+
+```{r}
+#| include: false
+library(spice)
+library(ggplot2)
+```
+
+This report has one source of truth: the figure below. The chunk that
+draws it is also the circuit that is simulated, so the picture, the
+netlist and every number further down change together when a value in
+the figure changes.
+
+## The circuit
+
+A `{spice}` chunk that holds a pic figure marked `spice = 1` is drawn,
+turned into a netlist and run. The result is the variable named after
+the chunk, `rc`; the extraction goes to `rc_pic`.
+
+```{spice rc}
+#| spice.pic.var: rc_pic
+#| results: hide
+#| fig-cap: "The figure of the chunk, as rpic draws it."
+.PS
+spice = 1
+In: (0,1.5); Out: (2.5,1.5)
+V1: vsource(In, (0,0), PULSE(0 5 0 1u 1u 10m 20m), "Vs")
+R1: resistor(In, Out, {agauss(1k,50,3)})
+C1: capacitor(Out, (2.5,0), {agauss(1u,0.1u,3)})
+line from V1.N to C1.N
+ground((1.25,0))
+dot at In; dot at Out
+"in" above at In + (0,0.05)
+"out" above at Out + (0,0.05)
+.tran 20u 5m
+.measure tran trise TRIG v(Out) VAL=0.5 RISE=1 TARG v(Out) VAL=4.5 RISE=1
+.PE
+```
+
+The netlist dune reads from it:
+
+```{r}
+#| comment: ""
+cat(rc_pic$netlist)
+```
+
+## The step response
+
+```{r}
+#| fig-cap: "Input and output of the nominal circuit."
+#| fig-height: 3
+autoplot(spice_plots(rc)[[1]])
+```
+
+```{r}
+#| echo: false
+trise <- rc$measurements$value[rc$measurements$name == "trise"]
+```
+
+The `.measure` card of the figure gives a rise time of
+`r signif(trise * 1e3, 3)` ms, against the $RC \ln 9 = 2.2$ ms of the
+textbook.
+
+## What the tolerances do
+
+`R1` and `C1` are written as `agauss(nominal, variation, sigma)`.
+Without a seed they take their nominal value, which is what ran above.
+Sweeping `seed` draws them: 200 circuits, each with its own parts.
+
+```{r}
+runs <- spice_sweep(rc_pic, seed = 1:200)
+rise <- vapply(
+  runs$runs,
+  function(r) r$measurements$value[r$measurements$name == "trise"],
+  numeric(1)
+)
+summary(rise * 1e3)
+```
+
+```{r}
+#| fig-cap: "Rise time of 200 circuits drawn from the tolerances."
+#| fig-height: 3
+ggplot(data.frame(ms = rise * 1e3), aes(ms)) +
+  geom_histogram(bins = 25) +
+  geom_vline(xintercept = trise * 1e3, linetype = "dashed") +
+  labs(x = "rise time (ms)", y = "circuits")
+```
+
+Change `50` to `10` in the figure and render again: the drawing keeps
+its shape, the nominal curve stays, and the histogram narrows.
