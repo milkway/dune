@@ -58,4 +58,6 @@ assets = [
     ["target/release/dune", "usr/bin/", "755"],
     ["../../README.md", "usr/share/doc/dune-spice/README.md", "644"],
     ["../../NOTICE", "usr/share/doc/dune-spice/NOTICE", "644"],
+    ["../../licenses/KaTeX-fonts-OFL.txt", "usr/share/doc/dune-spice/KaTeX-fonts-OFL.txt", "644"],
+    ["../../licenses/KaTeX-fonts-NOTICE.txt", "usr/share/doc/dune-spice/KaTeX-fonts-NOTICE.txt", "644"],
 ]

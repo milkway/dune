@@ -41,6 +41,10 @@ jobs:
         if: contains(matrix.target, 'musl')
         run: sudo apt-get update && sudo apt-get install -y musl-tools
       - name: Build
+        # Windows: the C runtime is linked in, so dune.exe starts on a
+        # machine with no Visual C++ Redistributable.
+        env:
+          RUSTFLAGS: ${{ runner.os == 'Windows' && '-C target-feature=+crt-static' || '' }}
         run: cargo build --release --locked -p dune-cli --target ${{ matrix.target }}
       - name: Smoke test
         shell: bash
@@ -52,13 +56,22 @@ jobs:
       - name: Archive
         if: runner.os != 'Windows'
         run: |
-          tar -czf "dune-${{ matrix.target }}.tar.gz" -C "target/${{ matrix.target }}/release" dune
+          # Every archive carries the licences next to the binary: LICENSE
+          # and NOTICE (BSIM4's ECL-2.0 among them) and the SIL Open Font
+          # License of the KaTeX fonts the binary embeds.
+          mkdir pkg
+          cp "target/${{ matrix.target }}/release/dune" LICENSE NOTICE licenses/KaTeX-fonts-OFL.txt licenses/KaTeX-fonts-NOTICE.txt pkg/
+          tar -czf "dune-${{ matrix.target }}.tar.gz" -C pkg dune LICENSE NOTICE KaTeX-fonts-OFL.txt KaTeX-fonts-NOTICE.txt
+          tar -tzf "dune-${{ matrix.target }}.tar.gz"
           shasum -a 256 "dune-${{ matrix.target }}.tar.gz" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Archive (Windows)
         if: runner.os == 'Windows'
         shell: bash
         run: |
-          7z a "dune-${{ matrix.target }}.zip" "./target/${{ matrix.target }}/release/dune.exe"
+          mkdir pkg
+          cp "target/${{ matrix.target }}/release/dune.exe" LICENSE NOTICE licenses/KaTeX-fonts-OFL.txt licenses/KaTeX-fonts-NOTICE.txt pkg/
+          (cd pkg && 7z a "../dune-${{ matrix.target }}.zip" .)
+          7z l "dune-${{ matrix.target }}.zip"
           sha256sum "dune-${{ matrix.target }}.zip" | tee -a "$GITHUB_STEP_SUMMARY"
       # The .deb carries the static musl binary: it installs on any
       # x86_64 Debian or Ubuntu, whatever its glibc.
