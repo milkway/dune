@@ -495,7 +495,8 @@ fecham curto no que tocam. `spice_none` o põe num bloco com o marcador
 (`BlockKind::Drawing`).
 
 O que cada elemento do Circuit_macros é para o dune está em
-[`circuit-macros-elementos.md`](circuit-macros-elementos.md).
+[`circuit-macros-elementos.md`](circuit-macros-elementos.md)
+(em inglês: [`circuit-macros-elements.md`](circuit-macros-elements.md)).
 
 **Transformador.** `spice_xfmr` gera três cartões: o primário (de `P1`
 a `P2` do elemento: `L1.P`, `L1.N`), o secundário (`S1` a `S2`: `L2.P`,

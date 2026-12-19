@@ -1,5 +1,7 @@
 # Elementos do Circuit_macros no dune
 
+*In English: [`circuit-macros-elements.md`](circuit-macros-elements.md).*
+
 O que cada elemento do `libcct.m4` (Circuit_macros 10.8) é para o
 simulador, por meio do `libspice.m4` (ver `dune-pic.md`). São 107
 elementos; `liblog.m4` (portas lógicas) e `libSLD.m4` ficaram de fora.
