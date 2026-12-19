@@ -38,7 +38,13 @@ jobs:
       # from CTAN: the current release, so a change there shows here).
       - name: Circuit_macros
         run: |
-          curl -fsSL --retry 3 -o "$RUNNER_TEMP/cm.zip" https://mirrors.ctan.org/graphics/circuit_macros.zip
+          # mirrors.ctan.org answers with a mirror chosen at random, and
+          # one with a bad certificate fails at once (curl does not
+          # retry that): each new try draws another mirror.
+          for try in 1 2 3 4 5; do
+            curl -fsSL --retry 3 -o "$RUNNER_TEMP/cm.zip" https://mirrors.ctan.org/graphics/circuit_macros.zip && break
+            sleep 5
+          done
           unzip -q "$RUNNER_TEMP/cm.zip" -d "$RUNNER_TEMP"
           test -f "$RUNNER_TEMP/circuit_macros/libcct.m4"
           echo "CIRCUIT_MACROS=$RUNNER_TEMP/circuit_macros" >> "$GITHUB_ENV"

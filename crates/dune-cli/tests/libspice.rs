@@ -229,7 +229,14 @@ fn the_library_is_printed() {
 
 /// The number after `name =` in the listing of a `.measure`.
 fn measured(listing: &str, name: &str) -> f64 {
-    op_value(listing, name)
+    // `name = value`, and for MAX and MIN `at= time` after it
+    listing
+        .lines()
+        .find_map(|l| l.trim().strip_prefix(name)?.trim().strip_prefix('='))
+        .and_then(|v| v.split_whitespace().next())
+        .unwrap_or_else(|| panic!("no {name} in\n{listing}"))
+        .parse()
+        .unwrap()
 }
 
 /// Row `index` of a `.print` table: its columns after the index.
@@ -378,4 +385,62 @@ fn pins_on_the_terminals_a_block_names_and_a_drawing_that_is_no_wire() {
     let sweep = run("pass.m4").unwrap();
     assert!(row(&sweep, 0)[1] < 1e-3, "{sweep}"); // gate low: open
     assert!((row(&sweep, 1)[1] - 1.0).abs() < 0.01, "{sweep}"); // gate high: through
+}
+
+#[test]
+fn a_memristor_keeps_its_state_as_a_node() {
+    let Some(deck) = deck("mem.m4") else { return };
+    assert!(deck.contains("X1 n1 0 sp_memristor\n"), "{deck}");
+    let tran = run("mem.m4").unwrap();
+    // a half period moves the state from 0.1, the other half brings it back
+    assert!((measured(&tran, "half") - 0.122).abs() < 2e-3, "{tran}");
+    assert!((measured(&tran, "whole") - 0.1).abs() < 1e-3, "{tran}");
+}
+
+#[test]
+fn a_breakover_diode_blocks_then_stays_on_and_a_diac_does_it_both_ways() {
+    let Some(deck) = deck("sus.m4") else { return };
+    assert!(deck.contains("X1 Out 0 sp_sus vbo=8\n"), "{deck}");
+    let tran = run("sus.m4").unwrap();
+    assert!((measured(&tran, "early") - 4.0).abs() < 1e-2, "{tran}"); // follows the ramp
+    assert!((8.0..10.5).contains(&measured(&tran, "peak")), "{tran}"); // breaks over
+    assert!(measured(&tran, "late") < 1.2, "{tran}"); // on
+
+    let diac = run("diac.m4").unwrap();
+    assert!((8.0..10.5).contains(&measured(&diac, "top")), "{diac}");
+    assert!((-10.5..-8.0).contains(&measured(&diac, "bottom")), "{diac}");
+    assert!(measured(&diac, "onp") < 1.2, "{diac}");
+    assert!(measured(&diac, "onn") > -1.2, "{diac}");
+}
+
+#[test]
+fn a_transmission_gate_follows_its_gate() {
+    let Some(deck) = deck("tgate.m4") else { return };
+    assert!(deck.contains("X1 In Out n1 n2 sp_tgate\n"), "{deck}");
+    let sweep = run("tgate.m4").unwrap();
+    assert!(row(&sweep, 0)[1] < 1e-3, "{sweep}"); // gate below the reference: open
+    assert!((row(&sweep, 1)[1] - 1.0).abs() < 0.01, "{sweep}"); // above: through
+}
+
+#[test]
+fn a_relay_with_two_contacts_closes_both() {
+    let Some(deck) = deck("relay2p.m4") else {
+        return;
+    };
+    assert!(
+        deck.contains("X1 n1 0 Top A Top B sp_relay_2no\n"),
+        "{deck}"
+    );
+    let op = run("relay2p.m4").unwrap();
+    assert!((op_value(&op, "v(a)") - 12.0).abs() < 1e-2, "{op}");
+    assert!((op_value(&op, "v(b)") - 12.0).abs() < 1e-2, "{op}");
+}
+
+#[test]
+fn a_gyrator_inverts_the_impedance_of_its_other_port() {
+    let Some(deck) = deck("gyr.m4") else { return };
+    assert!(deck.contains("X1 In 0 n1 0 sp_gyrator g=1m\n"), "{deck}");
+    let op = run("gyr.m4").unwrap();
+    // 1/(g g 1k) = 1k against the 1k of the source
+    assert!((op_value(&op, "v(in)") - 0.5).abs() < 1e-6, "{op}");
 }

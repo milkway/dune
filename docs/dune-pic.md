@@ -453,7 +453,13 @@ arquivo. O dune leva `libspice.sub` (`dune_pic::LIBSPICE_SUB`,
 quando não há arquivo com esse nome ao lado da figura. Do segundo
 lote: `sp_relay2` (contato reversível), `sp_pv`, `sp_tvs`, `sp_motor`
 (a velocidade é a tensão do nó interno `w`), `sp_amp`,
-`sp_integrator`. Parâmetros vão
+`sp_integrator`. Do terceiro: `sp_relay_2no` (dois contatos), `sp_sus`
+e `sp_diac` (ruptura), `sp_tgate`, `sp_gyrator` e `sp_memristor` (o
+estado, de 0 a 1, é a tensão do nó interno `x`).
+
+Uma fonte B não aceita `{parâmetro}` na expressão. Num subcircuito
+comportamental o parâmetro entra como a tensão de uma fonte V interna
+(`V1 on 0 {ron}`, e a expressão usa `v(on)`), como no `sp_memristor`. Parâmetros vão
 depois do nome (`sp_pot k=0.3`). São modelos de livro-texto, com
 números redondos, para a figura rodar; uma peça real usa o modelo do
 fabricante, num arquivo do usuário.

@@ -83,7 +83,8 @@ pub const PRELUDE: &str = include_str!("spice.pic");
 
 /// `libspice.sub`: subcircuits for elements a figure draws and SPICE
 /// has no device for (thyristor, Darlington pair, IGBT, crystal,
-/// potentiometer, relays, photovoltaic cell, suppressor, motor,
+/// potentiometer, relays, photovoltaic cell, suppressor, breakover
+/// diode, DIAC, transmission gate, memristor, gyrator, motor,
 /// amplifier, integrator). A figure reads it with `.include
 /// libspice.sub`; an embedder serves it to the deck reader by that
 /// name, as `dune pic --run` does.
