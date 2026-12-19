@@ -41,9 +41,16 @@ against ngspice.
 
 ## Installation
 
-spice is not on CRAN yet. Install the development version from GitHub;
-it compiles Rust code, so it needs `cargo` and `rustc` (>= 1.89),
-from <https://rust-lang.org/tools/install/>.
+spice is on CRAN, with binaries for Windows and macOS:
+
+```r
+install.packages("spice")
+```
+
+The development version has what `NEWS.md` lists under "development
+version" (figures written in m4, the Circuit_macros subcircuits, a
+figure in a `{spice}` chunk). It compiles Rust code, so it needs `cargo`
+and `rustc` (>= 1.89), from <https://rust-lang.org/tools/install/>:
 
 ```r
 # install.packages("remotes")
