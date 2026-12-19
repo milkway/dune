@@ -1,6 +1,6 @@
 # spice (development version)
 
-* Built on rpic 0.21.1 (no change to what a figure draws). **Building
+* Built on rpic 0.21.2 (no change to what a figure draws). **Building
   the package needs Rust 1.89** (it was 1.88): rpic declares it.
 
 * **Subcircuits for Circuit_macros elements.** `libspice.m4` gains

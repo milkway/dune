@@ -18,7 +18,7 @@ categories.workspace = true
 m4 = ["dep:rm4"]
 
 [dependencies]
-rpic-core = "=0.21.1"
+rpic-core = "=0.21.2"
 rm4 = { version = "0.1.1", optional = true }
 thiserror.workspace = true
 

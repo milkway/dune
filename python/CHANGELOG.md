@@ -1,8 +1,8 @@
 # Changelog — spice3 (Python)
 
-## Unreleased
+## 0.10.1
 
-- Built on rpic 0.21.1 (no change to what a figure draws). **Building
+- Built on rpic 0.21.2 (no change to what a figure draws). **Building
   from source needs Rust 1.89** (it was 1.88): rpic declares it.
 
 ## 0.10.0
