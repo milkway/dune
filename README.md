@@ -37,7 +37,7 @@ One engine, the same numbers from every one of them.
 | JavaScript / WebAssembly | [`@strategicprojects/dune-sim`](https://www.npmjs.com/package/@strategicprojects/dune-sim) | `npm install @strategicprojects/dune-sim` | [npm](https://www.npmjs.com/package/@strategicprojects/dune-sim) |
 | Rust | [`dune-core`](https://crates.io/crates/dune-core), [`dune-netlist`](https://crates.io/crates/dune-netlist), [`dune-raw`](https://crates.io/crates/dune-raw), [`dune-pic`](https://crates.io/crates/dune-pic) | `cargo add dune-core dune-netlist` | [docs.rs](https://docs.rs/dune-core) |
 | C | `dune-ffi` (C ABI, `include/dune.h`) | built from this repository | [`crates/dune-ffi`](crates/dune-ffi) |
-| Command line | `dune` | `brew install milkway/tap/dune` (macOS, Linux), or the binaries of the [latest release](https://github.com/milkway/dune/releases/latest) | [`crates/dune-cli`](crates/dune-cli) |
+| Command line | `dune` | `brew install milkway/tap/dune` (macOS, Linux), or the [latest release](https://github.com/milkway/dune/releases/latest): a `.deb` for Debian and Ubuntu, a static Linux binary, macOS and Windows binaries | [`crates/dune-cli`](crates/dune-cli) |
 
 ## How it fits together
 
@@ -108,6 +108,13 @@ cargo add dune-core dune-netlist
 # CLI — Homebrew (macOS, Linux). homebrew-core's own `dune` is the
 # OCaml build system, so the tap is part of the name
 brew install milkway/tap/dune
+
+# CLI — Debian / Ubuntu (x86_64): the .deb of the latest release. The
+# package is `dune-spice` (Debian's `dune` is the OCaml build system)
+sudo dpkg -i dune-spice_*_amd64.deb
+
+# CLI — a single binary, from the latest release: Linux (static, x86_64),
+# macOS (arm64, x86_64) and Windows (x86_64, dune.exe in a .zip)
 
 # CLI — from source (Rust 1.88+)
 git clone https://github.com/milkway/dune && cd dune && cargo build --release
