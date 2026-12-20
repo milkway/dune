@@ -35,6 +35,9 @@ by circuit against ngspice. Docs: https://milkway.github.io/dune/.
 - **A hand estimate first**, one line: `fc = 1/(2πRC) = 159 Hz`, `τ = RC = 1 ms`,
   `Vout = Vin·R2/(R1+R2)`. Put it in the deck's title (in a figure, a `#` comment). A result far from
   it is a wrong deck until proven otherwise.
+- **In a schematic, every label is LaTeX**: `$R_1$`, `$v_o$`, `$10\,\mathrm{k}\Omega$`, and
+  above all the polarity signs, `$+$` and `$-$` — never a typed `+` or `-`. The figure
+  says `texlabels = 1` (`references/figures.md`).
 - **Deck or figure?** A deck when the user wants numbers. A figure (`references/figures.md`)
   when they also want the schematic drawn: one text gives both.
 
@@ -102,6 +105,8 @@ OCaml build system), `pip install spice3`, `install.packages("spice")`, `npm i
   extreme, shorten the step (or give a `tmax`, the fourth number) and see that the
   number stays.
 - An AC run on a nonlinear circuit linearises around the bias point: check `.op` first.
+- A figure: rasterize the SVG and look. Are all labels typeset (no dollars showing, no
+  plain `+`/`-`), none on top of a wire or a symbol?
 
 ## 5. Deliver
 

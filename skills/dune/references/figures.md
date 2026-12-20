@@ -19,19 +19,40 @@ understood — which nodes are joined, what each element is worth.
 .PS
 # RC low-pass: rise time 10-90 % = 2.2*R*C = 2.2 ms
 spice = 1
+texlabels = 1
 In: (0,1.5); Out: (2.5,1.5)
-V1: vsource(In, (0,0), PULSE(0 5 0 1u 1u 10m 20m))
-R1: resistor(In, Out, 1k)
-C1: capacitor(Out, (2.5,0), 1u)
+V1: vsource(In, (0,0), PULSE(0 5 0 1u 1u 10m 20m), "$v_i$")
+R1: resistor(In, Out, 1k, "$R_1 = 1\,\mathrm{k}\Omega$")
+C1: capacitor(Out, (2.5,0), 1u, "$C_1 = 1\,\mu\mathrm{F}$")
 line from V1.N to C1.N
 ground((1.25,0))
 dot at Out
+line right 0.5 from Out; "$v_o$" ljust at last line.end + (0.05,0)
 .tran 20u 5m
 .measure tran trise TRIG v(out) VAL=0.5 RISE=1 TARG v(out) VAL=4.5 RISE=1
 .PE
 ```
 
-How it is read:
+## Labels are LaTeX, always
+
+Every label of a schematic is written as TeX math, between dollars, and the figure
+says `texlabels = 1`: part names (`$R_1$`), values with their units
+(`$1\,\mathrm{k}\Omega$`, `$1\,\mu\mathrm{F}$`), node and signal names (`$v_o$`,
+`$V_{CC}$`), and **the polarity signs, `$+$` and `$-$`** — a typed `-` is a hyphen,
+shorter and lower than the minus that pairs with a plus. One backslash per command in
+the pic source.
+
+- The value on the card stays plain SPICE (`1k`, `PULSE(…)`); the label is the
+  *display text*, the optional argument after it.
+- An element drawn without a display text shows its raw value (`1k`, `DC 12`): fine
+  for a quick check, not for a figure you deliver.
+- In a Circuit_macros figure the signs are arguments of the label macros:
+  `llabel($-$,$v_s$,$+$)`.
+- `dune pic --svg` typesets them (the `dune` command carries the math renderer). Look
+  at the PNG: a label that shows its dollars means `texlabels = 1` is missing.
+
+## How it is read
+
 
 - **`spice = 1`** marks the figure. Without it nothing is extracted.
 - **An element is a labelled call**: `R1: resistor(A, B, 1k)`. The label is the SPICE
@@ -49,7 +70,7 @@ How it is read:
 - **Cards** are lines starting with `.` in column 1, inside the picture: `.tran`,
   `.ac`, `.model`, `.measure`, `.include`. A `+` line in column 1 continues one.
 - **Anything else is drawing**: text, a stub with a node's name (`line right 0.5 from
-  Out; "Vout" ljust at last line.end + (0.05,0)`), a `#` comment with the hand
+  Out; "$v_o$" ljust at last line.end + (0.05,0)`), a `#` comment with the hand
   estimate. None of it reaches the netlist, whose title is always `* netlist extracted
   by dune-pic`.
 - **Look at the drawing** before delivering it: `rsvg-convert figure.svg -o figure.png`
@@ -62,8 +83,8 @@ How it is read:
 
 Two points and a value. The drawing shows the value as written (`2.2k`, `DC 12`); an
 optional last argument is a text drawn in its place, which is how a part gets its
-name on the schematic: `R1: resistor(In, Out, 2.2k, "R1 = 2.2k")`, `V1: vsource(In,
-(0,0), DC 12, "12 V")`. The card still takes the value.
+name on the schematic: `R1: resistor(In, Out, 2.2k, "$R_1 = 2.2\,\mathrm{k}\Omega$")`,
+`V1: vsource(In, (0,0), DC 12, "$12\,\mathrm{V}$")`. The card still takes the value.
 
 | Macro | Card | Pins |
 |---|---|---|
@@ -90,15 +111,16 @@ A centre and a model:
 .PS
 # common emitter: gain about -R3/R4 = -4.7
 spice = 1
-Q1: npn((3,1.5), QN)
+texlabels = 1
+Q1: npn((3,1.5), QN, "$Q_1$")
 Vb: (2,1.5); Vin: (1,1.5); Vout: (3.16,2.4)
-V2: acsource((0.3,1.5), (0.3,0), SIN(0 10m 1k))
-C1: capacitor(Vin, Vb, 10u)
-R1: resistor((2,3.5), Vb, 47k)
-R2: resistor(Vb, (2,0), 10k)
-R3: resistor((3.16,3.5), Vout, 4.7k)
-R4: resistor(Q1.E, (3.16,0), 1k)
-V1: vsource((5,3.5), (5,0), DC 12)
+V2: acsource((0.3,1.5), (0.3,0), SIN(0 10m 1k), "$v_i$")
+C1: capacitor(Vin, Vb, 10u, "$C_1$")
+R1: resistor((2,3.5), Vb, 47k, "$R_1$")
+R2: resistor(Vb, (2,0), 10k, "$R_2$")
+R3: resistor((3.16,3.5), Vout, 4.7k, "$R_3$")
+R4: resistor(Q1.E, (3.16,0), 1k, "$R_4$")
+V1: vsource((5,3.5), (5,0), DC 12, "$V_{CC}$")
 line from V2.P to C1.P
 line from C1.N to Q1.B
 line from R3.N to Q1.C
@@ -113,8 +135,7 @@ ground((3.9,0))
 ```
 
 The drawing language itself (positions, labels, text, margins) is pic: the rpic skill
-and https://rpic.dev cover it. With `texlabels = 1` in the figure, `dune pic --svg`
-typesets `$…$` labels as math, as `rpic -t` does.
+and https://rpic.dev cover it. Labels: see "Labels are LaTeX" above.
 
 ## A Circuit_macros figure (m4)
 
@@ -127,10 +148,11 @@ says what it is to SPICE:
 include(libspice.m4)
 cct_init
 spice = 1
-spice_rev(V1, DC 0 AC 1, `source(up_ elen_); llabel(-,v_s,+)')
-spice_elem(R1, 1k, `resistor(right_ elen_); llabel(,R,)')
+texlabels = 1
+spice_rev(V1, DC 0 AC 1, `source(up_ elen_, AC); llabel($-$,$v_s$,$+$)')
+spice_elem(R1, 1k, `resistor(right_ elen_); llabel(,$R$,)')
 Out: Here
-spice_elem(C1, 1u, `capacitor(down_ elen_); rlabel(,C,)')
+spice_elem(C1, 1u, `capacitor(down_ elen_); rlabel(,$C$,)')
 line to V1.N
 spice_ground
 .ac dec 10 1 100k
