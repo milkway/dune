@@ -139,6 +139,29 @@ C1 out 0 1n
 run.plots[0].df()   # polars DataFrame: time, v(in), v(out)…
 ```
 
+## Agent Skill
+
+[`skills/dune`](skills/dune) is an [Agent Skill](https://agentskills.io): it
+teaches a coding agent to write a deck (or a schematic that carries one),
+run it with `dune`, check the numbers against a hand estimate and deliver
+the deck with the result.
+
+```sh
+# Claude Code, from the marketplace kept in the rpic repository
+/plugin marketplace add milkway/rpic-lang
+/plugin install dune@milkway
+
+# without the plugin system: the folder is the skill
+git clone --depth 1 https://github.com/milkway/dune
+cp -r dune/skills/dune ~/.claude/skills/dune
+
+# claude.ai: zip the folder and upload it under Customize → Skills
+(cd dune/skills && zip -r dune.zip dune)
+```
+
+The skill needs `dune` on the `PATH`, or one of the packages above. CI runs
+every example in it with the engine of the same commit.
+
 ## Repository layout
 
 | Path | What |
@@ -153,6 +176,7 @@ run.plots[0].df()   # polars DataFrame: time, v(in), v(out)…
 | `python/`, `r/` | The `spice3` (PyPI) and `spice` (R) packages |
 | `corpus/` | SPICE3f5 sources (the reference), test decks, ngspice goldens |
 | `site/` | The website and examples gallery |
+| `skills/dune` | The Agent Skill |
 
 ## Philosophy
 

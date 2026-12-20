@@ -50,6 +50,13 @@ jobs:
           echo "CIRCUIT_MACROS=$RUNNER_TEMP/circuit_macros" >> "$GITHUB_ENV"
       - name: Test
         run: cargo test --workspace
+      # Every deck and figure of skills/dune is run with the command just
+      # built: a change that breaks what the skill teaches fails here.
+      # (Its Python examples are skipped: no `spice` module in this job.)
+      - name: Skill examples run
+        run: |
+          cargo build -p dune-cli
+          PATH="$PWD/target/debug:$PATH" CM="$CIRCUIT_MACROS" python3 skills/dune/scripts/check_snippets.py
       - name: Parallel sweep and device load (bit-identical to sequential)
         run: |
           cargo clippy -p dune-core --features parallel --all-targets -- -D warnings
