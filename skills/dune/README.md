@@ -27,10 +27,6 @@ yourself (the Homebrew formula of the tap `milkway/tap`, a `.deb`, the crate `du
 `spice`, or the npm package — see the site). dune reads the deck you give it and prints
 numbers or writes a rawfile or an SVG; it sends nothing anywhere and runs no other program.
 
-## Install
-
-In Claude Code: `/plugin marketplace add milkway/rpic-lang`, then `/plugin install dune-spice@milkway`.
-
 ## Credits and licence
 
 SPICE is Berkeley's; Circuit_macros and dpic are Dwight Aplevich's. dune and this skill are
