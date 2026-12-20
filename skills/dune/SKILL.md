@@ -87,9 +87,10 @@ With `-r`, `.op` and `.print` results are written to the file and not printed (o
 `.measure` and `.four` still are): run without `-r` to read them.
 For the waveform itself (a plot, a data frame), use Python or R (`references/run.md`).
 
-No `dune` binary: `brew install milkway/tap/dune` (plain `brew install dune` is the
-OCaml build system), `pip install spice3`, `install.packages("spice")`, `npm i
-@strategicprojects/dune-sim`; more in `references/run.md`.
+No `dune` binary: do not install it yourself. Tell the user it is missing and point them
+to https://milkway.github.io/dune/ (the Homebrew formula of the tap `milkway/tap` — the
+plain Homebrew `dune` is the OCaml build system —, a `.deb`, binaries, and the Python, R
+and JavaScript packages); the names are in `references/run.md`.
 
 ## 4. Check before you believe it
 

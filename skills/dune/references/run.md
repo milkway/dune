@@ -2,16 +2,19 @@
 
 One engine under every interface: a deck gives the same numbers in all of them.
 
-| Interface | Install | Good for |
+| Interface | What it is | Good for |
 |---|---|---|
-| `dune` command | `brew install milkway/tap/dune` (macOS, Linux) · `.deb` (`dune-spice`), static Linux binary, macOS and Windows binaries at https://github.com/milkway/dune/releases/latest | a number, a table, a rawfile |
-| Python `spice3` (`import spice`) | `pip install spice3` | data frames, plots, sweeps, Monte Carlo |
-| R `spice` | `install.packages("spice")` | tibbles, ggplot2, `{spice}` chunks in Quarto / R Markdown |
-| JavaScript `@strategicprojects/dune-sim` | `npm i @strategicprojects/dune-sim` | the browser and Node (WebAssembly) |
-| Rust `dune-core`, `dune-netlist`, `dune-pic` | `cargo add dune-core dune-netlist` | embedding |
+| `dune` command | the Homebrew formula `dune` of the tap `milkway/tap` (macOS, Linux) · the `.deb` `dune-spice`, a static Linux binary, macOS and Windows binaries at https://github.com/milkway/dune/releases/latest | a number, a table, a rawfile |
+| Python (`import spice`) | the package `spice3` on PyPI | data frames, plots, sweeps, Monte Carlo |
+| R | the CRAN package `spice` | tibbles, ggplot2, `{spice}` chunks in Quarto / R Markdown |
+| JavaScript | the npm package `@strategicprojects/dune-sim` | the browser and Node (WebAssembly) |
+| Rust | the crates `dune-core`, `dune-netlist`, `dune-pic` | embedding |
 
-`brew install dune` and Debian's `dune` are the OCaml build system: use the tap and the
-`dune-spice` package. If a `dune` on the PATH answers with OCaml's help, it is the wrong
+Installing any of them is the user's step, not yours: when one is missing, say so and
+give them https://milkway.github.io/dune/.
+
+Homebrew's own `dune` and Debian's `dune` are the OCaml build system: the simulator is
+the tap's formula and the `dune-spice` package. If a `dune` on the PATH answers with OCaml's help, it is the wrong
 one.
 
 ## Command line
@@ -155,12 +158,12 @@ c(mean(vout), sd(vout))               # about 5 V and 60 mV
 spice_op(spice_run(mc_deck, options = list(seed = 17)))      # one draw, repeatable
 ```
 
-- **Which version**: `install.packages("spice")` gives the CRAN release. CRAN's 0.1.0
-  runs decks and pic figures, but its engine is older: it has no random functions
-  (`gauss(…)` in a `.param` is a parse error there), no seed, no `.four`
-  (`spice_fourier()`), no m4 figures. For those install the development version,
-  `remotes::install_github("milkway/dune", subdir = "r")` (compiles Rust, needs
-  `cargo`), until 0.2.0 is on CRAN. `packageVersion("spice")` says which one is loaded.
+- **Which version**: CRAN has 0.1.0, which runs decks and pic figures but has an older
+  engine: no random functions (`gauss(…)` in a `.param` is a parse error there), no
+  seed, no `.four` (`spice_fourier()`), no m4 figures. Those need 0.2.0, which until it
+  reaches CRAN is the development version in the `r/` folder of the dune repository (it
+  compiles Rust) — the user's choice to install. `packageVersion("spice")` says which
+  one is loaded.
 - A Circuit_macros figure: `spice_pic("fig.m4", m4 = list(include_dirs = CM, inputs =
   "svg.m4"))`.
 - `spice_fourier(plot, 60, "v(out)")` gives the harmonics of a transient plot as a

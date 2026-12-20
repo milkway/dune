@@ -23,7 +23,7 @@ numbers and tells you the command that reproduces the result.
 
 The skill has no hooks, no MCP server and no network access of its own. It asks Claude to
 run the `dune` command line program, or one of its language bindings, which you install
-yourself (Homebrew, a `.deb`, `cargo install dune-cli`, `pip install spice3`, the R package
+yourself (the Homebrew formula of the tap `milkway/tap`, a `.deb`, the crate `dune-cli`, the PyPI package `spice3`, the R package
 `spice`, or the npm package — see the site). dune reads the deck you give it and prints
 numbers or writes a rawfile or an SVG; it sends nothing anywhere and runs no other program.
 
