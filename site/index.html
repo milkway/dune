@@ -492,6 +492,17 @@ run                     <span class="c-cmt"># tidy tibble, one row per point</sp
 spice_pic(<span class="c-card">"lowpass.pic"</span>) |&gt; spice_run()</code></pre>
         </div>
       </div>
+      <h3 style="margin-top:34px">For coding agents</h3>
+      <p class="sub">The repository carries an <a href="https://agentskills.io">Agent Skill</a>, <a href="https://github.com/milkway/dune/tree/main/skills/dune"><code>skills/dune</code></a>: it teaches a coding agent to choose the analysis that answers a question, write the deck or a schematic that simulates, run it, and check the numbers against a hand estimate. Every example in it is run by CI.</p>
+      <div class="panel">
+<pre><code><span class="c-cmt"># Claude Code — the marketplace kept in the rpic repository</span>
+/plugin marketplace add milkway/rpic-lang
+/plugin install dune@milkway
+
+<span class="c-cmt"># any agent that reads skills from a folder</span>
+<span class="c-prompt">$</span> <span class="c-cmd">git</span> clone --depth 1 https://github.com/milkway/dune
+<span class="c-prompt">$</span> <span class="c-cmd">cp</span> -r dune/skills/dune ~/.claude/skills/dune</code></pre>
+      </div>
     </div>
   </section>
 
