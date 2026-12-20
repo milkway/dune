@@ -1116,15 +1116,15 @@ checksum = "6c20b6793b5c2fa6553b250154b78d6d0db37e72700ae35fad9387a46f487c97"
 
 [[package]]
 name = "rpic-core"
-version = "0.21.2"
+version = "0.22.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "51d0e85131142d028f11ba667ebeeed0641af0c22093c2171c659845b8745d1c"
+checksum = "a89238adf5bfe8262b50b885fd8acad5bae580cc53997dac84cebbb2159aafe6"
 
 [[package]]
 name = "rpic-render"
-version = "0.21.2"
+version = "0.22.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bedf3c252f848623896ce06b6beaeee497aeef37df1d7082308254b46460f74b"
+checksum = "e76acd5b896e309e6002c02455bfbd33128bca138f595b5d0025f0ec0ee2a405"
 dependencies = [
  "ratex-layout",
  "ratex-parser",

@@ -108,8 +108,8 @@ regex-lite                   0.1.9      MIT OR Apache-2.0                  The R
 regex-syntax                 0.8.11     MIT OR Apache-2.0                  The Rust Project Developers; Andrew Gallant <jamslam@gmail.com>
 rm4                          0.1.1      BSD-2-Clause                       (not stated)
 roxmltree                    0.20.0     MIT OR Apache-2.0                  Yevhenii Reizner <razrfalcon@gmail.com>
-rpic-core                    0.21.2     BSD-2-Clause                       André Leite <leite@de.ufpe.br>
-rpic-render                  0.21.2     BSD-2-Clause                       André Leite <leite@de.ufpe.br>
+rpic-core                    0.22.0     BSD-2-Clause                       André Leite <leite@de.ufpe.br>
+rpic-render                  0.22.0     BSD-2-Clause                       André Leite <leite@de.ufpe.br>
 rustversion                  1.0.23     MIT OR Apache-2.0                  David Tolnay <dtolnay@gmail.com>
 same-file                    1.0.6      Unlicense/MIT                      Andrew Gallant <jamslam@gmail.com>
 savvy                        0.11.0     MIT                                Hiroaki Yutani

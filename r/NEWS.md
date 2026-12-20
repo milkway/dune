@@ -9,7 +9,7 @@
   PNG elsewhere through the rsvg package (now suggested). An example
   report: `system.file("examples/rc-report.qmd", package = "spice")`.
 
-* Built on rpic 0.21.2 (no change to what a figure draws). **Building
+* Built on rpic 0.22.0 (it reads Circuit_macros closer to dpic; the package's figures draw the same). **Building
   the package needs Rust 1.89** (it was 1.88): rpic declares it.
 
 * **Subcircuits for Circuit_macros elements.** `libspice.m4` gains

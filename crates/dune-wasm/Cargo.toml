@@ -2,7 +2,7 @@
 name = "dune-wasm"
 description = "WebAssembly build of the Dune simulator: simulate SPICE3 netlists and rpic figures, render figures to SVG"
 # Own version: the npm package (dune-sim) follows it (npm/build.sh).
-version = "0.20.0"
+version = "0.20.1"
 edition.workspace = true
 rust-version.workspace = true
 # BSIM4 (crates/dune-core/src/bsim4, feature `bsim`, on by default) is
@@ -35,5 +35,5 @@ serde_json = { version = "1", default-features = false, features = ["std", "floa
 wasm-bindgen = { version = "0.2", default-features = false, features = ["std"] }
 js-sys = { version = "0.3", default-features = false, features = ["std"] }
 console_error_panic_hook = { version = "0.1", optional = true }
-rpic-core = { version = "=0.21.2", optional = true }
-rpic-render = { version = "=0.21.2", default-features = false, features = ["math"], optional = true }
+rpic-core = { version = "=0.22.0", optional = true }
+rpic-render = { version = "=0.22.0", default-features = false, features = ["math"], optional = true }
