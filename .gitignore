@@ -49,3 +49,6 @@ r/src/dune/
 r/tests/testthat/corpus/
 spice_*.tar.gz
 r/docs/
+
+# results of `claude plugin eval`
+skills/*/evals/results/

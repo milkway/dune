@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: divider-figure
+expected_outcome: |
+  A pic figure marked spice = 1 that draws a voltage divider (12 V source, R1 = 2.2 kΩ, R2 = 1 kΩ, ground), with every label written as LaTeX math under texlabels = 1; the SVG produced by dune pic --svg; and the simulated output voltage, 3.75 V, with the command.

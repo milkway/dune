@@ -1,0 +1,26 @@
+{
+  "name": "dune",
+  "displayName": "dune — circuit simulation",
+  "version": "0.1.0",
+  "description": "Simulate electronic circuits with dune, a SPICE3 simulator in Rust: write a deck or a schematic that simulates, run it, check the numbers against a hand estimate.",
+  "author": {
+    "name": "André Leite",
+    "url": "https://github.com/milkway"
+  },
+  "homepage": "https://milkway.github.io/dune/",
+  "repository": "https://github.com/milkway/dune",
+  "license": "BSD-3-Clause",
+  "keywords": [
+    "spice",
+    "circuits",
+    "simulation",
+    "electronics",
+    "netlist"
+  ],
+  "icon": "./icon.svg",
+  "documentationUrl": "https://milkway.github.io/dune/",
+  "supportUrl": "https://github.com/milkway/dune/issues",
+  "skills": [
+    "./"
+  ]
+}

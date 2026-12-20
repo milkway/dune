@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: bandpass-design
+expected_outcome: |
+  A SPICE deck of a series RLC band-pass with R = 100 Ω, L ≈ 7.96 mH and C ≈ 31.8 nF (f0 = 10 kHz, Q = 5), an .ac run with .measure cards, simulated with dune; the answer reports a centre frequency of about 10 kHz and a 3 dB bandwidth of about 2 kHz, next to the hand values, with the command that reproduces them.

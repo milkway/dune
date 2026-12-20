@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: rlc-step
+expected_outcome: |
+  A deck of a series RLC (20 Ω, 1 mH, 100 nF) driven by a 5 V step with the output on the capacitor, a .tran run fine enough to resolve the ringing, simulated with dune; the answer gives an overshoot of about 73 % (peak about 8.65 V) and a 2 % settling time of roughly 0.38 ms, compared with the hand values (zeta = 0.1).
