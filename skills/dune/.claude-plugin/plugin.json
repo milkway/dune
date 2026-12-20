@@ -1,5 +1,5 @@
 {
-  "name": "dune",
+  "name": "dune-spice",
   "displayName": "dune",
   "version": "0.2.0",
   "description": "Simulate electronic circuits with dune, a SPICE3 simulator in Rust: write a deck or a schematic that simulates, run it, check the numbers against a hand estimate.",

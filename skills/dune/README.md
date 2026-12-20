@@ -29,7 +29,7 @@ numbers or writes a rawfile or an SVG; it sends nothing anywhere and runs no oth
 
 ## Install
 
-In Claude Code: `/plugin marketplace add milkway/rpic-lang`, then `/plugin install dune@milkway`.
+In Claude Code: `/plugin marketplace add milkway/rpic-lang`, then `/plugin install dune-spice@milkway`.
 
 ## Credits and licence
 

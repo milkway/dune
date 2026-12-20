@@ -149,7 +149,7 @@ the deck with the result.
 ```sh
 # Claude Code, from the marketplace kept in the rpic repository
 /plugin marketplace add milkway/rpic-lang
-/plugin install dune@milkway
+/plugin install dune-spice@milkway
 
 # without the plugin system: the folder is the skill
 git clone --depth 1 https://github.com/milkway/dune
