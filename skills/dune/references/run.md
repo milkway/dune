@@ -90,24 +90,83 @@ several names; `mode="zip"` pairs them).
 
 A figure: `spice.pic.extract(source)` gives `.netlist` and `.diagnostics`;
 `spice.simulate(extraction)` runs it; `spice.pic.render(source)` is the SVG. For a
-Circuit_macros figure pass `m4=True` or `m4={…}` with the include directories.
+Circuit_macros figure pass `m4={"include_dirs": [CM], "inputs": ["svg.m4"]}` (or `m4=True`
+when the figure includes nothing).
 
 ## R
 
 ```r
 library(spice)
-run <- spice_run("rc.cir")            # a path, or the deck as one string
-spice_tidy(run)                       # long tibble: plot, variable, scale, value
-spice_wide(run, "tran")               # one column per variable
-spice_op(run)                         # the operating point
-fig <- spice_pic("figure.pic")        # a pic figure marked spice = 1
-spice_run(fig)
-mc <- spice_sweep(deck, seed = 1:200, .threads = 0)
+
+deck <- "rc low-pass: rise time 2.2*R*C = 2.2 ms
+V1 in 0 PULSE(0 1 0 1n 1n 1 2)
+R1 in out 1k
+C1 out 0 1u
+.tran 10u 5m
+.measure tran trise TRIG v(out) VAL=0.1 RISE=1 TARG v(out) VAL=0.9 RISE=1
+.end
+"
+run <- spice_run(deck)                # the deck as one string, or a path to a file
+run$diagnostics                       # tibble of warnings: read it
+run$measurements                      # tibble: name, value, trig, targ, at, ...
+stopifnot(abs(run$measurements$value[1] - 2.2e-3) < 1e-4)
+long <- spice_tidy(run)               # long tibble: plot, point, scale_name, scale, variable, type, value
+wide <- spice_wide(run, "tran")       # one column per variable: time, v(in), i(v1), v(out)
+plot <- spice_plots(run)[[1]]         # a spice_plot; ggplot2::autoplot(plot) draws it
+
+op <- spice_run("divider: 7.5 V
+V1 in 0 DC 10
+R1 in out 1k
+R2 out 0 3k
+.op
+.end
+")
+spice_op(op)                          # named vector: v(in), i(v1), v(out)
 ```
 
-`autoplot()` gives a quick look with ggplot2. In Quarto and R Markdown a
-```` ```{spice} ```` chunk holds a deck — or, in the development version, a figure that
-is drawn in the document and simulated from the same text.
+A figure and a Monte Carlo — these need version 0.2.0 or later (see below):
+
+```r
+library(spice)
+
+fig <- spice_pic("spice = 1
+In: (0,1.5); Out: (2.5,1.5)
+V1: vsource(In, (0,0), DC 10)
+R1: resistor(In, Out, 1k)
+R2: resistor(Out, (2.5,0), 3k)
+line from V1.N to R2.N
+ground((1.25,0))
+.op
+")                                    # the figure as text, or a path; prints the netlist
+spice_op(spice_run(fig))
+svg <- spice_pic_svg(fig)             # the drawing, as SVG text
+
+mc_deck <- "divider with 5 % resistors
+.param rv={gauss(1k, 0.05, 3)}
+V1 in 0 DC 10
+R1 in out {rv}
+R2 out 0 {rv}
+.op
+.end
+"
+mc <- spice_sweep(mc_deck, seed = 1:200, .threads = 0)       # 200 draws
+vout <- subset(spice_tidy(mc), variable == "v(out)")$value
+c(mean(vout), sd(vout))               # about 5 V and 60 mV
+spice_op(spice_run(mc_deck, options = list(seed = 17)))      # one draw, repeatable
+```
+
+- **Which version**: `install.packages("spice")` gives the CRAN release. CRAN's 0.1.0
+  runs decks and pic figures, but its engine is older: it has no random functions
+  (`gauss(…)` in a `.param` is a parse error there), no seed, no `.four`
+  (`spice_fourier()`), no m4 figures. For those install the development version,
+  `remotes::install_github("milkway/dune", subdir = "r")` (compiles Rust, needs
+  `cargo`), until 0.2.0 is on CRAN. `packageVersion("spice")` says which one is loaded.
+- A Circuit_macros figure: `spice_pic("fig.m4", m4 = list(include_dirs = CM, inputs =
+  "svg.m4"))`.
+- `spice_fourier(plot, 60, "v(out)")` gives the harmonics of a transient plot as a
+  tibble; a `.four` card in the deck lands in `run$fourier`.
+- In Quarto and R Markdown a ```` ```{spice} ```` chunk holds a deck — or, from 0.2.0, a
+  figure that is drawn in the document and simulated from the same text.
 
 ## JavaScript
 
