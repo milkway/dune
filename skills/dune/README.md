@@ -16,7 +16,7 @@ numbers and tells you the command that reproduces the result.
   and the netlist; Circuit_macros figures through `libspice.m4`. Labels are LaTeX.
 - `references/run.md` — the command line, Python (`spice3`), R (`spice`), JavaScript
   (`@strategicprojects/dune-sim`), rawfiles, and comparing with ngspice.
-- `scripts/check_snippets.py` — runs every example of the skill; the project's CI runs it.
+- Every example in these pages is run by the project's CI.
 - `evals/` — three tasks with graders, for `claude plugin eval`.
 
 ## What it needs and what it does on your machine

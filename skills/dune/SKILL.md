@@ -3,7 +3,7 @@ name: dune
 description: Simulate electronic circuits with dune, a SPICE3 simulator written in Rust (the same netlists as SPICE3f5 and ngspice; command line, Python, R, JavaScript). Use this skill whenever the user wants to simulate, analyse or check a circuit — operating point, DC sweep, transient, AC/Bode, a filter's cutoff, rise time, gain, harmonics or THD, tolerances and Monte Carlo — or mentions a SPICE netlist or deck, a `.cir` file, ngspice, `.tran`/`.ac`/`.op`/`.measure`, a schematic that simulates (a pic figure marked `spice = 1`, a Circuit_macros figure), or says "simular circuito", "netlist", "resposta em frequência" — even when no tool is named.
 license: BSD-3-Clause
 metadata:
-  version: "0.1"
+  version: "0.2"
 ---
 
 # dune — a circuit in text, numbers out

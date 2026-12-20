@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Run every example of the skill with the real dune and report the ones that fail.
 
-    python3 scripts/check_snippets.py
+    python3 .github/scripts/check_skill_snippets.py
 
 Fenced blocks are run by their language: ```spice with `dune -b`, ```pic with
 `dune pic --run`, ```m4 with `dune pic --m4 -I $CM svg.m4 --run` (skipped, and said
@@ -13,7 +13,7 @@ marked `skip` (```python skip) is left alone. A run fails on a non-zero exit, on
 """
 import os, pathlib, re, subprocess, sys, tempfile
 
-here = pathlib.Path(__file__).resolve().parent.parent
+here = pathlib.Path(__file__).resolve().parents[2] / "skills" / "dune"
 docs = [here / "SKILL.md"] + sorted((here / "references").glob("*.md"))
 fence = re.compile(r"^```(spice|pic|m4|python|r)([^\n]*)\n(.*?)^```", re.M | re.S)
 

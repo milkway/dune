@@ -56,7 +56,7 @@ jobs:
       - name: Skill examples run
         run: |
           cargo build -p dune-cli
-          PATH="$PWD/target/debug:$PATH" CM="$CIRCUIT_MACROS" python3 skills/dune/scripts/check_snippets.py
+          PATH="$PWD/target/debug:$PATH" CM="$CIRCUIT_MACROS" python3 .github/scripts/check_skill_snippets.py
       - name: Parallel sweep and device load (bit-identical to sequential)
         run: |
           cargo clippy -p dune-core --features parallel --all-targets -- -D warnings
