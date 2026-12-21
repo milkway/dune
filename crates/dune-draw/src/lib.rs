@@ -25,6 +25,11 @@
 //! for places that share a label. The grid can always be drawn, and is
 //! what [`Layout::Auto`] falls back on.
 //!
+//! A `*pic: …` comment in the deck fixes part of the layout: `layout
+//! wired|grid`, `order V1 R1 …` (the first columns), `level NODE N`,
+//! `supply NODE`, `pose R1 up|down|flat`. A hint moves things; what is
+//! connected to what stays the deck's, and [`verify`] holds as ever.
+//!
 //! What a figure can hold is what the extractor reads: the elements
 //! `R C L V I D Q M J Z S W X T O E F G H K`. A deck with another
 //! element (`B`, `U`, …), or a form the prelude has no macro for, is
@@ -153,6 +158,8 @@ enum Pose {
     Down,
     /// Lying, first node at the left.
     Flat,
+    /// Lying, first node at the right.
+    FlatRev,
 }
 
 /// The family of symbol an element is drawn with: what a layout needs
@@ -197,15 +204,12 @@ impl Elem {
     /// The way pin `i` points when the element stands `pose`.
     fn dir(&self, i: usize, pose: Pose) -> Dir {
         let native = self.pins[i].dir;
-        if self.shape != Shape::TwoTerm {
-            return native;
-        }
-        match (pose, i) {
-            (Pose::Up, _) => native,
-            (Pose::Down, 0) => Dir::Down,
-            (Pose::Down, _) => Dir::Up,
-            (Pose::Flat, 0) => Dir::Left,
-            (Pose::Flat, _) => Dir::Right,
+        match (self.shape, pose, i) {
+            (Shape::TwoTerm, Pose::Down, 0) | (Shape::Dep4, Pose::Down, 0) => Dir::Down,
+            (Shape::TwoTerm, Pose::Down, _) | (Shape::Dep4, Pose::Down, 1) => Dir::Up,
+            (Shape::TwoTerm, Pose::Flat, 0) | (Shape::TwoTerm, Pose::FlatRev, 1) => Dir::Left,
+            (Shape::TwoTerm, Pose::Flat, _) | (Shape::TwoTerm, Pose::FlatRev, _) => Dir::Right,
+            _ => native,
         }
     }
 
@@ -438,6 +442,7 @@ impl Builder {
                             Pose::Up => (pt(x, y + 0.5), pt(x, y - 0.5)),
                             Pose::Down => (pt(x, y - 0.5), pt(x, y + 0.5)),
                             Pose::Flat => (pt(x - 0.5, y), pt(x + 0.5, y)),
+                            Pose::FlatRev => (pt(x + 0.5, y), pt(x - 0.5, y)),
                         };
                         format!("{lab}: {mac}({p}, {n}, {value}{disp})")
                     }),
@@ -476,11 +481,12 @@ impl Builder {
                             node: n[3].clone(),
                         },
                     ],
-                    call: Box::new(move |x, y, value, _pose| {
+                    call: Box::new(move |x, y, value, pose| {
+                        let up = if pose == Pose::Down { -0.5 } else { 0.5 };
                         format!(
                             "{lab}: {mac}({}, {}, {}, {}, {value}{disp})",
-                            pt(x + 0.3, y + 0.5),
-                            pt(x + 0.3, y - 0.5),
+                            pt(x + 0.3, y + up),
+                            pt(x + 0.3, y - up),
                             pt(x - 0.4, y + 0.25),
                             pt(x - 0.4, y - 0.25)
                         )
@@ -619,16 +625,38 @@ impl Builder {
             }
             'M' => {
                 // `M d g s model`: three nodes are another device (a
-                // vertical power MOSFET), which no figure element is.
+                // vertical power MOSFET), with no body pin.
                 if toks
                     .get(4)
                     .is_some_and(|t| self.models.contains_key(&t.text.to_ascii_lowercase()))
                 {
-                    self.err(
-                        line,
-                        format!("{name}: a MOSFET of three nodes (the figure draws four: D G S B)"),
-                    );
-                    return None;
+                    let n = nodes(self, 3)?;
+                    let model = toks[4].text;
+                    let p = self.model_type(line, name, model, "nmos") == "pmos";
+                    let value = value_of(self, 4)?;
+                    let (mac, d, s) = if p {
+                        ("pmos3", Dir::Down, Dir::Up)
+                    } else {
+                        ("nmos3", Dir::Up, Dir::Down)
+                    };
+                    let pins = vec![
+                        Pin {
+                            name: "D",
+                            dir: d,
+                            node: n[0].clone(),
+                        },
+                        Pin {
+                            name: "G",
+                            dir: Dir::Left,
+                            node: n[1].clone(),
+                        },
+                        Pin {
+                            name: "S",
+                            dir: s,
+                            node: n[2].clone(),
+                        },
+                    ];
+                    return Some(centered(label, mac, name, value, pins));
                 }
                 let n = nodes(self, 4)?;
                 let Some(model) = toks.get(5).map(|t| t.text) else {
@@ -983,6 +1011,12 @@ pub fn draw(deck: &str, opts: &Options) -> Result<Drawn, DrawError> {
                 let t = tokens(text);
                 if let (Some(name), Some(ty)) = (t.get(1), t.get(2)) {
                     let ty = ty.text.split('(').next().unwrap_or("");
+                    // A power MOSFET says its channel in a flag.
+                    let pchan = ty.eq_ignore_ascii_case("vdmos")
+                        && text
+                            .split(|c: char| !c.is_ascii_alphanumeric())
+                            .any(|w| w.eq_ignore_ascii_case("pchan"));
+                    let ty = if pchan { "pmos" } else { ty };
                     b.models
                         .insert(name.text.to_ascii_lowercase(), ty.to_ascii_lowercase());
                 }
@@ -1056,11 +1090,83 @@ pub fn draw(deck: &str, opts: &Options) -> Result<Drawn, DrawError> {
         labels: &labels,
         renames: &renames,
     };
-    let (body, layout) = match opts.layout {
+    // The deck's own word on the layout: `*pic: …` comments.
+    let mut hints = wired::Hints::default();
+    let mut hinted = None;
+    for h in &read.hints {
+        let words: Vec<&str> = h.text.split_whitespace().collect();
+        let head = words.first().map(|w| w.to_ascii_lowercase());
+        let elem = |w: &str| elems.iter().position(|e| e.label.eq_ignore_ascii_case(w));
+        let node = |w: &str| {
+            (!is_ground(w) && all_nodes.iter().any(|n| n.eq_ignore_ascii_case(w)))
+                .then(|| w.to_ascii_lowercase())
+        };
+        match (head.as_deref(), &words[words.len().min(1)..]) {
+            (Some("layout"), [l]) => match l.to_ascii_lowercase().as_str() {
+                "wired" => hinted = Some(Layout::Wired),
+                "grid" => hinted = Some(Layout::Grid),
+                _ => b.warn(h.line, format!("`*pic: layout {l}`: wired or grid")),
+            },
+            (Some("order"), names) if !names.is_empty() => {
+                for name in names {
+                    match elem(name) {
+                        Some(i) if !hints.order.contains(&i) => hints.order.push(i),
+                        Some(_) => {}
+                        None => b.warn(h.line, format!("`*pic: order`: no element {name}")),
+                    }
+                }
+            }
+            (Some("level"), [n, l]) => match (node(n), l.parse::<usize>()) {
+                (Some(k), Ok(l)) if (1..=99).contains(&l) => {
+                    hints.level.insert(k, l);
+                }
+                (None, _) => b.warn(h.line, format!("`*pic: level`: no node {n}")),
+                _ => b.warn(h.line, format!("`*pic: level {n} {l}`: a level from 1 up")),
+            },
+            (Some("supply"), [n]) => match node(n) {
+                Some(k) => hints.supply.push(k),
+                None => b.warn(h.line, format!("`*pic: supply`: no node {n}")),
+            },
+            (Some("pose"), [name, p]) => {
+                let stand = match p.to_ascii_lowercase().as_str() {
+                    "up" => Some(wired::Stand::Up),
+                    "down" => Some(wired::Stand::Down),
+                    "flat" => Some(wired::Stand::Flat),
+                    _ => None,
+                };
+                match (elem(name), stand) {
+                    (Some(i), Some(stand)) if elems[i].shape == Shape::TwoTerm => {
+                        hints.pose.insert(i, stand);
+                    }
+                    (Some(_), Some(_)) => b.warn(
+                        h.line,
+                        format!("`*pic: pose`: {name} is not a two-terminal element"),
+                    ),
+                    (None, _) => b.warn(h.line, format!("`*pic: pose`: no element {name}")),
+                    (_, None) => {
+                        b.warn(h.line, format!("`*pic: pose {name} {p}`: up, down or flat"))
+                    }
+                }
+            }
+            _ => b.warn(
+                h.line,
+                format!(
+                    "`*pic: {}` is not a hint (layout, order, level, supply, pose)",
+                    h.text
+                ),
+            ),
+        }
+    }
+    // What the caller asks for comes before what the deck says.
+    let want = match opts.layout {
+        Layout::Auto => hinted.unwrap_or(Layout::Auto),
+        asked => asked,
+    };
+    let (body, layout) = match want {
         Layout::Grid => (grid::body(&elems, &net, opts.columns), Layout::Grid),
-        Layout::Wired | Layout::Auto => match wired::body(&elems, &net) {
+        Layout::Wired | Layout::Auto => match wired::body(&elems, &net, &hints) {
             Ok(body) => (body, Layout::Wired),
-            Err(why) if opts.layout == Layout::Wired => {
+            Err(why) if want == Layout::Wired || !hints.is_empty() => {
                 b.warn(0, format!("no wired layout ({why}); drawn on the grid"));
                 (grid::body(&elems, &net, opts.columns), Layout::Grid)
             }
@@ -1117,6 +1223,119 @@ mod tests {
             layout: Layout::Grid,
             ..Options::default()
         }
+    }
+
+    /// The two end points of the call labelled `label`.
+    fn ends(pic: &str, label: &str) -> [(f64, f64); 2] {
+        let line = pic
+            .lines()
+            .find(|l| l.starts_with(&format!("{label}: ")))
+            .unwrap_or_else(|| panic!("no {label} in\n{pic}"));
+        let mut pts = line.split('(').skip(2).map(|t| {
+            let t = t.split(')').next().unwrap();
+            let (x, y) = t.split_once(',').unwrap();
+            (x.trim().parse().unwrap(), y.trim().parse().unwrap())
+        });
+        [pts.next().unwrap(), pts.next().unwrap()]
+    }
+
+    #[test]
+    fn a_lying_element_faces_the_side_its_wires_come_from() {
+        // D4 goes from led_b to col_b, and led_b's other pin (R2) is in
+        // a column at its right: the diode lies with led_b at the right,
+        // on the wire, with no lead around it.
+        let deck = include_str!("../../../corpus/regress/astable_nocap.cir");
+        let d = draw(deck, &Options::default()).unwrap();
+        assert_eq!(d.layout, Layout::Wired);
+        let [a, k] = ends(&d.pic, "D4");
+        assert!(a.0 > k.0 && a.1 == k.1, "{a:?} {k:?}");
+        assert!(!d.pic.contains("line from D4."), "{}", d.pic);
+        let [a, k] = ends(&d.pic, "D3");
+        assert!(a.0 < k.0, "{a:?} {k:?}");
+    }
+
+    #[test]
+    fn the_columns_are_put_where_fewer_wires_cross() {
+        // A diode bridge: walked from the source, the load comes between
+        // the two diodes of one side and its wires cross the others'.
+        // Moved between the two halves it lies on its wire, and no wire
+        // crosses another.
+        let deck = include_str!("../../../corpus/basic/bridge.cir");
+        let d = draw(deck, &Options::default()).unwrap();
+        assert_eq!(d.layout, Layout::Wired);
+        let [p, n] = ends(&d.pic, "Rload");
+        assert_eq!(p.1, n.1, "{}", d.pic);
+        assert!(!d.pic.contains("line from Rload."), "{}", d.pic);
+        // The same deck, the same figure.
+        assert_eq!(d.pic, draw(deck, &Options::default()).unwrap().pic);
+    }
+
+    const DIVIDER: &str =
+        "divider\nV1 in 0 DC 5\nR1 in out 1k\nR2 out 0 2k\nC1 out 0 1n\n.op\n.end\n";
+
+    #[test]
+    fn a_pic_comment_in_the_deck_fixes_the_layout() {
+        let plain = draw(DIVIDER, &Options::default()).unwrap();
+        assert_eq!(plain.layout, Layout::Wired);
+        // R1 lies between `in` and `out`, and R2 comes before C1.
+        let [a, b] = ends(&plain.pic, "R1");
+        assert_eq!(a.1, b.1);
+        assert!(ends(&plain.pic, "R2")[0].0 < ends(&plain.pic, "C1")[0].0);
+
+        let with = |hint: &str| {
+            let deck = DIVIDER.replacen('\n', &format!("\n*pic: {hint}\n"), 1);
+            let d = draw(&deck, &Options::default()).unwrap();
+            crate::verify(
+                &deck,
+                std::path::Path::new("d.cir"),
+                &d,
+                &Options::default(),
+            )
+            .unwrap();
+            d
+        };
+        let d = with("order V1 C1");
+        assert!(d.warnings.is_empty(), "{:?}", d.warnings);
+        assert!(ends(&d.pic, "C1")[0].0 < ends(&d.pic, "R2")[0].0);
+
+        let d = with("pose R1 up");
+        let [a, b] = ends(&d.pic, "R1");
+        assert!(a.0 == b.0 && a.1 > b.1, "{}", d.pic);
+
+        let d = with("level out 2");
+        assert_eq!(d.layout, Layout::Wired);
+        assert_ne!(d.pic, plain.pic);
+        let [a, b] = ends(&d.pic, "R1");
+        assert_eq!(a.0, b.0, "{}", d.pic);
+
+        assert_eq!(with("layout grid").layout, Layout::Grid);
+        // What the caller asks for wins.
+        let deck = DIVIDER.replacen('\n', "\n*pic: layout grid\n", 1);
+        let wired = Options {
+            layout: Layout::Wired,
+            ..Options::default()
+        };
+        assert_eq!(draw(&deck, &wired).unwrap().layout, Layout::Wired);
+
+        // A hint that names nothing is told, and changes nothing.
+        let d = with("order R9");
+        assert_eq!(d.warnings.len(), 1);
+        assert_eq!(d.pic, plain.pic);
+        assert_eq!(with("sideways").warnings.len(), 1);
+    }
+
+    #[test]
+    fn a_controlled_source_stands_with_its_grounded_first_node_below() {
+        let d = draw(
+            "g\nV1 1 0 DC 2\nR1 1 0 1k\nG1 0 3 1 0 1m\nRg 3 0 2k\nRx 3 0 2k\n.op\n.end\n",
+            &Options::default(),
+        )
+        .unwrap();
+        assert_eq!(d.layout, Layout::Wired);
+        let [p, n] = ends(&d.pic, "G1");
+        assert!(p.1 < n.1, "{p:?} {n:?}");
+        // The upper pin reaches its wire straight: nothing goes around.
+        assert!(!d.pic.contains("line from G1.N to (G1.N.x,0"), "{}", d.pic);
     }
 
     #[test]

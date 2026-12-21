@@ -6,6 +6,13 @@
   supplies on top) or in a grid with node names. The figure is read back
   and compared with the deck before it is returned; a card a figure
   cannot carry is a `spice_error_draw` that lists it with its line.
+  A `*pic: ...` comment in the deck fixes part of the layout: `layout
+  wired|grid`, `order V1 R1 ...`, `level NODE N`, `supply NODE`, `pose
+  R1 up|down|flat`.
+
+* **A MOSFET of three nodes in a figure.** The prelude gains `nmos3`
+  and `pmos3`, with no body pin: the block extracts as `M d g s model`,
+  the card of a power MOSFET (`vdmos`).
 
 * **A figure in a `{spice}` chunk.** The knitr engine takes a pic
   figure marked `spice = 1` as well as a deck: the chunk draws the

@@ -72,7 +72,10 @@ dobradas no `Drawing.passthrough` e argumentos crus em
   stub, como a chave); F/H `P/N` com valor `Vname ganho`; Q ganha o
   substrato opcional `S` (`npn4/pnp4`, C/B/E/S, stub no lado do
   coletor); `nmos4/pmos4` têm o bulk `B` como stub próprio
-  (D-0026).
+  (D-0026); `nmos3/pmos3` não têm pino de corpo: o cartão sai com três
+  nós, `M d g s modelo`, o do MOSFET de potência (`vdmos`). É a
+  ausência do lugar `B` no bloco que diz isso ao extrator, como o `S`
+  diz o substrato de um `Q`.
 - `coupling(L1, L2, k)` (K) não tem pinos: desenha um arco `<->`
   entre os meios das duas bobinas (rótulo `k=…`; empilhadas, o
   rótulo justifica para fora) e emite `K1 L1 L2 k`. Os dois L
@@ -88,6 +91,7 @@ dobradas no `Drawing.passthrough` e argumentos crus em
 - Macros do prelude: resistor, capacitor, inductor, diode, vsource,
   acsource, battery, isource, vcvs, vccs, cccs, ccvs, coupling,
   switch, cswitch, npn, pnp, npn4, pnp4, nmos, pmos, nmos4, pmos4,
+  nmos3, pmos3,
   njfet, pjfet, nmes, pmes, opamp, subckt2…subckt7, tline, ltraline,
   ground. (O `node()`
   interino saiu — nomes de nó são places.)
@@ -193,7 +197,8 @@ corpus, e o header da scene bate a 5e-7.
   "G₁"; o cartão continua com o PULSE completo. Aceitam display: os
   2-terminais com valor (R C L D, v/ac/i-source, battery, cccs,
   ccvs), vcvs/vccs (6º argumento) e os centrados em `At`
-  (npn/pnp/npn4/pnp4, nmos/pmos/nmos4/pmos4, njfet/pjfet, nmes/pmes,
+  (npn/pnp/npn4/pnp4, nmos/pmos/nmos4/pmos4/nmos3/pmos3, njfet/pjfet,
+  nmes/pmes,
   opamp) e as caixas `subckt2…7` (argumento depois do nome).
   coupling, chaves e linhas ficam de fora.
 - Todo bloco que desenha display carrega o marcador reservado

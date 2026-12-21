@@ -53,7 +53,10 @@ const USAGE: &str = "usage: dune -b INPUT.cir [-r OUTPUT.raw]\n       \
                      --columns N       with the grid: elements per row (default: a\n                    \
                      near-square grid)\n  \
                      --no-verify       skip the check that the figure, extracted,\n                    \
-                     is the deck\n\n\
+                     is the deck\n  \
+                     A `*pic: …` comment in the deck fixes part of the layout:\n                    \
+                     layout wired|grid, order V1 R1 …, level NODE N,\n                    \
+                     supply NODE, pose R1 up|down|flat\n\n\
                      pic options:\n  \
                      --run             simulate the extracted deck\n  \
                      -r FILE           with --run: write a rawfile\n  \

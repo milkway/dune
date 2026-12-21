@@ -772,6 +772,31 @@ line from Q1.S to (4.5,0)
 }
 
 #[test]
+fn a_mosfet_of_three_nodes() {
+    // `nmos3`/`pmos3` have no body pin: the card has three nodes, the
+    // card of a power MOSFET (`vdmos`).
+    let e = ex("\
+M1: nmos3((1,1), MM)
+M2: pmos3((4,1), MP, \"T2\")
+line from M1.D up 0.3; D1: Here
+line from M1.G left 0.3; G1: Here
+line from M1.S down 0.2; ground(Here)
+line from M2.D down 0.3; D2: Here
+line from M2.G left 0.3; G2: Here
+line from M2.S up 0.3; Vdd: Here
+.model MM vdmos (kp=10 vto=3)
+.model MP vdmos pchan (kp=4 vto=-3)");
+    assert!(
+        !e.diagnostics
+            .iter()
+            .any(|d| d.severity == PicSeverity::Error),
+        "{:?}",
+        e.diagnostics
+    );
+    assert_eq!(cards(&e), ["M1 D1 G1 0 MM", "M2 D2 G2 Vdd MP"]);
+}
+
+#[test]
 fn substrate_named_like_the_model_is_flagged() {
     // `Q1 c b e QM QM` would read the substrate as the model.
     let e = ex("QM: (4.5,0.5)

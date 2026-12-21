@@ -1,0 +1,1776 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>From a netlist to a schematic — Dune</title>
+<meta name="description" content="dune draw writes a SPICE netlist as a pic schematic that extracts back to the same circuit: the layout with wires, the grid, the *pic: hints, and what a figure cannot carry." />
+<meta property="og:title" content="From a netlist to a schematic — Dune" />
+<meta property="og:description" content="A SPICE netlist drawn as a schematic, checked by extracting it back." />
+<meta property="og:type" content="website" />
+<meta property="og:url" content="https://milkway.github.io/dune/draw/" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8F%9C%EF%B8%8F%3C/text%3E%3C/svg%3E" />
+<style>
+  :root {
+    --bg: #171108;
+    --bg-soft: #1f1709;
+    --card: #231a0d;
+    --border: #41331c;
+    --fg: #f2e9d8;
+    --muted: #b5a687;
+    --brand: #e8a33d;          /* dune amber */
+    --trace-1: #4ad6a0;        /* scope green */
+    --trace-2: #e8a33d;
+    --code-bg: #140f07;
+    --grid: #342918;
+    --shadow: 0 14px 44px rgba(0,0,0,.45);
+    --radius: 14px;
+    --maxw: 1080px;
+  }
+  @media (prefers-color-scheme: light) {
+    :root {
+      --bg: #f7f1e3;
+      --bg-soft: #f1e8d3;
+      --card: #fffdf6;
+      --border: #e2d5b6;
+      --fg: #241c0e;
+      --muted: #6f6248;
+      --code-bg: #171108;
+      --grid: #ded2b4;
+      --shadow: 0 12px 34px rgba(90,70,30,.14);
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    font: 16px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    color: var(--fg);
+    background:
+      radial-gradient(1000px 540px at 14% -6%, rgba(232,163,61,.14), transparent 60%),
+      radial-gradient(820px 480px at 94% 2%, rgba(74,214,160,.08), transparent 55%),
+      var(--bg);
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: var(--brand); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  .wrap { max-width: var(--maxw); margin: 0 auto; padding: 0 22px; }
+
+  header.nav {
+    position: sticky; top: 0; z-index: 10;
+    backdrop-filter: blur(10px);
+    background: color-mix(in srgb, var(--bg) 82%, transparent);
+    border-bottom: 1px solid var(--border);
+  }
+  .nav-inner { display: flex; align-items: center; gap: 22px; height: 58px; }
+  .logo { font-weight: 750; letter-spacing: .01em; font-size: 18px; color: var(--fg); }
+  .logo b { color: var(--brand); font-weight: 750; }
+  .nav-links { margin-left: auto; display: flex; gap: 18px; font-size: 14.5px; }
+  .nav-links a { color: var(--muted); }
+  .nav-links a:hover { color: var(--fg); text-decoration: none; }
+
+  .hero { padding: 72px 0 56px; }
+  .hero-grid { display: grid; grid-template-columns: 1.05fr .95fr; gap: 42px; align-items: center; }
+  .eyebrow { color: var(--brand); font-size: 13.5px; letter-spacing: .04em; }
+  h1 { font-size: clamp(32px, 5vw, 46px); line-height: 1.12; letter-spacing: -.015em; margin: 10px 0 14px; font-weight: 760; }
+  .lead { color: var(--muted); font-size: 17.5px; max-width: 54ch; margin: 0 0 18px; }
+  /* the note on authorship and credits under the introduction */
+  .authorship { max-width: 62ch; margin: 0 0 20px; padding: 12px 16px; font-size: 14.5px; color: var(--muted);
+    background: var(--card); border: 1px solid var(--border); border-left: 3px solid var(--brand); border-radius: 10px; }
+  .authorship strong { color: var(--fg); }
+  .badges { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 20px; }
+  .badges img { height: 20px; display: block; }
+  .cta { display: flex; flex-wrap: wrap; gap: 10px; }
+  .btn {
+    display: inline-block; padding: 10px 16px; border-radius: 10px;
+    border: 1px solid var(--border); color: var(--fg); font-weight: 600; font-size: 15px;
+    background: var(--card);
+  }
+  .btn:hover { text-decoration: none; border-color: var(--brand); }
+  .btn.primary { background: var(--brand); border-color: var(--brand); color: #221604; }
+  .btn.primary:hover { filter: brightness(1.06); }
+
+  .scope {
+    background: var(--code-bg); border: 1px solid var(--border);
+    border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden;
+  }
+  .scope-bar {
+    display: flex; align-items: center; gap: 7px; padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+  }
+  .dot { width: 11px; height: 11px; border-radius: 50%; display: inline-block; }
+  .dot.r { background: #ff5f57; } .dot.y { background: #febc2e; } .dot.g { background: #28c840; }
+  .scope-title { margin-left: 8px; color: #8d7f63; font-size: 12.5px; font-family: ui-monospace, Menlo, monospace; }
+  .scope pre {
+    margin: 0; padding: 14px 16px 10px; font-size: 12.5px; line-height: 1.55;
+    color: #d9cdb4; overflow-x: auto;
+  }
+  .c-prompt { color: #8d7f63; } .c-cmd { color: #e8a33d; } .c-cmt { color: #7a6c50; }
+  .c-card { color: #4ad6a0; }
+  .scope svg { display: block; width: 100%; height: auto; }
+  .plot-grid line { stroke: var(--grid); stroke-width: 1; }
+  /* the scope card keeps its dark bg in light mode; keep its grid dark too */
+  .scope .plot-grid line { stroke: #342918; }
+  .plot-axis { fill: #8d7f63; font: 10.5px ui-monospace, Menlo, monospace; }
+  .tr1 { fill: none; stroke: var(--trace-1); stroke-width: 2; }
+  .tr2 { fill: none; stroke: var(--trace-2); stroke-width: 1.6; opacity: .85; }
+  @media (prefers-reduced-motion: no-preference) {
+    .tr1 { stroke-dasharray: 1; stroke-dashoffset: 1; animation: sweep 1.6s ease-out .25s forwards; }
+    @keyframes sweep { to { stroke-dashoffset: 0; } }
+  }
+  .legend { display: flex; gap: 16px; padding: 8px 16px 12px; font: 11.5px ui-monospace, Menlo, monospace; color: #8d7f63; }
+  .legend .sw { display: inline-block; width: 14px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 6px; }
+
+  section { padding: 56px 0; }
+  section.alt { background: var(--bg-soft); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+  h2 { font-size: clamp(24px, 3.4vw, 31px); letter-spacing: -.012em; margin: 0 0 8px; font-weight: 740; }
+  .sub { color: var(--muted); margin: 0 0 26px; max-width: 70ch; }
+  .grid { display: grid; gap: 16px; }
+  .f2 { grid-template-columns: 1fr 1fr; }
+  .f3 { grid-template-columns: repeat(3, 1fr); }
+  .card {
+    background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 18px 18px 16px;
+  }
+  .card h3 { margin: 8px 0 6px; font-size: 16.5px; }
+  .card p { margin: 0; color: var(--muted); font-size: 14.5px; }
+  .ic { font-size: 20px; }
+
+  .pills { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 6px; }
+  .pill {
+    font: 12.5px/1 ui-monospace, Menlo, monospace; color: var(--fg);
+    border: 1px solid var(--border); background: var(--card);
+    padding: 7px 10px; border-radius: 999px;
+  }
+  .pill.hd { background: transparent; border-style: dashed; color: var(--muted); }
+  .note { color: var(--muted); font-size: 14px; max-width: 76ch; }
+
+  .duo { display: grid; grid-template-columns: 1.1fr auto 1fr auto .9fr; gap: 14px; align-items: stretch; }
+  .duo .arrow { align-self: center; color: var(--brand); font-size: 22px; }
+  .canvas { display: flex; flex-direction: column; }
+  /* The schematic reads like ink on paper: a fixed light sheet in both
+     themes, so the hairline strokes keep their contrast on the dark page. */
+  .canvas .fig { flex: 1; display: flex; align-items: center; justify-content: center; padding: 18px 14px; background: #f7f1e3; color: #241c0e; }
+  .canvas .fig svg { width: 100%; max-width: 320px; height: auto; }
+  .diagram { margin: 18px 0 0; }
+  .diagram img { display: block; width: 100%; height: auto; border: 1px solid var(--border); border-radius: var(--radius); }
+  .diagram figcaption { color: var(--muted); font-size: 14px; margin-top: 8px; max-width: 76ch; }
+  .panel {
+    background: var(--code-bg); border: 1px solid var(--border); border-radius: var(--radius);
+    overflow: hidden;
+  }
+  .panel .cap {
+    padding: 8px 14px; border-bottom: 1px solid var(--border);
+    color: #8d7f63; font: 12px ui-monospace, Menlo, monospace;
+  }
+  .panel pre { margin: 0; padding: 13px 16px; font-size: 12.5px; line-height: 1.6; color: #d9cdb4; overflow-x: auto; }
+
+  .lic { width: 100%; border-collapse: collapse; font-size: 14px; }
+  .lic th, .lic td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  .lic th { color: var(--muted); font-weight: 600; }
+  .tag { font-size: 12px; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--border); white-space: nowrap; }
+  .tag.bsd { color: var(--trace-1); border-color: color-mix(in srgb, var(--trace-1) 40%, var(--border)); }
+
+  footer { border-top: 1px solid var(--border); padding: 26px 0 34px; color: var(--muted); font-size: 14px; }
+  .foot-inner { display: flex; flex-wrap: wrap; gap: 14px; justify-content: space-between; }
+  .foot-links { display: flex; flex-wrap: wrap; gap: 16px; }
+
+  @media (max-width: 860px) {
+    .hero { padding: 48px 0 40px; }
+    .hero-grid { grid-template-columns: 1fr; gap: 28px; }
+    .f3 { grid-template-columns: 1fr; }
+    .f2 { grid-template-columns: 1fr; }
+    .duo { grid-template-columns: 1fr; }
+    .duo .arrow { transform: rotate(90deg); justify-self: center; }
+    .nav-links { display: none; }
+  }
+
+  /* Reference page */
+  .ref h3 { font-size: 19px; margin: 34px 0 8px; }
+  .ref p, .ref li { max-width: 76ch; }
+  .ref table { width: 100%; border-collapse: collapse; font-size: 14.5px; margin: 12px 0 6px; }
+  .ref th, .ref td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  .ref th { color: var(--muted); font-weight: 600; }
+  .ref td code, .ref p code, .ref li code { font-size: 13px; }
+  .ref .panel { margin: 14px 0; }
+  .ref .toc { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 0 0 8px; font-size: 14.5px; }
+  .ref .sheet { background: #f7f1e3; border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 14px; margin: 14px 0 6px; }
+  .ref .sheet svg { display: block; width: 100%; height: auto; }
+  .ref .sheet.small svg { max-width: 620px; margin: 0 auto; }
+</style>
+</head>
+<body>
+
+<header class="nav">
+  <div class="wrap nav-inner">
+    <a class="logo" href="../" style="text-decoration:none;color:inherit">dune<b>.</b></a>
+    <nav class="nav-links">
+      <a href="../#coverage">Coverage</a>
+      <a href="../#figures">Figures</a>
+      <a href="../examples/">Examples</a>
+      <a href="./">Draw</a>
+      <a href="../expressions/">Expressions</a>
+      <a href="../r/">R package</a>
+      <a href="../#install">Install</a>
+      <a href="https://github.com/milkway/dune">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="ref">
+  <section>
+    <div class="wrap">
+      <h2>From a netlist to a schematic</h2>
+      <p class="sub"><code>dune draw</code> writes a SPICE netlist as a figure: pic source over Dune's prelude, marked <code>spice = 1</code>, which <a href="../#figures"><code>dune pic</code></a> extracts back to the same circuit. Before the figure is written it is read back and compared with the deck — elements, values, nodes, models and cards — so a drawing is never wrong about what it connects.</p>
+      <p class="toc">
+        <a href="#example">An example</a>
+        <a href="#wired">The layout with wires</a>
+        <a href="#grid">The grid</a>
+        <a href="#hints">Hints in the deck</a>
+        <a href="#refused">What a figure cannot carry</a>
+        <a href="#api">Browser, Python and R</a>
+      </p>
+
+      <h3 id="example">An example</h3>
+      <div class="panel"><div class="cap">bridge.cir</div><pre>diode bridge at dc
+* written for Dune (Phase 1 .op parity); not from Berkeley
+vin inp 0 dc 6
+rsrc inp a 10
+d1 a p dmod
+d2 n a dmod
+d3 0 n dmod
+d4 p 0 dmod
+rload p n 220
+.model dmod d(is=1e-12 rs=0.5 n=1.05)
+.op
+.end</pre></div>
+      <div class="panel"><div class="cap">shell</div><pre>dune draw bridge.cir -o bridge.pic --svg bridge.svg
+dune pic --run bridge.pic          # the figure is a circuit: it simulates</pre></div>
+      <div class="sheet"><svg role="img" aria-label="The diode bridge drawn with wires: the source at the left, the four diodes in two halves and the load lying between them" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 888.673942 373.577907" font-family="sans-serif" font-size="14.666667" fill="none">
+<g id="s0">
+<text font-size="9.650009pt" stroke-width="0.266667" fill="black" x="79.757584" y="289.581892" text-anchor="end">vin dc 6</text>
+</g>
+<g id="s1">
+</g>
+<g id="s2">
+<line x1="107.362457" y1="327.445017" x2="107.362457" y2="302.17954" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s3">
+<circle cx="107.362457" cy="285.335888" r="16.843651" fill="none" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s4">
+<line x1="103.151544" y1="293.757714" x2="111.57337" y2="293.757714" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s5">
+<line x1="103.151544" y1="276.914063" x2="111.57337" y2="276.914063" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s6">
+<line x1="107.362457" y1="281.124976" x2="107.362457" y2="272.70315" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s7">
+<line x1="107.362457" y1="268.492237" x2="107.362457" y2="243.22676" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s8">
+</g>
+<g id="s9">
+</g>
+<g id="s10">
+<line x1="107.362457" y1="243.22676" x2="107.362457" y2="196.906719" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s11">
+<line x1="107.362457" y1="327.445017" x2="107.362457" y2="344.288668" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s12">
+<line x1="107.362457" y1="344.288668" x2="107.362457" y2="354.394859" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s13">
+<line x1="96.414084" y1="354.394859" x2="118.310831" y2="354.394859" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s14">
+<line x1="100.624997" y1="358.605772" x2="114.099918" y2="358.605772" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s15">
+<line x1="104.83591" y1="362.816685" x2="109.889005" y2="362.816685" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s16">
+</g>
+<g id="s17">
+<text font-size="9.650009pt" stroke-width="0.266667" fill="black" x="216.612252" y="112.723553" text-anchor="end">rsrc 10</text>
+</g>
+<g id="s18">
+</g>
+<g id="s19">
+<polyline points="235.795299,150.586677 235.795299,127.426657 229.900021,124.269735 241.690577,117.952103 229.900021,111.63447 241.690577,105.320628 229.900021,99.002995 241.690577,92.685362 235.795299,89.528441 235.795299,66.36842" fill="none" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s20">
+</g>
+<g id="s21">
+</g>
+<g id="s22">
+<line x1="235.795299" y1="150.586677" x2="235.795299" y2="196.906719" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s23">
+<line x1="235.795299" y1="66.36842" x2="235.795299" y2="20.048379" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s24">
+<text font-size="9.650009pt" stroke-width="0.266667" fill="black" x="340.834181" y="112.723553" text-anchor="end">d1 dmod</text>
+</g>
+<g id="s25">
+</g>
+<g id="s26">
+<line x1="364.228141" y1="66.36842" x2="364.228141" y2="97.529176" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s27">
+<polyline points="375.176514,97.529176 353.279767,97.529176 364.228141,119.425922 375.176514,97.529176" fill="none" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s28">
+<line x1="375.176514" y1="119.425922" x2="353.279767" y2="119.425922" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s29">
+<line x1="364.228141" y1="119.425922" x2="364.228141" y2="150.586677" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s30">
+</g>
+<g id="s31">
+</g>
+<g id="s32">
+<line x1="364.228141" y1="66.36842" x2="364.228141" y2="20.048379" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s33">
+<line x1="364.228141" y1="150.586677" x2="364.228141" y2="196.906719" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s34">
+<text font-size="9.650009pt" stroke-width="0.266667" fill="black" x="715.605424" y="112.723553" text-anchor="end">d2 dmod</text>
+</g>
+<g id="s35">
+</g>
+<g id="s36">
+<line x1="738.999384" y1="150.586677" x2="738.999384" y2="119.425922" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s37">
+<polyline points="728.051011,119.425922 749.947758,119.425922 738.999384,97.529176 728.051011,119.425922" fill="none" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s38">
+<line x1="728.051011" y1="97.529176" x2="749.947758" y2="97.529176" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s39">
+<line x1="738.999384" y1="97.529176" x2="738.999384" y2="66.36842" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s40">
+</g>
+<g id="s41">
+</g>
+<g id="s42">
+<line x1="738.999384" y1="150.586677" x2="738.999384" y2="196.906719" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s43">
+<line x1="738.999384" y1="66.36842" x2="738.999384" y2="20.048379" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s44">
+<text font-size="9.650009pt" stroke-width="0.266667" fill="black" x="844.038266" y="289.581892" text-anchor="end">d3 dmod</text>
+</g>
+<g id="s45">
+</g>
+<g id="s46">
+<line x1="867.432226" y1="327.445017" x2="867.432226" y2="296.284262" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s47">
+<polyline points="856.483853,296.284262 878.380599,296.284262 867.432226,274.387515 856.483853,296.284262" fill="none" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s48">
+<line x1="856.483853" y1="274.387515" x2="878.380599" y2="274.387515" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s49">
+<line x1="867.432226" y1="274.387515" x2="867.432226" y2="243.22676" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s50">
+</g>
+<g id="s51">
+</g>
+<g id="s52">
+<line x1="867.432226" y1="327.445017" x2="867.432226" y2="344.288668" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s53">
+<line x1="867.432226" y1="344.288668" x2="867.432226" y2="354.394859" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s54">
+<line x1="856.483853" y1="354.394859" x2="878.380599" y2="354.394859" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s55">
+<line x1="860.694765" y1="358.605772" x2="874.169687" y2="358.605772" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s56">
+<line x1="864.905678" y1="362.816685" x2="869.958774" y2="362.816685" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s57">
+</g>
+<g id="s58">
+<line x1="867.432226" y1="243.22676" x2="867.432226" y2="196.906719" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s59">
+<text font-size="9.650009pt" stroke-width="0.266667" fill="black" x="469.267022" y="289.581892" text-anchor="end">d4 dmod</text>
+</g>
+<g id="s60">
+</g>
+<g id="s61">
+<line x1="492.660983" y1="243.22676" x2="492.660983" y2="274.387515" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s62">
+<polyline points="503.609356,274.387515 481.712609,274.387515 492.660983,296.284262 503.609356,274.387515" fill="none" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s63">
+<line x1="503.609356" y1="296.284262" x2="481.712609" y2="296.284262" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s64">
+<line x1="492.660983" y1="296.284262" x2="492.660983" y2="327.445017" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s65">
+</g>
+<g id="s66">
+</g>
+<g id="s67">
+<line x1="492.660983" y1="243.22676" x2="492.660983" y2="196.906719" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s68">
+<line x1="492.660983" y1="327.445017" x2="492.660983" y2="344.288668" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s69">
+<line x1="492.660983" y1="344.288668" x2="492.660983" y2="354.394859" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s70">
+<line x1="481.712609" y1="354.394859" x2="503.609356" y2="354.394859" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s71">
+<line x1="485.923522" y1="358.605772" x2="499.398443" y2="358.605772" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s72">
+<line x1="490.134435" y1="362.816685" x2="495.18753" y2="362.816685" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s73">
+</g>
+<g id="s74">
+<text font-size="9.650009pt" stroke-width="0.266667" fill="black" x="589.511978" y="184.309071" text-anchor="middle">rload 220</text>
+</g>
+<g id="s75">
+</g>
+<g id="s76">
+<polyline points="547.40285,196.906719 570.56287,196.906719 573.719792,191.011441 580.037424,202.801997 586.355057,191.011441 592.668899,202.801997 598.986532,191.011441 605.304165,202.801997 608.461086,196.906719 631.621107,196.906719" fill="none" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s77">
+</g>
+<g id="s78">
+</g>
+<g id="s79">
+<line x1="235.795299" y1="20.048379" x2="738.999384" y2="20.048379" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s80">
+<circle cx="364.228141" cy="20.048379" r="2.947639" fill="rgb(0,0,0)" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s81">
+<text font-size="9.650009pt" stroke-width="0.266667" fill="black" x="238.134695" y="17.381712" text-anchor="start">a</text>
+</g>
+<g id="s82">
+<line x1="107.362457" y1="196.906719" x2="235.795299" y2="196.906719" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s83">
+<text font-size="9.650009pt" stroke-width="0.266667" fill="black" x="109.701853" y="194.240052" text-anchor="start">inp</text>
+</g>
+<g id="s84">
+<line x1="631.621107" y1="196.906719" x2="867.432226" y2="196.906719" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s85">
+<circle cx="738.999384" cy="196.906719" r="2.947639" fill="rgb(0,0,0)" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s86">
+<text font-size="9.650009pt" stroke-width="0.266667" fill="black" x="633.960503" y="194.240052" text-anchor="start">n</text>
+</g>
+<g id="s87">
+<line x1="364.228141" y1="196.906719" x2="547.40285" y2="196.906719" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s88">
+<circle cx="492.660983" cy="196.906719" r="2.947639" fill="rgb(0,0,0)" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s89">
+<text font-size="9.650009pt" stroke-width="0.266667" fill="black" x="366.567537" y="194.240052" text-anchor="start">p</text>
+</g>
+</svg></div>
+      <p>The figure is text, and it is meant to be edited: every element is one macro call labelled with its name (<code>D1: diode(…, dmod, "d1 dmod")</code>), every node one wire with its name, and the deck's dot cards come at the end. A node whose name pic cannot use as a label (<code>1</code>, <code>out+</code>) gets one that it can, and the cards that mention it follow. The deck's <code>.subckt</code> definitions go in a file beside the figure, which the figure includes.</p>
+
+      <h3 id="wired">The layout with wires</h3>
+      <p>Every node is a horizontal wire at a height that tells its place in the circuit, and every element has a column of its own between the wires of its nodes.</p>
+      <table>
+        <tr><th>What</th><th>How it is decided</th></tr>
+        <tr><td>Levels</td><td>Ground is level 0; a node's level is its distance from ground, counted in elements. A supply — a node a voltage source holds against ground and that feeds other pins — goes on top of everything.</td></tr>
+        <tr><td>Rows</td><td>An element stands in the row of its lower node: upright between two levels, lying when both nodes are of one level. A lying element sits on the wire itself when the wires come to it from both sides.</td></tr>
+        <tr><td>Columns</td><td>From the first source, each element is followed by those it shares a node with. Then one element at a time moves to the column where fewer wires cross, or as many cross and less wire is drawn, until no move helps.</td></tr>
+        <tr><td>Ground</td><td>Not a wire: each grounded pin has its own symbol.</td></tr>
+      </table>
+      <p class="note">Where the pins of a symbol are is the prelude's business, so the elements are first drawn alone and measured. With more than 60 elements, or when the finished figure does not read back, the grid is drawn instead.</p>
+
+      <h3 id="grid">The grid</h3>
+      <p><code>--layout grid</code>: one element per cell, in the order of the deck, every pin with a short lead that ends in the name of its node or in a ground symbol. Leads that end in one name are one node, so no wire crosses the page. It can always be drawn.</p>
+      <div class="sheet small"><svg role="img" aria-label="The same bridge on the grid: seven elements in cells, each pin ending in the name of its node" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 597.546667 642.293333" font-family="sans-serif" font-size="14.666667" fill="none">
+<g id="s0">
+<text font-size="11pt" stroke-width="0.266667" fill="black" x="81.066667" y="94.52" text-anchor="end">vin dc 6</text>
+</g>
+<g id="s1">
+</g>
+<g id="s2">
+<line x1="112.533333" y1="137.68" x2="112.533333" y2="108.88" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s3">
+<circle cx="112.533333" cy="89.68" r="19.2" fill="none" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s4">
+<line x1="107.733333" y1="99.28" x2="117.333333" y2="99.28" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s5">
+<line x1="107.733333" y1="80.08" x2="117.333333" y2="80.08" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s6">
+<line x1="112.533333" y1="84.88" x2="112.533333" y2="75.28" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s7">
+<line x1="112.533333" y1="70.48" x2="112.533333" y2="41.68" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s8">
+</g>
+<g id="s9">
+</g>
+<g id="s10">
+<line x1="112.533333" y1="41.68" x2="112.533333" y2="22.48" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s11">
+<text font-size="11pt" stroke-width="0.266667" fill="black" x="112.533333" y="19.813333" text-anchor="middle">inp</text>
+</g>
+<g id="s12">
+<line x1="112.533333" y1="137.68" x2="112.533333" y2="156.88" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s13">
+<line x1="112.533333" y1="156.88" x2="112.533333" y2="168.4" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s14">
+<line x1="100.053333" y1="168.4" x2="125.013333" y2="168.4" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s15">
+<line x1="104.853333" y1="173.2" x2="120.213333" y2="173.2" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s16">
+<line x1="109.653333" y1="178" x2="115.413333" y2="178" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s17">
+</g>
+<g id="s18">
+<text font-size="11pt" stroke-width="0.266667" fill="black" x="321.066667" y="94.52" text-anchor="end">rsrc 10</text>
+</g>
+<g id="s19">
+</g>
+<g id="s20">
+<polyline points="342.933333,41.68 342.933333,68.08 349.653333,71.67856 336.213333,78.88 349.653333,86.08144 336.213333,93.27856 349.653333,100.48 336.213333,107.68144 342.933333,111.28 342.933333,137.68" fill="none" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s21">
+</g>
+<g id="s22">
+</g>
+<g id="s23">
+<line x1="342.933333" y1="41.68" x2="342.933333" y2="22.48" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s24">
+<text font-size="11pt" stroke-width="0.266667" fill="black" x="342.933333" y="19.813333" text-anchor="middle">inp</text>
+</g>
+<g id="s25">
+<line x1="342.933333" y1="137.68" x2="342.933333" y2="156.88" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s26">
+<text font-size="11pt" stroke-width="0.266667" fill="black" x="342.933333" y="169.226667" text-anchor="middle">a</text>
+</g>
+<g id="s27">
+<text font-size="11pt" stroke-width="0.266667" fill="black" x="546.666667" y="94.52" text-anchor="end">d1 dmod</text>
+</g>
+<g id="s28">
+</g>
+<g id="s29">
+<line x1="573.333333" y1="41.68" x2="573.333333" y2="77.2" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s30">
+<polyline points="585.813333,77.2 560.853333,77.2 573.333333,102.16 585.813333,77.2" fill="none" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s31">
+<line x1="585.813333" y1="102.16" x2="560.853333" y2="102.16" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s32">
+<line x1="573.333333" y1="102.16" x2="573.333333" y2="137.68" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s33">
+</g>
+<g id="s34">
+</g>
+<g id="s35">
+<line x1="573.333333" y1="41.68" x2="573.333333" y2="22.48" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s36">
+<text font-size="11pt" stroke-width="0.266667" fill="black" x="573.333333" y="19.813333" text-anchor="middle">a</text>
+</g>
+<g id="s37">
+<line x1="573.333333" y1="137.68" x2="573.333333" y2="156.88" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s38">
+<text font-size="11pt" stroke-width="0.266667" fill="black" x="573.333333" y="169.226667" text-anchor="middle">p</text>
+</g>
+<g id="s39">
+<text font-size="11pt" stroke-width="0.266667" fill="black" x="85.866667" y="324.92" text-anchor="end">d2 dmod</text>
+</g>
+<g id="s40">
+</g>
+<g id="s41">
+<line x1="112.533333" y1="272.08" x2="112.533333" y2="307.6" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s42">
+<polyline points="125.013333,307.6 100.053333,307.6 112.533333,332.56 125.013333,307.6" fill="none" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s43">
+<line x1="125.013333" y1="332.56" x2="100.053333" y2="332.56" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s44">
+<line x1="112.533333" y1="332.56" x2="112.533333" y2="368.08" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s45">
+</g>
+<g id="s46">
+</g>
+<g id="s47">
+<line x1="112.533333" y1="272.08" x2="112.533333" y2="252.88" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s48">
+<text font-size="11pt" stroke-width="0.266667" fill="black" x="112.533333" y="250.213333" text-anchor="middle">n</text>
+</g>
+<g id="s49">
+<line x1="112.533333" y1="368.08" x2="112.533333" y2="387.28" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s50">
+<text font-size="11pt" stroke-width="0.266667" fill="black" x="112.533333" y="399.626667" text-anchor="middle">a</text>
+</g>
+<g id="s51">
+<text font-size="11pt" stroke-width="0.266667" fill="black" x="316.266667" y="324.92" text-anchor="end">d3 dmod</text>
+</g>
+<g id="s52">
+</g>
+<g id="s53">
+<line x1="342.933333" y1="368.08" x2="342.933333" y2="332.56" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s54">
+<polyline points="330.453333,332.56 355.413333,332.56 342.933333,307.6 330.453333,332.56" fill="none" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s55">
+<line x1="330.453333" y1="307.6" x2="355.413333" y2="307.6" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s56">
+<line x1="342.933333" y1="307.6" x2="342.933333" y2="272.08" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s57">
+</g>
+<g id="s58">
+</g>
+<g id="s59">
+<line x1="342.933333" y1="368.08" x2="342.933333" y2="387.28" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s60">
+<line x1="342.933333" y1="387.28" x2="342.933333" y2="398.8" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s61">
+<line x1="330.453333" y1="398.8" x2="355.413333" y2="398.8" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s62">
+<line x1="335.253333" y1="403.6" x2="350.613333" y2="403.6" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s63">
+<line x1="340.053333" y1="408.4" x2="345.813333" y2="408.4" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s64">
+</g>
+<g id="s65">
+<line x1="342.933333" y1="272.08" x2="342.933333" y2="252.88" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s66">
+<text font-size="11pt" stroke-width="0.266667" fill="black" x="342.933333" y="250.213333" text-anchor="middle">n</text>
+</g>
+<g id="s67">
+<text font-size="11pt" stroke-width="0.266667" fill="black" x="546.666667" y="324.92" text-anchor="end">d4 dmod</text>
+</g>
+<g id="s68">
+</g>
+<g id="s69">
+<line x1="573.333333" y1="272.08" x2="573.333333" y2="307.6" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s70">
+<polyline points="585.813333,307.6 560.853333,307.6 573.333333,332.56 585.813333,307.6" fill="none" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s71">
+<line x1="585.813333" y1="332.56" x2="560.853333" y2="332.56" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s72">
+<line x1="573.333333" y1="332.56" x2="573.333333" y2="368.08" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s73">
+</g>
+<g id="s74">
+</g>
+<g id="s75">
+<line x1="573.333333" y1="272.08" x2="573.333333" y2="252.88" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s76">
+<text font-size="11pt" stroke-width="0.266667" fill="black" x="573.333333" y="250.213333" text-anchor="middle">p</text>
+</g>
+<g id="s77">
+<line x1="573.333333" y1="368.08" x2="573.333333" y2="387.28" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s78">
+<line x1="573.333333" y1="387.28" x2="573.333333" y2="398.8" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s79">
+<line x1="560.853333" y1="398.8" x2="585.813333" y2="398.8" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s80">
+<line x1="565.653333" y1="403.6" x2="581.013333" y2="403.6" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s81">
+<line x1="570.453333" y1="408.4" x2="576.213333" y2="408.4" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s82">
+</g>
+<g id="s83">
+<text font-size="11pt" stroke-width="0.266667" fill="black" x="90.666667" y="555.32" text-anchor="end">rload 220</text>
+</g>
+<g id="s84">
+</g>
+<g id="s85">
+<polyline points="112.533333,502.48 112.533333,528.88 119.253333,532.47856 105.813333,539.68 119.253333,546.88144 105.813333,554.07856 119.253333,561.28 105.813333,568.48144 112.533333,572.08 112.533333,598.48" fill="none" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s86">
+</g>
+<g id="s87">
+</g>
+<g id="s88">
+<line x1="112.533333" y1="502.48" x2="112.533333" y2="483.28" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s89">
+<text font-size="11pt" stroke-width="0.266667" fill="black" x="112.533333" y="480.613333" text-anchor="middle">p</text>
+</g>
+<g id="s90">
+<line x1="112.533333" y1="598.48" x2="112.533333" y2="617.68" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s91">
+<text font-size="11pt" stroke-width="0.266667" fill="black" x="112.533333" y="630.026667" text-anchor="middle">n</text>
+</g>
+</svg></div>
+
+      <h3 id="hints">Hints in the deck</h3>
+      <p>When the layout chosen is not the one wanted, a comment in the deck fixes part of it. To SPICE it is a comment like any other.</p>
+      <table>
+        <tr><th>Hint</th><th>What it fixes</th></tr>
+        <tr><td><code>*pic: layout wired</code> or <code>grid</code></td><td>the layout (<code>--layout</code> on the command line comes first)</td></tr>
+        <tr><td><code>*pic: order V1 R1 Q1</code></td><td>the first columns, left to right; the other elements follow where the search puts them</td></tr>
+        <tr><td><code>*pic: level out 2</code></td><td>the level of a node (1 is the first row above ground)</td></tr>
+        <tr><td><code>*pic: supply vcc</code></td><td>the node goes on top, as a supply</td></tr>
+        <tr><td><code>*pic: pose R1 up</code>, <code>down</code> or <code>flat</code></td><td>how a two-terminal element stands: upright with its first node on top, upright with it below, or lying</td></tr>
+      </table>
+      <p>An astable multivibrator as the layout finds it, and with its columns written in the order of the textbook figure:</p>
+      <div class="sheet"><svg role="img" aria-label="The astable multivibrator as laid out with no hints" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 834.409809 276.835658" font-family="sans-serif" font-size="14.666667" fill="none">
+<g id="s0">
+<text font-size="4.617053pt" stroke-width="0.266667" fill="black" x="22.077142" y="236.647711" text-anchor="end">v1</text>
+</g>
+<g id="s1">
+</g>
+<g id="s2">
+<line x1="35.284711" y1="214.469068" x2="35.284711" y2="226.557352" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s3">
+<circle cx="35.284711" cy="234.616207" r="8.058856" fill="none" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s4">
+<path d="M 35.284711 228.975008 C 35.889126 229.445108 36.49354 229.915208 37.097954 230.385308 38.306782 231.325508 38.306782 232.265708 37.097954 233.205908 35.889126 234.146107 34.680297 235.086307 33.471469 236.026507 32.26264 236.966707 32.26264 237.906907 33.471469 238.847107 34.075883 239.317207 34.680297 239.787307 35.284711 240.257406" fill="none" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s5">
+<line x1="35.284711" y1="242.675063" x2="35.284711" y2="254.763347" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s6">
+</g>
+<g id="s7">
+</g>
+<g id="s8">
+<line x1="35.284711" y1="214.469068" x2="35.284711" y2="10.982958" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s9">
+<line x1="35.284711" y1="254.763347" x2="35.284711" y2="262.822203" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s10">
+<line x1="35.284711" y1="262.822203" x2="35.284711" y2="267.657516" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s11">
+<line x1="30.046455" y1="267.657516" x2="40.522968" y2="267.657516" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s12">
+<line x1="32.061169" y1="269.67223" x2="38.508254" y2="269.67223" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s13">
+<line x1="34.075883" y1="271.686944" x2="36.49354" y2="271.686944" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s14">
+</g>
+<g id="s15">
+<text font-size="4.617053pt" stroke-width="0.266667" fill="black" x="84.533275" y="152.029724" text-anchor="end">r1 470</text>
+</g>
+<g id="s16">
+</g>
+<g id="s17">
+<polyline points="93.711416,129.851082 93.711416,140.932008 96.532016,142.442439 90.890817,145.465115 96.532016,148.48779 90.890817,151.508652 96.532016,154.531328 90.890817,157.554003 93.711416,159.064434 93.711416,170.145361" fill="none" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s18">
+</g>
+<g id="s19">
+</g>
+<g id="s20">
+<line x1="93.711416" y1="129.851082" x2="93.711416" y2="10.982958" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s21">
+<line x1="93.711416" y1="170.145361" x2="93.711416" y2="192.307214" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s22">
+<text font-size="4.617053pt" stroke-width="0.266667" fill="black" x="695.193075" y="152.029724" text-anchor="end">r2 470</text>
+</g>
+<g id="s23">
+</g>
+<g id="s24">
+<polyline points="704.371216,129.851082 704.371216,140.932008 707.191816,142.442439 701.550617,145.465115 707.191816,148.48779 701.550617,151.508652 707.191816,154.531328 701.550617,157.554003 704.371216,159.064434 704.371216,170.145361" fill="none" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s25">
+</g>
+<g id="s26">
+</g>
+<g id="s27">
+<line x1="704.371216" y1="129.851082" x2="704.371216" y2="10.982958" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s28">
+<line x1="704.371216" y1="170.145361" x2="704.371216" y2="192.307214" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s29">
+<text font-size="4.617053pt" stroke-width="0.266667" fill="black" x="518.905604" y="55.323454" text-anchor="end">r3 100k</text>
+</g>
+<g id="s30">
+</g>
+<g id="s31">
+<polyline points="528.083745,33.144812 528.083745,44.225738 530.904345,45.73617 525.263146,48.758845 530.904345,51.78152 525.263146,54.802382 530.904345,57.825058 525.263146,60.847733 528.083745,62.358164 528.083745,73.439091" fill="none" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s32">
+</g>
+<g id="s33">
+</g>
+<g id="s34">
+<line x1="528.083745" y1="33.144812" x2="528.083745" y2="10.982958" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s35">
+<line x1="528.083745" y1="73.439091" x2="528.083745" y2="95.600944" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s36">
+<text font-size="4.617053pt" stroke-width="0.266667" fill="black" x="260.820746" y="55.323454" text-anchor="end">r4 91k</text>
+</g>
+<g id="s37">
+</g>
+<g id="s38">
+<polyline points="269.998887,33.144812 269.998887,44.225738 272.819487,45.73617 267.178288,48.758845 272.819487,51.78152 267.178288,54.802382 272.819487,57.825058 267.178288,60.847733 269.998887,62.358164 269.998887,73.439091" fill="none" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s39">
+</g>
+<g id="s40">
+</g>
+<g id="s41">
+<line x1="269.998887" y1="33.144812" x2="269.998887" y2="10.982958" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s42">
+<line x1="269.998887" y1="73.439091" x2="269.998887" y2="107.689228" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s43">
+<text font-size="4.617053pt" stroke-width="0.266667" fill="black" x="200.379327" y="152.029724" text-anchor="end">c1 4.7n</text>
+</g>
+<g id="s44">
+</g>
+<g id="s45">
+<line x1="211.572183" y1="170.145361" x2="211.572183" y2="151.408521" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s46">
+<line x1="206.333926" y1="151.408521" x2="216.810439" y2="151.408521" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s47">
+<line x1="206.333926" y1="148.587921" x2="216.810439" y2="148.587921" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s48">
+<line x1="211.572183" y1="148.587921" x2="211.572183" y2="129.851082" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s49">
+</g>
+<g id="s50">
+</g>
+<g id="s51">
+<line x1="211.572183" y1="170.145361" x2="211.572183" y2="192.307214" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s52">
+<line x1="211.572183" y1="129.851082" x2="211.572183" y2="107.689228" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s53">
+<text font-size="4.617053pt" stroke-width="0.266667" fill="black" x="578.339666" y="152.029724" text-anchor="end">c2 4.7n</text>
+</g>
+<g id="s54">
+</g>
+<g id="s55">
+<line x1="589.532521" y1="170.145361" x2="589.532521" y2="151.408521" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s56">
+<line x1="584.294265" y1="151.408521" x2="594.770777" y2="151.408521" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s57">
+<line x1="584.294265" y1="148.587921" x2="594.770777" y2="148.587921" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s58">
+<line x1="589.532521" y1="148.587921" x2="589.532521" y2="129.851082" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s59">
+</g>
+<g id="s60">
+</g>
+<g id="s61">
+<line x1="589.532521" y1="170.145361" x2="589.532521" y2="192.307214" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s62">
+<line x1="589.532521" y1="129.851082" x2="589.532521" y2="95.600944" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s63">
+<text font-size="4.617053pt" stroke-width="0.266667" fill="black" x="754.627137" y="236.647711" text-anchor="end">c3 100p</text>
+</g>
+<g id="s64">
+</g>
+<g id="s65">
+<line x1="765.819992" y1="214.469068" x2="765.819992" y2="233.205908" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s66">
+<line x1="771.058248" y1="233.205908" x2="760.581736" y2="233.205908" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s67">
+<line x1="771.058248" y1="236.026507" x2="760.581736" y2="236.026507" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s68">
+<line x1="765.819992" y1="236.026507" x2="765.819992" y2="254.763347" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s69">
+</g>
+<g id="s70">
+</g>
+<g id="s71">
+<line x1="765.819992" y1="214.469068" x2="765.819992" y2="10.982958" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s72">
+<line x1="765.819992" y1="254.763347" x2="765.819992" y2="262.822203" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s73">
+<line x1="765.819992" y1="262.822203" x2="765.819992" y2="267.657516" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s74">
+<line x1="760.581736" y1="267.657516" x2="771.058248" y2="267.657516" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s75">
+<line x1="762.59645" y1="269.67223" x2="769.043534" y2="269.67223" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s76">
+<line x1="764.611164" y1="271.686944" x2="767.02882" y2="271.686944" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s77">
+</g>
+<g id="s78">
+<text font-size="4.617053pt" stroke-width="0.266667" fill="black" x="813.053841" y="236.647711" text-anchor="end">c4 10n</text>
+</g>
+<g id="s79">
+</g>
+<g id="s80">
+<line x1="824.246697" y1="214.469068" x2="824.246697" y2="233.205908" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s81">
+<line x1="829.484953" y1="233.205908" x2="819.008441" y2="233.205908" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s82">
+<line x1="829.484953" y1="236.026507" x2="819.008441" y2="236.026507" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s83">
+<line x1="824.246697" y1="236.026507" x2="824.246697" y2="254.763347" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s84">
+</g>
+<g id="s85">
+</g>
+<g id="s86">
+<line x1="824.246697" y1="214.469068" x2="824.246697" y2="10.982958" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s87">
+<line x1="824.246697" y1="254.763347" x2="824.246697" y2="262.822203" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s88">
+<line x1="824.246697" y1="262.822203" x2="824.246697" y2="267.657516" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s89">
+<line x1="819.008441" y1="267.657516" x2="829.484953" y2="267.657516" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s90">
+<line x1="821.023154" y1="269.67223" x2="827.470239" y2="269.67223" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s91">
+<line x1="823.037868" y1="271.686944" x2="825.455525" y2="271.686944" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s92">
+</g>
+<g id="s93">
+<text font-size="4.617053pt" stroke-width="0.266667" fill="black" x="140.049837" y="184.265148" text-anchor="middle">d3 generic_d</text>
+</g>
+<g id="s94">
+</g>
+<g id="s95">
+<line x1="119.902698" y1="192.307214" x2="134.811581" y2="192.307214" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s96">
+<polyline points="134.811581,187.068958 134.811581,197.545471 145.288093,192.307214 134.811581,187.068958" fill="none" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s97">
+<line x1="145.288093" y1="187.068958" x2="145.288093" y2="197.545471" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s98">
+<line x1="145.288093" y1="192.307214" x2="160.196977" y2="192.307214" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s99">
+</g>
+<g id="s100">
+</g>
+<g id="s101">
+<text font-size="4.617053pt" stroke-width="0.266667" fill="black" x="635.870942" y="184.265148" text-anchor="middle">d4 generic_d</text>
+</g>
+<g id="s102">
+</g>
+<g id="s103">
+<line x1="656.018081" y1="192.307214" x2="641.109198" y2="192.307214" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s104">
+<polyline points="641.109198,197.545471 641.109198,187.068958 630.632686,192.307214 641.109198,197.545471" fill="none" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s105">
+<line x1="630.632686" y1="197.545471" x2="630.632686" y2="187.068958" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s106">
+<line x1="630.632686" y1="192.307214" x2="615.723802" y2="192.307214" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s107">
+</g>
+<g id="s108">
+</g>
+<g id="s109">
+</g>
+<g id="s110">
+<text font-size="4.617053pt" stroke-width="0.266667" fill="black" x="339.215505" y="236.647711" text-anchor="start">q3 generic_q</text>
+</g>
+<g id="s111">
+</g>
+<g id="s112">
+<circle cx="323.590279" cy="234.616207" r="12.088284" fill="none" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s113">
+<line x1="321.172622" y1="241.063292" x2="321.172622" y2="228.169123" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s114">
+<line x1="304.249025" y1="234.616207" x2="321.172622" y2="234.616207" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s115">
+<line x1="321.172622" y1="231.795608" x2="330.037363" y2="225.751466" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s116">
+<line x1="330.037363" y1="225.751466" x2="330.037363" y2="217.69261" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s117">
+<line x1="321.172622" y1="237.436807" x2="328.220498" y2="242.242177" stroke="black" stroke-width="1.066667"/>
+<polygon stroke-width="0" points="327.275621,240.378718 330.037363,243.480949 326.140658,242.04333" fill="black"/>
+</g>
+<g id="s118">
+<line x1="330.037363" y1="243.480949" x2="330.037363" y2="251.539805" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s119">
+</g>
+<g id="s120">
+</g>
+<g id="s121">
+</g>
+<g id="s122">
+<line x1="330.037363" y1="217.69261" x2="330.037363" y2="192.307214" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s123">
+<polyline points="304.249025,234.616207 296.190169,234.616207 296.190169,95.600944" fill="none" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s124">
+<line x1="330.037363" y1="251.539805" x2="330.037363" y2="259.59866" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s125">
+<line x1="330.037363" y1="259.59866" x2="330.037363" y2="264.433974" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s126">
+<line x1="324.799107" y1="264.433974" x2="335.27562" y2="264.433974" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s127">
+<line x1="326.813821" y1="266.448688" x2="333.260906" y2="266.448688" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s128">
+<line x1="328.828535" y1="268.463402" x2="331.246192" y2="268.463402" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s129">
+</g>
+<g id="s130">
+</g>
+<g id="s131">
+<text font-size="4.617053pt" stroke-width="0.266667" fill="black" x="437.533546" y="236.647711" text-anchor="start">q4 generic_q</text>
+</g>
+<g id="s132">
+</g>
+<g id="s133">
+<circle cx="421.90832" cy="234.616207" r="12.088284" fill="none" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s134">
+<line x1="419.490663" y1="241.063292" x2="419.490663" y2="228.169123" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s135">
+<line x1="402.567066" y1="234.616207" x2="419.490663" y2="234.616207" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s136">
+<line x1="419.490663" y1="231.795608" x2="428.355404" y2="225.751466" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s137">
+<line x1="428.355404" y1="225.751466" x2="428.355404" y2="217.69261" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s138">
+<line x1="419.490663" y1="237.436807" x2="426.538539" y2="242.242177" stroke="black" stroke-width="1.066667"/>
+<polygon stroke-width="0" points="425.593662,240.378718 428.355404,243.480949 424.4587,242.04333" fill="black"/>
+</g>
+<g id="s139">
+<line x1="428.355404" y1="243.480949" x2="428.355404" y2="251.539805" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s140">
+</g>
+<g id="s141">
+</g>
+<g id="s142">
+</g>
+<g id="s143">
+<line x1="428.355404" y1="217.69261" x2="428.355404" y2="192.307214" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s144">
+<polyline points="402.567066,234.616207 394.50821,234.616207 394.50821,107.689228" fill="none" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s145">
+<line x1="428.355404" y1="251.539805" x2="428.355404" y2="259.59866" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s146">
+<line x1="428.355404" y1="259.59866" x2="428.355404" y2="264.433974" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s147">
+<line x1="423.117148" y1="264.433974" x2="433.593661" y2="264.433974" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s148">
+<line x1="425.131862" y1="266.448688" x2="431.578947" y2="266.448688" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s149">
+<line x1="427.146576" y1="268.463402" x2="429.564233" y2="268.463402" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s150">
+</g>
+<g id="s151">
+<line x1="296.190169" y1="95.600944" x2="589.532521" y2="95.600944" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s152">
+<circle cx="528.083745" cy="95.600944" r="1.4103" fill="rgb(0,0,0)" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s153">
+<text font-size="4.617053pt" stroke-width="0.266667" fill="black" x="297.309454" y="92.934278" text-anchor="start">base_a</text>
+</g>
+<g id="s154">
+<line x1="211.572183" y1="107.689228" x2="394.50821" y2="107.689228" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s155">
+<circle cx="269.998887" cy="107.689228" r="1.4103" fill="rgb(0,0,0)" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s156">
+<text font-size="4.617053pt" stroke-width="0.266667" fill="black" x="212.691468" y="105.022561" text-anchor="start">base_b</text>
+</g>
+<g id="s157">
+<line x1="160.196977" y1="192.307214" x2="330.037363" y2="192.307214" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s158">
+<circle cx="211.572183" cy="192.307214" r="1.4103" fill="rgb(0,0,0)" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s159">
+<text font-size="4.617053pt" stroke-width="0.266667" fill="black" x="161.316262" y="189.640548" text-anchor="start">col_a</text>
+</g>
+<g id="s160">
+<line x1="428.355404" y1="192.307214" x2="615.723802" y2="192.307214" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s161">
+<circle cx="589.532521" cy="192.307214" r="1.4103" fill="rgb(0,0,0)" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s162">
+<text font-size="4.617053pt" stroke-width="0.266667" fill="black" x="429.47469" y="189.640548" text-anchor="start">col_b</text>
+</g>
+<g id="s163">
+<line x1="93.711416" y1="192.307214" x2="119.902698" y2="192.307214" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s164">
+<text font-size="4.617053pt" stroke-width="0.266667" fill="black" x="94.830702" y="189.640548" text-anchor="start">led_a</text>
+</g>
+<g id="s165">
+<line x1="656.018081" y1="192.307214" x2="704.371216" y2="192.307214" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s166">
+<text font-size="4.617053pt" stroke-width="0.266667" fill="black" x="657.137367" y="189.640548" text-anchor="start">led_b</text>
+</g>
+<g id="s167">
+<line x1="35.284711" y1="10.982958" x2="824.246697" y2="10.982958" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s168">
+<circle cx="93.711416" cy="10.982958" r="1.4103" fill="rgb(0,0,0)" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s169">
+<circle cx="269.998887" cy="10.982958" r="1.4103" fill="rgb(0,0,0)" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s170">
+<circle cx="528.083745" cy="10.982958" r="1.4103" fill="rgb(0,0,0)" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s171">
+<circle cx="704.371216" cy="10.982958" r="1.4103" fill="rgb(0,0,0)" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s172">
+<circle cx="765.819992" cy="10.982958" r="1.4103" fill="rgb(0,0,0)" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s173">
+<text font-size="4.617053pt" stroke-width="0.266667" fill="black" x="36.403997" y="8.316291" text-anchor="start">rail</text>
+</g>
+</svg></div>
+      <div class="panel"><div class="cap">one line added to the deck</div><pre>*pic: order v1 r1 d3 q3 c1 r4 r3 c2 q4 d4 r2</pre></div>
+      <div class="sheet"><svg role="img" aria-label="The same astable with the order hint: the two transistors at the sides, the coupling capacitors crossing in the middle" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 834.409809 276.835658" font-family="sans-serif" font-size="14.666667" fill="none">
+<g id="s0">
+<text font-size="4.617053pt" stroke-width="0.266667" fill="black" x="22.077142" y="236.647711" text-anchor="end">v1</text>
+</g>
+<g id="s1">
+</g>
+<g id="s2">
+<line x1="35.284711" y1="214.469068" x2="35.284711" y2="226.557352" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s3">
+<circle cx="35.284711" cy="234.616207" r="8.058856" fill="none" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s4">
+<path d="M 35.284711 228.975008 C 35.889126 229.445108 36.49354 229.915208 37.097954 230.385308 38.306782 231.325508 38.306782 232.265708 37.097954 233.205908 35.889126 234.146107 34.680297 235.086307 33.471469 236.026507 32.26264 236.966707 32.26264 237.906907 33.471469 238.847107 34.075883 239.317207 34.680297 239.787307 35.284711 240.257406" fill="none" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s5">
+<line x1="35.284711" y1="242.675063" x2="35.284711" y2="254.763347" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s6">
+</g>
+<g id="s7">
+</g>
+<g id="s8">
+<line x1="35.284711" y1="214.469068" x2="35.284711" y2="10.982958" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s9">
+<line x1="35.284711" y1="254.763347" x2="35.284711" y2="262.822203" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s10">
+<line x1="35.284711" y1="262.822203" x2="35.284711" y2="267.657516" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s11">
+<line x1="30.046455" y1="267.657516" x2="40.522968" y2="267.657516" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s12">
+<line x1="32.061169" y1="269.67223" x2="38.508254" y2="269.67223" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s13">
+<line x1="34.075883" y1="271.686944" x2="36.49354" y2="271.686944" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s14">
+</g>
+<g id="s15">
+<text font-size="4.617053pt" stroke-width="0.266667" fill="black" x="84.533275" y="152.029724" text-anchor="end">r1 470</text>
+</g>
+<g id="s16">
+</g>
+<g id="s17">
+<polyline points="93.711416,129.851082 93.711416,140.932008 96.532016,142.442439 90.890817,145.465115 96.532016,148.48779 90.890817,151.508652 96.532016,154.531328 90.890817,157.554003 93.711416,159.064434 93.711416,170.145361" fill="none" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s18">
+</g>
+<g id="s19">
+</g>
+<g id="s20">
+<line x1="93.711416" y1="129.851082" x2="93.711416" y2="10.982958" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s21">
+<line x1="93.711416" y1="170.145361" x2="93.711416" y2="192.307214" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s22">
+<text font-size="4.617053pt" stroke-width="0.266667" fill="black" x="695.193075" y="152.029724" text-anchor="end">r2 470</text>
+</g>
+<g id="s23">
+</g>
+<g id="s24">
+<polyline points="704.371216,129.851082 704.371216,140.932008 707.191816,142.442439 701.550617,145.465115 707.191816,148.48779 701.550617,151.508652 707.191816,154.531328 701.550617,157.554003 704.371216,159.064434 704.371216,170.145361" fill="none" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s25">
+</g>
+<g id="s26">
+</g>
+<g id="s27">
+<line x1="704.371216" y1="129.851082" x2="704.371216" y2="10.982958" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s28">
+<line x1="704.371216" y1="170.145361" x2="704.371216" y2="192.307214" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s29">
+<text font-size="4.617053pt" stroke-width="0.266667" fill="black" x="420.587563" y="55.323454" text-anchor="end">r3 100k</text>
+</g>
+<g id="s30">
+</g>
+<g id="s31">
+<polyline points="429.765704,33.144812 429.765704,44.225738 432.586304,45.73617 426.945105,48.758845 432.586304,51.78152 426.945105,54.802382 432.586304,57.825058 426.945105,60.847733 429.765704,62.358164 429.765704,73.439091" fill="none" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s32">
+</g>
+<g id="s33">
+</g>
+<g id="s34">
+<line x1="429.765704" y1="33.144812" x2="429.765704" y2="10.982958" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s35">
+<line x1="429.765704" y1="73.439091" x2="429.765704" y2="107.689228" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s36">
+<text font-size="4.617053pt" stroke-width="0.266667" fill="black" x="359.138787" y="55.323454" text-anchor="end">r4 91k</text>
+</g>
+<g id="s37">
+</g>
+<g id="s38">
+<polyline points="368.316928,33.144812 368.316928,44.225738 371.137528,45.73617 365.496329,48.758845 371.137528,51.78152 365.496329,54.802382 371.137528,57.825058 365.496329,60.847733 368.316928,62.358164 368.316928,73.439091" fill="none" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s39">
+</g>
+<g id="s40">
+</g>
+<g id="s41">
+<line x1="368.316928" y1="33.144812" x2="368.316928" y2="10.982958" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s42">
+<line x1="368.316928" y1="73.439091" x2="368.316928" y2="95.600944" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s43">
+<text font-size="4.617053pt" stroke-width="0.266667" fill="black" x="298.697368" y="152.029724" text-anchor="end">c1 4.7n</text>
+</g>
+<g id="s44">
+</g>
+<g id="s45">
+<line x1="309.890224" y1="170.145361" x2="309.890224" y2="151.408521" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s46">
+<line x1="304.651967" y1="151.408521" x2="315.12848" y2="151.408521" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s47">
+<line x1="304.651967" y1="148.587921" x2="315.12848" y2="148.587921" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s48">
+<line x1="309.890224" y1="148.587921" x2="309.890224" y2="129.851082" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s49">
+</g>
+<g id="s50">
+</g>
+<g id="s51">
+<line x1="309.890224" y1="170.145361" x2="309.890224" y2="192.307214" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s52">
+<line x1="309.890224" y1="129.851082" x2="309.890224" y2="95.600944" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s53">
+<text font-size="4.617053pt" stroke-width="0.266667" fill="black" x="480.021624" y="152.029724" text-anchor="end">c2 4.7n</text>
+</g>
+<g id="s54">
+</g>
+<g id="s55">
+<line x1="491.21448" y1="170.145361" x2="491.21448" y2="151.408521" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s56">
+<line x1="485.976223" y1="151.408521" x2="496.452736" y2="151.408521" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s57">
+<line x1="485.976223" y1="148.587921" x2="496.452736" y2="148.587921" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s58">
+<line x1="491.21448" y1="148.587921" x2="491.21448" y2="129.851082" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s59">
+</g>
+<g id="s60">
+</g>
+<g id="s61">
+<line x1="491.21448" y1="170.145361" x2="491.21448" y2="192.307214" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s62">
+<line x1="491.21448" y1="129.851082" x2="491.21448" y2="107.689228" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s63">
+<text font-size="4.617053pt" stroke-width="0.266667" fill="black" x="754.627137" y="236.647711" text-anchor="end">c3 100p</text>
+</g>
+<g id="s64">
+</g>
+<g id="s65">
+<line x1="765.819992" y1="214.469068" x2="765.819992" y2="233.205908" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s66">
+<line x1="771.058248" y1="233.205908" x2="760.581736" y2="233.205908" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s67">
+<line x1="771.058248" y1="236.026507" x2="760.581736" y2="236.026507" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s68">
+<line x1="765.819992" y1="236.026507" x2="765.819992" y2="254.763347" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s69">
+</g>
+<g id="s70">
+</g>
+<g id="s71">
+<line x1="765.819992" y1="214.469068" x2="765.819992" y2="10.982958" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s72">
+<line x1="765.819992" y1="254.763347" x2="765.819992" y2="262.822203" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s73">
+<line x1="765.819992" y1="262.822203" x2="765.819992" y2="267.657516" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s74">
+<line x1="760.581736" y1="267.657516" x2="771.058248" y2="267.657516" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s75">
+<line x1="762.59645" y1="269.67223" x2="769.043534" y2="269.67223" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s76">
+<line x1="764.611164" y1="271.686944" x2="767.02882" y2="271.686944" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s77">
+</g>
+<g id="s78">
+<text font-size="4.617053pt" stroke-width="0.266667" fill="black" x="813.053841" y="236.647711" text-anchor="end">c4 10n</text>
+</g>
+<g id="s79">
+</g>
+<g id="s80">
+<line x1="824.246697" y1="214.469068" x2="824.246697" y2="233.205908" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s81">
+<line x1="829.484953" y1="233.205908" x2="819.008441" y2="233.205908" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s82">
+<line x1="829.484953" y1="236.026507" x2="819.008441" y2="236.026507" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s83">
+<line x1="824.246697" y1="236.026507" x2="824.246697" y2="254.763347" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s84">
+</g>
+<g id="s85">
+</g>
+<g id="s86">
+<line x1="824.246697" y1="214.469068" x2="824.246697" y2="10.982958" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s87">
+<line x1="824.246697" y1="254.763347" x2="824.246697" y2="262.822203" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s88">
+<line x1="824.246697" y1="262.822203" x2="824.246697" y2="267.657516" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s89">
+<line x1="819.008441" y1="267.657516" x2="829.484953" y2="267.657516" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s90">
+<line x1="821.023154" y1="269.67223" x2="827.470239" y2="269.67223" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s91">
+<line x1="823.037868" y1="271.686944" x2="825.455525" y2="271.686944" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s92">
+</g>
+<g id="s93">
+<text font-size="4.617053pt" stroke-width="0.266667" fill="black" x="140.049837" y="184.265148" text-anchor="middle">d3 generic_d</text>
+</g>
+<g id="s94">
+</g>
+<g id="s95">
+<line x1="119.902698" y1="192.307214" x2="134.811581" y2="192.307214" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s96">
+<polyline points="134.811581,187.068958 134.811581,197.545471 145.288093,192.307214 134.811581,187.068958" fill="none" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s97">
+<line x1="145.288093" y1="187.068958" x2="145.288093" y2="197.545471" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s98">
+<line x1="145.288093" y1="192.307214" x2="160.196977" y2="192.307214" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s99">
+</g>
+<g id="s100">
+</g>
+<g id="s101">
+<text font-size="4.617053pt" stroke-width="0.266667" fill="black" x="635.870942" y="184.265148" text-anchor="middle">d4 generic_d</text>
+</g>
+<g id="s102">
+</g>
+<g id="s103">
+<line x1="656.018081" y1="192.307214" x2="641.109198" y2="192.307214" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s104">
+<polyline points="641.109198,197.545471 641.109198,187.068958 630.632686,192.307214 641.109198,197.545471" fill="none" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s105">
+<line x1="630.632686" y1="197.545471" x2="630.632686" y2="187.068958" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s106">
+<line x1="630.632686" y1="192.307214" x2="615.723802" y2="192.307214" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s107">
+</g>
+<g id="s108">
+</g>
+<g id="s109">
+</g>
+<g id="s110">
+<text font-size="4.617053pt" stroke-width="0.266667" fill="black" x="219.340024" y="236.647711" text-anchor="start">q3 generic_q</text>
+</g>
+<g id="s111">
+</g>
+<g id="s112">
+<circle cx="203.714798" cy="234.616207" r="12.088284" fill="none" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s113">
+<line x1="201.297141" y1="241.063292" x2="201.297141" y2="228.169123" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s114">
+<line x1="184.373544" y1="234.616207" x2="201.297141" y2="234.616207" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s115">
+<line x1="201.297141" y1="231.795608" x2="210.161883" y2="225.751466" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s116">
+<line x1="210.161883" y1="225.751466" x2="210.161883" y2="217.69261" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s117">
+<line x1="201.297141" y1="237.436807" x2="208.345017" y2="242.242177" stroke="black" stroke-width="1.066667"/>
+<polygon stroke-width="0" points="207.400141,240.378718 210.161883,243.480949 206.265178,242.04333" fill="black"/>
+</g>
+<g id="s118">
+<line x1="210.161883" y1="243.480949" x2="210.161883" y2="251.539805" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s119">
+</g>
+<g id="s120">
+</g>
+<g id="s121">
+</g>
+<g id="s122">
+<line x1="210.161883" y1="217.69261" x2="210.161883" y2="192.307214" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s123">
+<polyline points="184.373544,234.616207 176.314688,234.616207 176.314688,107.689228" fill="none" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s124">
+<line x1="210.161883" y1="251.539805" x2="210.161883" y2="259.59866" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s125">
+<line x1="210.161883" y1="259.59866" x2="210.161883" y2="264.433974" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s126">
+<line x1="204.923627" y1="264.433974" x2="215.400139" y2="264.433974" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s127">
+<line x1="206.938341" y1="266.448688" x2="213.385425" y2="266.448688" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s128">
+<line x1="208.953054" y1="268.463402" x2="211.370711" y2="268.463402" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s129">
+</g>
+<g id="s130">
+</g>
+<g id="s131">
+<text font-size="4.617053pt" stroke-width="0.266667" fill="black" x="560.431097" y="236.647711" text-anchor="start">q4 generic_q</text>
+</g>
+<g id="s132">
+</g>
+<g id="s133">
+<circle cx="544.805871" cy="234.616207" r="12.088284" fill="none" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s134">
+<line x1="542.388214" y1="241.063292" x2="542.388214" y2="228.169123" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s135">
+<line x1="525.464617" y1="234.616207" x2="542.388214" y2="234.616207" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s136">
+<line x1="542.388214" y1="231.795608" x2="551.252956" y2="225.751466" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s137">
+<line x1="551.252956" y1="225.751466" x2="551.252956" y2="217.69261" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s138">
+<line x1="542.388214" y1="237.436807" x2="549.43609" y2="242.242177" stroke="black" stroke-width="1.066667"/>
+<polygon stroke-width="0" points="548.491213,240.378718 551.252956,243.480949 547.356251,242.04333" fill="black"/>
+</g>
+<g id="s139">
+<line x1="551.252956" y1="243.480949" x2="551.252956" y2="251.539805" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s140">
+</g>
+<g id="s141">
+</g>
+<g id="s142">
+</g>
+<g id="s143">
+<line x1="551.252956" y1="217.69261" x2="551.252956" y2="192.307214" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s144">
+<polyline points="525.464617,234.616207 517.405761,234.616207 517.405761,95.600944" fill="none" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s145">
+<line x1="551.252956" y1="251.539805" x2="551.252956" y2="259.59866" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s146">
+<line x1="551.252956" y1="259.59866" x2="551.252956" y2="264.433974" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s147">
+<line x1="546.014699" y1="264.433974" x2="556.491212" y2="264.433974" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s148">
+<line x1="548.029413" y1="266.448688" x2="554.476498" y2="266.448688" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s149">
+<line x1="550.044127" y1="268.463402" x2="552.461784" y2="268.463402" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s150">
+</g>
+<g id="s151">
+<line x1="176.314688" y1="107.689228" x2="491.21448" y2="107.689228" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s152">
+<circle cx="429.765704" cy="107.689228" r="1.4103" fill="rgb(0,0,0)" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s153">
+<text font-size="4.617053pt" stroke-width="0.266667" fill="black" x="177.433974" y="105.022561" text-anchor="start">base_a</text>
+</g>
+<g id="s154">
+<line x1="309.890224" y1="95.600944" x2="517.405761" y2="95.600944" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s155">
+<circle cx="368.316928" cy="95.600944" r="1.4103" fill="rgb(0,0,0)" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s156">
+<text font-size="4.617053pt" stroke-width="0.266667" fill="black" x="311.009509" y="92.934278" text-anchor="start">base_b</text>
+</g>
+<g id="s157">
+<line x1="160.196977" y1="192.307214" x2="309.890224" y2="192.307214" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s158">
+<circle cx="210.161883" cy="192.307214" r="1.4103" fill="rgb(0,0,0)" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s159">
+<text font-size="4.617053pt" stroke-width="0.266667" fill="black" x="161.316262" y="189.640548" text-anchor="start">col_a</text>
+</g>
+<g id="s160">
+<line x1="491.21448" y1="192.307214" x2="615.723802" y2="192.307214" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s161">
+<circle cx="551.252956" cy="192.307214" r="1.4103" fill="rgb(0,0,0)" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s162">
+<text font-size="4.617053pt" stroke-width="0.266667" fill="black" x="492.333765" y="189.640548" text-anchor="start">col_b</text>
+</g>
+<g id="s163">
+<line x1="93.711416" y1="192.307214" x2="119.902698" y2="192.307214" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s164">
+<text font-size="4.617053pt" stroke-width="0.266667" fill="black" x="94.830702" y="189.640548" text-anchor="start">led_a</text>
+</g>
+<g id="s165">
+<line x1="656.018081" y1="192.307214" x2="704.371216" y2="192.307214" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s166">
+<text font-size="4.617053pt" stroke-width="0.266667" fill="black" x="657.137367" y="189.640548" text-anchor="start">led_b</text>
+</g>
+<g id="s167">
+<line x1="35.284711" y1="10.982958" x2="824.246697" y2="10.982958" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s168">
+<circle cx="93.711416" cy="10.982958" r="1.4103" fill="rgb(0,0,0)" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s169">
+<circle cx="368.316928" cy="10.982958" r="1.4103" fill="rgb(0,0,0)" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s170">
+<circle cx="429.765704" cy="10.982958" r="1.4103" fill="rgb(0,0,0)" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s171">
+<circle cx="704.371216" cy="10.982958" r="1.4103" fill="rgb(0,0,0)" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s172">
+<circle cx="765.819992" cy="10.982958" r="1.4103" fill="rgb(0,0,0)" stroke="black" stroke-width="1.066667"/>
+</g>
+<g id="s173">
+<text font-size="4.617053pt" stroke-width="0.266667" fill="black" x="36.403997" y="8.316291" text-anchor="start">rail</text>
+</g>
+</svg></div>
+      <p class="note">Letter case does not count. A hint that is not understood, or that names an element or a node the deck does not have, is a warning and changes nothing. A hint moves things; the check that the figure is the deck holds as ever.</p>
+
+      <h3 id="refused">What a figure cannot carry</h3>
+      <p>A figure holds what the extractor reads: the elements <code>R C L V I D Q M J Z S W X T O E F G H K</code>. A deck is refused, with the line of every card that stands in the way, when it has:</p>
+      <ul>
+        <li>an element of another letter (<code>B</code>, <code>U</code>, <code>Y</code>, <code>P</code>);</li>
+        <li>a subcircuit instance of one pin, or of more than seven;</li>
+        <li>a controlled source that is not four nodes and a gain (<code>POLY</code>, <code>VALUE=</code>);</li>
+        <li>a name that is not a pic label, or a value with a character pic does not read inside a macro argument.</li>
+      </ul>
+      <p class="note">A <code>.control</code> block is left out, with a warning. Of the 294 decks of Dune's corpus, 263 are drawn and verified, all of them with wires.</p>
+
+      <h3 id="api">Browser, Python and R</h3>
+      <div class="panel"><div class="cap">JavaScript — @strategicprojects/dune-sim</div><pre>import { ready, drawDeck, renderPic } from '@strategicprojects/dune-sim';
+await ready();
+const drawn = drawDeck(deck, { layout: 'auto' });   // { pic, layout, subckts, warnings }
+const svg = renderPic(drawn.pic);</pre></div>
+      <div class="panel"><div class="cap">Python — spice3</div><pre>import spice
+drawn = spice.pic.draw("bridge.cir")       # Drawn: pic, layout, subckts, warnings
+result = spice.simulate(drawn.extract())</pre></div>
+      <div class="panel"><div class="cap">R — spice</div><pre>drawn &lt;- spice_draw("bridge.cir")          # spice_drawn: pic, layout, subckts, warnings
+res &lt;- spice_run(spice_pic(drawn$pic, includes = drawn$includes))</pre></div>
+      <p>In all three the figure is verified before it is returned, and a deck that cannot be drawn is an error that lists its cards. In <a href="https://studio.rpic.dev">rpic Studio</a>, the <em>From SPICE</em> button of the editor does the same with a pasted netlist.</p>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap foot-inner">
+    <div><strong>dune</strong> · BSD-3-Clause · built with 🦀 Rust · the spice must flow</div>
+    <div class="foot-links">
+      <a href="https://github.com/milkway/dune">Repository</a>
+      <a href="https://pypi.org/project/spice3/">PyPI</a>
+      <a href="https://www.npmjs.com/package/@strategicprojects/dune-sim">npm</a>
+      <a href="https://github.com/milkway/dune/blob/main/LICENSE">License</a>
+      <a href="https://github.com/milkway/dune/blob/main/NOTICE">Credits</a>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

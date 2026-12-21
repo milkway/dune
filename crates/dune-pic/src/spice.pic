@@ -29,6 +29,7 @@
 #   npn4/pnp4 (Q)  C B E S    (S = substrate)
 #   nmos/pmos (M)  D G S B    (B drawn tied to S; pmos has S on top)
 #   nmos4/pmos4(M) D G S B    (B its own stub)
+#   nmos3/pmos3(M) D G S      (three nodes: a power MOSFET, `vdmos`)
 #   njfet/pjfet(J) D G S
 #   nmes/pmes (Z)  D G S
 #   opamp (X)      Inp Inm Out (subcircuit pin order)
@@ -39,7 +40,8 @@
 # Display text: every two-terminal element with a value (resistor,
 # capacitor, inductor, diode, vsource, acsource, battery, isource,
 # cccs, ccvs), the four-point vcvs/vccs, the centered devices (npn,
-# pnp, npn4, pnp4, nmos, pmos, nmos4, pmos4, njfet, pjfet, nmes, pmes,
+# pnp, npn4, pnp4, nmos, pmos, nmos4, pmos4, nmos3, pmos3, njfet, pjfet,
+# nmes, pmes,
 # opamp) and the subcircuit boxes (subckt2..subckt7) -- e.g.
 # `M1: nmos(At, NMOD W=4u L=1u, "T₁")` -- take one optional argument
 # after the value/model, a display text drawn INSTEAD of it:
@@ -338,6 +340,26 @@ define pmos {
     G: circle invis rad 0 at (gGate_x,gGate_y)
     D: circle invis rad 0 at (gSrc_x,gSrc_y)
     B: circle invis rad 0 at (gDrain_x,gDrain_y)
+  ] with .At at $1
+}
+# nmos3(C, model) / pmos3(C, model): the symbols of nmos/pmos with no
+# body pin at all -- a MOSFET of three nodes (`M d g s model`, the
+# vertical power device of a `vdmos` model), whose body is inside it.
+define nmos3 {
+  [ dncx=$1.x; dncy=$1.y
+    At: circle invis rad 0 at (dncx,dncy)
+    __dn_label($2,$3,dncx+0.26,dncy,ljust)
+    __nmos((dncx,dncy)); __dn_mos_pins
+  ] with .At at $1
+}
+define pmos3 {
+  [ dncx=$1.x; dncy=$1.y
+    At: circle invis rad 0 at (dncx,dncy)
+    __dn_label($2,$3,dncx+0.26,dncy,ljust)
+    __pmos((dncx,dncy))
+    S: circle invis rad 0 at (gDrain_x,gDrain_y)
+    G: circle invis rad 0 at (gGate_x,gGate_y)
+    D: circle invis rad 0 at (gSrc_x,gSrc_y)
   ] with .At at $1
 }
 # nmos4(C, model) / pmos4(C, model): the same symbols with the body as

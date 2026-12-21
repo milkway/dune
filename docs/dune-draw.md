@@ -23,7 +23,7 @@ figura que não passa é defeito do `dune draw`; `--no-verify` grava assim
 mesmo, para olhar.
 
 O teste `crates/dune-draw/tests/corpus.rs` faz isso com todas as
-netlists de `corpus/`: das 294, 255 são desenhadas e conferidas, 37 são
+netlists de `corpus/`: das 294, 263 são desenhadas e conferidas, 29 são
 recusadas (próxima seção) e 2 o próprio dune não lê.
 
 ## O que é desenhado
@@ -41,7 +41,7 @@ elemento; o valor é o texto do cartão, como foi escrito.
 | `F` `H` | `cccs` `ccvs` |
 | `S` `W` | `switch` `cswitch` |
 | `Q` | `npn` `pnp`; `npn4` `pnp4` com nó de substrato; o tipo vem do cartão `.model` |
-| `M` | `nmos` `pmos` quando o corpo está no nó da fonte; `nmos4` `pmos4` nos outros casos |
+| `M` | `nmos` `pmos` quando o corpo está no nó da fonte; `nmos4` `pmos4` nos outros casos; `nmos3` `pmos3` no cartão de três nós (`vdmos`; canal p pelo `pchan` do modelo) |
 | `J` `Z` | `njfet` `pjfet`, `nmes` `pmes` |
 | `X` | `subckt2` … `subckt7` |
 | `T` `O` | `tline` `ltraline` |
@@ -50,8 +50,7 @@ elemento; o valor é o texto do cartão, como foi escrito.
 Uma netlist é recusada, com a lista dos cartões que impedem, quando tem:
 
 - elemento de outra letra (`B`, `U`, `Y`, `P`, …);
-- MOSFET de três nós, ou instância de subcircuito de um pino ou de mais
-  de sete;
+- instância de subcircuito de um pino ou de mais de sete;
 - fonte controlada em forma que não seja quatro nós e um ganho (`POLY`,
   `VALUE=`);
 - nome que não é rótulo pic (letras, dígitos, `_`);
@@ -96,13 +95,22 @@ elemento fica numa coluna só dele, entre os fios dos seus nós.
   arco.
 - **Linhas.** O elemento fica na linha do seu nó mais baixo: em pé entre
   dois níveis, deitado quando os dois nós são do mesmo nível. Deitado,
-  ele fica no próprio fio quando o fio de um nó chega pela esquerda e
-  termina nele e o do outro sai pela direita, na mesma altura; senão
-  sobe para a linha e desce aos fios por dois degraus.
+  o primeiro nó fica do lado em que estão os outros pinos dele (à
+  direita, se for o caso: o diodo aponta para onde a netlist manda), e
+  o elemento fica no próprio fio quando o fio de um nó chega por um lado
+  e termina nele e o do outro sai pelo outro lado, na mesma altura, sem
+  outro fio do nível passando acima dele; senão sobe para a linha e
+  desce aos fios por dois degraus. Uma fonte controlada de quatro nós
+  fica de cabeça para baixo quando o primeiro nó dela é o mais baixo.
 - **Colunas.** A partir da primeira fonte, cada elemento é seguido
   pelos que dividem um nó com ele (terra e alimentações à parte, que
   chegam a todo lugar): quem divide nó fica perto, e os fios saem
-  curtos.
+  curtos. Depois um elemento de cada vez é mudado para a coluna em que
+  menos fios se cruzam — ou, com os mesmos cruzamentos, menos fio é
+  desenhado — até nenhuma mudança ajudar (a primeira coluna não sai do
+  lugar; no máximo 4000 ordens são tentadas). No corpus isso leva os
+  cruzamentos de 1550 a 451 e tira um quarto do fio: a ponte de diodos
+  sai como ponte, com a carga no próprio fio entre as duas metades.
 - **Fios.** O nó de nível `L` corre abaixo da linha `L`. Nós de um mesmo
   nível dividem a altura quando os fios não se encontram: uma série com
   derivações para o terra fica numa linha só. O pino chega a ele em linha reta quando aponta para aquele lado, e
@@ -114,7 +122,7 @@ A posição dos pinos de um símbolo é assunto do prelúdio, então os
 elementos são primeiro desenhados sozinhos e medidos
 (`dune_pic::extract`), e a figura pronta é lida de volta antes de ser
 devolvida: se um fio encostou onde não devia, ou se há mais de 60
-elementos, não há layout com fios e sai a grade. No corpus, as 255
+elementos, não há layout com fios e sai a grade. No corpus, as 263
 figuras saem com fios.
 
 `--layout grid`: cada elemento na sua célula de uma grade, na ordem da
@@ -127,6 +135,33 @@ O que vem depois, nesta ordem: menos voltas em torno dos transistores,
 células conhecidas (par diferencial, espelho, ponte), dicas na
 netlist para fixar o que o layout escolheu, e as interfaces (WebAssembly
 para o Studio, Python, R).
+
+## Dicas na netlist
+
+O layout é escolhido sozinho; quando a escolha não serve, um comentário
+`*pic: …` na netlist fixa uma parte dela. Para o SPICE é um comentário
+qualquer: o deck continua o mesmo em todo simulador.
+
+| Dica | O que fixa |
+| --- | --- |
+| `*pic: layout wired` ou `grid` | o layout (o que quem chama pede, `--layout`, vem antes) |
+| `*pic: order V1 R1 Q1` | as primeiras colunas, da esquerda para a direita; os outros elementos vêm depois, onde a busca os puser |
+| `*pic: level out 2` | o nível do nó (1 é a primeira linha acima do terra) |
+| `*pic: supply vcc` | o nó vai acima de tudo, como alimentação |
+| `*pic: pose R1 up`, `down` ou `flat` | como fica um elemento de dois terminais: em pé com o primeiro nó em cima, em pé com ele embaixo, ou deitado |
+
+```spice
+astable
+*pic: order v1 r1 d3 q3 c1 r4 r3 c2 q4 d4 r2
+v1 rail 0 dc 5
+…
+```
+
+Maiúsculas e minúsculas não contam. Uma dica que não se entende, ou que
+nomeia um elemento ou nó que o deck não tem, vira aviso e não muda nada.
+A conferência vale do mesmo jeito: uma dica muda onde as coisas ficam,
+nunca o que está ligado a quê; se com as dicas a figura com fios não
+sai, o aviso diz por quê e sai a grade.
 
 ## Biblioteca
 
