@@ -6,7 +6,11 @@
 //!   ground, counted in elements (through a transistor, collector to
 //!   emitter or drain to source). A *supply* — a node a voltage source
 //!   holds against ground and that feeds at least two other pins — is
-//!   set apart and goes on top of everything.
+//!   set apart and goes on top of everything; one below ground (`vee 2
+//!   0 -10`) is a rail at the bottom, and what hangs from it is counted
+//!   up from it. The node at a transistor's upper pin is at least a
+//!   level over the one at its lower pin, so no wire comes to a pin
+//!   from behind.
 //! * **Rows.** An element stands in the row of its lower node: upright
 //!   between two levels, lying when both its nodes are of one level.
 //! * **Columns.** From the first source on, each element is followed by
@@ -143,17 +147,27 @@ fn levels(elems: &[Elem], hints: &Hints) -> (HashMap<String, usize>, Vec<String>
         }
     }
     let mut supply: Vec<String> = Vec::new();
+    // A supply below ground (`vee 2 0 -10`) is a rail at the bottom:
+    // what hangs from it is counted up from it, as from ground.
+    let mut below: Vec<String> = Vec::new();
     for e in elems {
         if e.shape == Shape::TwoTerm && e.label.starts_with('V') {
             let (a, b) = (&e.pins[0].node, &e.pins[1].node);
-            let other = match (is_ground(a), is_ground(b)) {
-                (true, false) => b,
-                (false, true) => a,
+            let (other, first) = match (is_ground(a), is_ground(b)) {
+                (true, false) => (b, false),
+                (false, true) => (a, true),
                 _ => continue,
             };
             let k = key(other);
-            if count[&k] >= 3 && !supply.contains(&k) && !signal.contains(&k) {
-                supply.push(k);
+            if count[&k] >= 3 && !supply.contains(&k) && !below.contains(&k) && !signal.contains(&k)
+            {
+                // negative when the source's own value is, seen from
+                // the node it holds
+                if negative(&e.value) == first && !hints.supply.contains(&k) {
+                    below.push(k);
+                } else {
+                    supply.push(k);
+                }
             }
         }
     }
@@ -173,6 +187,10 @@ fn levels(elems: &[Elem], hints: &Hints) -> (HashMap<String, usize>, Vec<String>
     let mut level: HashMap<String, usize> = HashMap::new();
     level.insert("0".into(), 0);
     let mut queue = VecDeque::from(["0".to_string()]);
+    for k in &below {
+        level.insert(k.clone(), 1);
+        queue.push_back(k.clone());
+    }
     while let Some(n) = queue.pop_front() {
         let l = level[&n];
         for m in next.get(&n).into_iter().flatten() {
@@ -229,11 +247,54 @@ fn levels(elems: &[Elem], hints: &Hints) -> (HashMap<String, usize>, Vec<String>
             break;
         }
     }
+    // A transistor's pins say which of its nodes is above: the one its
+    // upper pin holds goes at least a level over the one of its lower
+    // pin, or the wire would come to the pin from behind and go around
+    // the symbol. (A ring of transistors has no such order: the count
+    // of passes ends it.)
+    for _ in 0..elems.len() {
+        let mut changed = false;
+        for e in elems {
+            if e.shape != Shape::Centered {
+                continue;
+            }
+            let node = |d: Dir| e.pins.iter().find(|p| p.dir == d).map(|p| key(&p.node));
+            let (Some(up), Some(down)) = (node(Dir::Up), node(Dir::Down)) else {
+                continue;
+            };
+            if up == down
+                || up == "0"
+                || [&up, &down].iter().any(|n| {
+                    supply.contains(n) || below.contains(n) || hints.level.contains_key(*n)
+                })
+            {
+                continue;
+            }
+            if level[&up] <= level[&down] {
+                level.insert(up, level[&down] + 1);
+                changed = true;
+            }
+        }
+        if !changed {
+            break;
+        }
+    }
     let top = level.values().copied().max().unwrap_or(0) + 1;
     for k in &supply {
         level.insert(k.clone(), top);
     }
+    supply.extend(below);
     (level, supply)
+}
+
+/// Whether the DC value of a source is below zero: `-10v`, `dc -5`.
+fn negative(value: &str) -> bool {
+    value
+        .split_whitespace()
+        .find(|t| !t.eq_ignore_ascii_case("dc"))
+        .is_some_and(|t| {
+            t.starts_with('-') && t[1..].starts_with(|c: char| c.is_ascii_digit() || c == '.')
+        })
 }
 
 /// The columns, left to right: from the first source, each element

@@ -91,7 +91,11 @@ elemento fica numa coluna só dele, entre os fios dos seus nós.
   ao terra, contada em elementos (num transistor, de coletor a emissor
   ou de dreno a fonte). Uma *alimentação* — nó que uma fonte de tensão
   segura contra o terra e que alimenta pelo menos dois outros pinos —
-  fica à parte, acima de tudo. Nó que comanda uma porta, uma base ou um
+  fica à parte, acima de tudo; se a alimentação é negativa (`vee 2 0
+  -10`), é um trilho embaixo, e o que pende dela conta-se a partir
+  dela. O nó do pino de cima de um transistor (coletor do NPN, fonte do
+  PMOS) fica pelo menos um nível acima do nó do pino de baixo: assim o
+  fio não chega ao pino por trás, dando a volta no símbolo. Nó que comanda uma porta, uma base ou um
   par de controle é sinal, não alimentação, seja qual for a fonte nele.
   O nó do meio de uma série (dois elementos de dois terminais e mais
   nada) não fica acima das pontas dela: a série sai em linha, não em
