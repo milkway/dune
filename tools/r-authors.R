@@ -34,7 +34,7 @@ header <- c(
   "for the offline build; their authors are copyright holders of the",
   "compiled code. Each crate's full license text ships inside the",
   "vendored sources. The simulation engine itself (the dune-core,",
-  "dune-netlist, dune-raw and dune-pic crates, also in the archive) is",
+  "dune-netlist, dune-raw, dune-pic and dune-draw crates, also in the archive) is",
   "part of this package: see DESCRIPTION and LICENSE.",
   "",
   sprintf("%-28s %-10s %-34s %s", "crate", "version", "license", "authors"),
