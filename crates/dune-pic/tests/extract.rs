@@ -187,7 +187,7 @@ fn element_errors() {
     let e = ex("V1: vsource((0,1),(0,0))
 R1: resistor((0,1),(1,1))
 R1: resistor((0,1),(1,1),5)
-Y1: resistor((0,1),(1,1),5)
+U1: resistor((0,1),(1,1),5)
 Q1: resistor((0,1),(1,1),5)
 resistor((0,1),(1,1),7k)
 line from (1,1) to (0,0); ground((0,0))");

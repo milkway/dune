@@ -170,7 +170,7 @@ const DISPLAY_MACROS: &[&str] = &[
     "subckt7",
 ];
 /// The supported card letters, for messages.
-const LETTERS: &str = "R C L V I D Q M J Z S W X T O E F G H B K";
+const LETTERS: &str = "R C L V I D Q M J Z S W X T O Y E F G H B K";
 
 /// Options for [`extract`].
 #[derive(Debug, Clone, Copy)]
@@ -774,7 +774,7 @@ fn pins_for(letter: char) -> Option<&'static [&'static str]> {
         'M' => &["D", "G", "S", "B"],
         'J' | 'Z' => &["D", "G", "S"],
         'X' => &["Inp", "Inm", "Out"],
-        'T' | 'O' => &["P1", "N1", "P2", "N2"],
+        'T' | 'O' | 'Y' => &["P1", "N1", "P2", "N2"],
         _ => return None,
     })
 }

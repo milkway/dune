@@ -31,8 +31,8 @@
 //! connected to what stays the deck's, and [`verify`] holds as ever.
 //!
 //! What a figure can hold is what the extractor reads: the elements
-//! `R C L V I D Q M J Z S W X T O E F G H B K`. A deck with another
-//! element (`U`, `Y`, …), or a form the prelude has no macro for, is
+//! `R C L V I D Q M J Z S W X T O Y E F G H B K`. A deck with another
+//! element (`U`, `P`, …), or a form the prelude has no macro for, is
 //! refused with the list of what stands in the way ([`DrawError`]).
 
 #![forbid(unsafe_code)]
@@ -536,7 +536,7 @@ impl Builder {
                     value,
                 })
             }
-            'T' | 'O' => {
+            'T' | 'O' | 'Y' => {
                 let n = nodes(self, 4)?;
                 let value = value_of(self, 5)?;
                 let mac = if letter == 'T' { "tline" } else { "ltraline" };
@@ -813,7 +813,7 @@ impl Builder {
                     line,
                     format!(
                         "{name}: a figure has no element for the letter {letter} \
-                         (it draws R C L V I D Q M J Z S W X T O E F G H B K)"
+                         (it draws R C L V I D Q M J Z S W X T O Y E F G H B K)"
                     ),
                 );
                 None
@@ -1389,6 +1389,22 @@ mod tests {
         assert_eq!(e.messages.len(), 2);
         assert_eq!(e.messages[0].line, 5);
         assert!(e.messages[0].text.contains("`.if`"), "{e}");
+    }
+
+    #[test]
+    fn behavioural_sources_and_a_lossy_line_are_drawn() {
+        let deck = "t\nV1 1 0 1\nB1 2 0 V=2*v(1)\nY1 2 0 3 0 ymod len=1\nB2 0 3 I=1m*v(2)\nR1 3 0 1k\n\
+                    .model ymod txl r=1 l=1u g=0 c=1n length=1\n.op\n.end\n";
+        let d = draw(deck, &Options::default()).unwrap();
+        // The node an expression names follows the figure's label.
+        assert!(
+            d.pic.contains("B1: bvsource(") && d.pic.contains("V=2*v(N1)"),
+            "{}",
+            d.pic
+        );
+        assert!(d.pic.contains("B2: bisource("), "{}", d.pic);
+        assert!(d.pic.contains("Y1: ltraline("), "{}", d.pic);
+        crate::verify(deck, std::path::Path::new("d.cir"), &d, &Options::default()).unwrap();
     }
 
     #[test]
