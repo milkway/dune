@@ -22,7 +22,8 @@ columns (:meth:`Plot.column`) and a polars frame (:meth:`Plot.df`). The deck's
 measures any plot directly. The ``.four`` cards (harmonics and THD) come back
 in :attr:`Result.fourier`; :func:`fourier` analyses any transient plot. :mod:`spice.pic` extracts the netlist of an rpic
 figure (:func:`spice.pic.extract`, which :func:`simulate` runs) and draws it
-(:func:`spice.pic.render`).
+(:func:`spice.pic.render`); :func:`spice.pic.draw` goes the other way, from a
+deck to a figure.
 """
 
 from . import pic

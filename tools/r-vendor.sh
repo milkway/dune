@@ -17,7 +17,7 @@ set -eu
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 PKG="$ROOT/r"
-CRATES="dune-core dune-netlist dune-raw dune-pic"
+CRATES="dune-core dune-netlist dune-raw dune-pic dune-draw"
 
 # macOS (bsdtar): no AppleDouble ._ files, no xattr/ACL pax records —
 # GNU tar on the CRAN Linux builders warns on those.

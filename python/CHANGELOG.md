@@ -1,5 +1,16 @@
 # Changelog — spice3 (Python)
 
+## Unreleased
+
+- **`spice.pic.draw`: a deck written as a figure.** The way back from
+  `spice.pic.extract`: the deck's elements, values, nodes, models and
+  cards as a pic figure marked `spice = 1`, in a layout with wires
+  (ground below, supplies on top) or in a grid with node names. The
+  figure is read back and compared with the deck before it is returned;
+  a card a figure cannot carry raises `spice.pic.DrawError` with its
+  line. A deck's subcircuit definitions come in `Drawn.subckts`, and
+  `Drawn.extract()` gives the extraction that `spice.simulate` runs.
+
 ## 0.10.2
 
 - Built on dune 0.10.0. Nothing changes for Python: the engine's new

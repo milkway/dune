@@ -1837,6 +1837,126 @@ fn _pic_render(
         .map_err(|f| pic_error(py, f))
 }
 
+/// `.include` from a mapping (deck given as text).
+struct MapFiles<'a>(&'a BTreeMap<String, String>);
+
+impl dune_netlist::deck::IncludeLoader for MapFiles<'_> {
+    fn load(&mut self, path: &std::path::Path, limit: u64) -> Result<String, String> {
+        match self.0.get(path.to_string_lossy().as_ref()) {
+            Some(text) if text.len() as u64 <= limit => Ok(text.clone()),
+            Some(_) => Err(format!(
+                "larger than the deck's remaining {limit}-byte budget"
+            )),
+            None => Err("not among the supplied includes".to_string()),
+        }
+    }
+}
+
+/// `_pic_draw(text, path, includes, layout, columns, subckt_file,
+/// verify) -> dict`: a deck written as a pic figure (`dune-draw`).
+/// Returns `{pic, layout, subckts, subckt_file, warnings: [(line,
+/// text)]}`. A deck that cannot be drawn, or a figure that does not read
+/// back as the deck, raises `NativeError("draw", message, [(line,
+/// text)])`; a bad `layout` is kind `options`, an unreadable file `io`.
+#[pyfunction]
+#[pyo3(signature = (text, path, includes, layout, columns, subckt_file, verify))]
+#[allow(clippy::too_many_arguments)]
+fn _pic_draw<'py>(
+    py: Python<'py>,
+    text: Option<String>,
+    path: Option<PathBuf>,
+    includes: Option<BTreeMap<String, String>>,
+    layout: &str,
+    columns: Option<usize>,
+    subckt_file: String,
+    verify: bool,
+) -> PyResult<Bound<'py, PyDict>> {
+    let fail = |kind: &'static str, message: String, cards: Vec<(usize, String)>| {
+        NativeError::new_err((kind, message, cards))
+    };
+    let layout = match layout {
+        "auto" => dune_draw::Layout::Auto,
+        "wired" => dune_draw::Layout::Wired,
+        "grid" => dune_draw::Layout::Grid,
+        other => {
+            return Err(fail(
+                "options",
+                format!("layout must be 'auto', 'wired' or 'grid', not {other:?}"),
+                Vec::new(),
+            ));
+        }
+    };
+    let (deck, deck_path) = match (text, path) {
+        (Some(t), None) => (t, None),
+        (None, Some(p)) => {
+            let t = std::fs::read_to_string(&p)
+                .map_err(|e| fail("io", format!("{}: {e}", p.display()), Vec::new()))?;
+            (t, Some(p))
+        }
+        _ => return Err(PyValueError::new_err("give exactly one of text and path")),
+    };
+    let includes = includes.unwrap_or_default();
+    let opts = dune_draw::Options {
+        layout,
+        columns,
+        subckt_file,
+    };
+    type Drawn = Result<dune_draw::Drawn, (&'static str, String, Vec<(usize, String)>)>;
+    let work = || -> Drawn {
+        let drawn = dune_draw::draw(&deck, &opts).map_err(|e| {
+            let cards = e
+                .messages
+                .iter()
+                .map(|m| (m.line, m.text.clone()))
+                .collect();
+            ("draw", "the deck cannot be drawn".to_string(), cards)
+        })?;
+        if verify {
+            let checked = match &deck_path {
+                Some(p) => dune_draw::verify(&deck, p, &drawn, &opts),
+                None => dune_draw::verify_with(
+                    &deck,
+                    std::path::Path::new("deck.cir"),
+                    &drawn,
+                    &opts,
+                    &mut MapFiles(&includes),
+                ),
+            };
+            checked.map_err(|e| ("draw", e.to_string(), Vec::new()))?;
+        }
+        Ok(drawn)
+    };
+    let drawn = py
+        .detach(|| {
+            catch_unwind(AssertUnwindSafe(work)).unwrap_or_else(|_| {
+                Err((
+                    "internal",
+                    "internal error in the drawing (please report)".to_string(),
+                    Vec::new(),
+                ))
+            })
+        })
+        .map_err(|(kind, message, cards)| fail(kind, message, cards))?;
+    let d = PyDict::new(py);
+    d.set_item("pic", &drawn.pic)?;
+    d.set_item(
+        "layout",
+        match drawn.layout {
+            dune_draw::Layout::Wired => "wired",
+            _ => "grid",
+        },
+    )?;
+    d.set_item("subckts", &drawn.subckts)?;
+    d.set_item("subckt_file", &opts.subckt_file)?;
+    let warnings: Vec<(usize, String)> = drawn
+        .warnings
+        .iter()
+        .map(|m| (m.line, m.text.clone()))
+        .collect();
+    d.set_item("warnings", warnings)?;
+    Ok(d)
+}
+
 /// Run `f`, turning a panic (an engine bug) into kind `internal`.
 fn guarded<T>(f: impl FnOnce() -> Result<T, Failure>) -> Result<T, Failure> {
     catch_unwind(AssertUnwindSafe(f)).unwrap_or_else(|p| {
@@ -1866,5 +1986,6 @@ fn _spice(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add("TEXLABELS", pic::TEXLABELS)?;
     m.add_function(wrap_pyfunction!(_pic_extract, m)?)?;
     m.add_function(wrap_pyfunction!(_pic_render, m)?)?;
+    m.add_function(wrap_pyfunction!(_pic_draw, m)?)?;
     Ok(())
 }

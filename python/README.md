@@ -36,7 +36,9 @@ v2 = plot.column("v(2)")     # zero-copy, read-only numpy array
 - Schematics as decks: `spice.pic.extract()` reads the netlist of an
   [rpic](https://github.com/milkway/rpic-lang) figure drawn with the
   dune prelude, `spice.simulate()` runs it and `spice.pic.render()`
-  draws it as SVG (with typeset `$...$` labels).
+  draws it as SVG (with typeset `$...$` labels). `spice.pic.draw()`
+  goes the other way: a deck written as a figure, checked by reading
+  it back.
 - Faithful netlist semantics: decks that run under `spice3 -b` or
   `ngspice -b` run here, with structured, span-carrying errors.
 - Sweeps and Monte Carlo (`spice.sweep()`), in parallel and bit for bit
