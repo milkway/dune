@@ -9,8 +9,10 @@
 //!   set apart and goes on top of everything.
 //! * **Rows.** An element stands in the row of its lower node: upright
 //!   between two levels, lying when both its nodes are of one level.
-//! * **Wires.** A node of level `L` runs below row `L`, one height per
-//!   node. A pin reaches it straight when it points that way, and
+//! * **Columns.** From the first source on, each element is followed by
+//!   those it shares a node with, so the wires are short.
+//! * **Wires.** A node of level `L` runs below row `L`; the nodes of a
+//!   level share a height when their wires do not meet. A pin reaches it straight when it points that way, and
 //!   around the element, along a track beside it, when it does not.
 //!   Ground is not a wire: each grounded pin has its own symbol, as a
 //!   node met only once has its name.
@@ -76,8 +78,9 @@ fn around(shape: Shape) -> Dir {
     }
 }
 
-/// Level of every node (lower-case name), ground included.
-fn levels(elems: &[Elem]) -> HashMap<String, usize> {
+/// Level of every node (lower-case name), ground included, and the
+/// supplies among them.
+fn levels(elems: &[Elem]) -> (HashMap<String, usize>, Vec<String>) {
     let mut count: HashMap<String, usize> = HashMap::new();
     for e in elems {
         for p in &e.pins {
@@ -127,10 +130,52 @@ fn levels(elems: &[Elem]) -> HashMap<String, usize> {
         }
     }
     let top = level.values().copied().max().unwrap_or(0) + 1;
-    for k in supply {
-        level.insert(k, top);
+    for k in &supply {
+        level.insert(k.clone(), top);
     }
-    level
+    (level, supply)
+}
+
+/// The columns, left to right: from the first source, each element
+/// followed by those it shares a node with (ground and the supplies
+/// apart: they reach everywhere). Elements that share a node end up
+/// near each other, and the wires are short.
+fn columns(elems: &[Elem], supply: &[String]) -> Vec<usize> {
+    let mut on: HashMap<String, Vec<usize>> = HashMap::new();
+    for (i, e) in elems.iter().enumerate() {
+        for p in &e.pins {
+            let k = key(&p.node);
+            if !is_ground(&p.node) && !supply.contains(&k) {
+                on.entry(k).or_default().push(i);
+            }
+        }
+    }
+    let first = elems
+        .iter()
+        .position(|e| e.shape == Shape::TwoTerm && e.label.starts_with(['V', 'I']))
+        .unwrap_or(0);
+    let mut seen = vec![false; elems.len()];
+    let mut order = Vec::with_capacity(elems.len());
+    let starts = std::iter::once(first).chain(0..elems.len());
+    for start in starts {
+        if seen[start] {
+            continue;
+        }
+        seen[start] = true;
+        let mut queue = VecDeque::from([start]);
+        while let Some(i) = queue.pop_front() {
+            order.push(i);
+            for p in &elems[i].pins {
+                for &j in on.get(&key(&p.node)).into_iter().flatten() {
+                    if !seen[j] {
+                        seen[j] = true;
+                        queue.push_back(j);
+                    }
+                }
+            }
+        }
+    }
+    order
 }
 
 /// How a pin reaches the wire of its node.
@@ -165,7 +210,7 @@ pub(crate) fn body(elems: &[Elem], nets: &Nets) -> Result<String, String> {
     if elems.len() > MAX_ELEMENTS {
         return Err(format!("more than {MAX_ELEMENTS} elements"));
     }
-    let level = levels(elems);
+    let (level, supply) = levels(elems);
     let lv = |node: &str| level[&key(node)];
     let mut count: HashMap<String, usize> = HashMap::new();
     for e in elems {
@@ -247,35 +292,8 @@ pub(crate) fn body(elems: &[Elem], nets: &Nets) -> Result<String, String> {
         }
     }
 
-    // Heights: for each level, the wires of its nodes, then its row.
-    let top = level.values().copied().max().unwrap_or(0);
-    let mut wires: Vec<Vec<String>> = vec![Vec::new(); top + 1];
-    for e in elems {
-        for p in &e.pins {
-            let k = key(&p.node);
-            if wired(&p.node) && !wires[level[&k]].contains(&k) {
-                wires[level[&k]].push(k);
-            }
-        }
-    }
-    let mut wire_y: HashMap<String, f64> = HashMap::new();
-    let mut center = vec![0.0; top + 1];
-    let mut y = 0.0;
-    for l in 0..=top {
-        if l > 0 {
-            y += CLEAR;
-            for (j, k) in wires[l].iter().enumerate() {
-                wire_y.insert(k.clone(), y + j as f64 * WIRE_GAP);
-            }
-            y += wires[l].len().saturating_sub(1) as f64 * WIRE_GAP + CLEAR;
-        }
-        center[l] = y + ROW / 2.0;
-        y += ROW;
-    }
-
     // Routes, tracks and widths.
     for (e, p) in elems.iter().zip(&mut placed) {
-        p.cy = center[p.row];
         let (mut nl, mut nr) = (0usize, 0usize);
         for (k, pin) in e.pins.iter().enumerate() {
             let dir = e.dir(k, p.pose);
@@ -283,14 +301,14 @@ pub(crate) fn body(elems: &[Elem], nets: &Nets) -> Result<String, String> {
                 p.routes.push(Route::Local);
                 continue;
             }
-            let py = p.cy + p.pins[k].1;
-            let wy = wire_y[&key(&pin.node)];
+            // The wire of a node of level `L` runs below row `L`.
+            let above = lv(&pin.node) > p.row;
             let (side, jog) = match dir {
-                Dir::Up if wy > py => {
+                Dir::Up if above => {
                     p.routes.push(Route::Straight);
                     continue;
                 }
-                Dir::Down if wy < py => {
+                Dir::Down if !above => {
                     p.routes.push(Route::Straight);
                     continue;
                 }
@@ -322,10 +340,71 @@ pub(crate) fn body(elems: &[Elem], nets: &Nets) -> Result<String, String> {
         p.right = br + nr as f64 * TRACK + 0.2;
     }
     let mut x = 0.0;
-    for p in &mut placed {
+    for i in columns(elems, &supply) {
+        let p = &mut placed[i];
         x += p.left;
         p.cx = x;
         x += p.right;
+    }
+
+    // Heights. The nodes of one level share a height when their wires
+    // do not meet: each takes the lowest height free over its span.
+    let tap_x = |p: &Placed, k: usize| -> Option<f64> {
+        match p.routes[k] {
+            Route::Local => None,
+            Route::Straight => Some(p.cx + p.pins[k].0),
+            Route::Track {
+                side: Dir::Left,
+                k: t,
+                ..
+            } => Some(p.cx - p.track_left - (t + 1) as f64 * TRACK),
+            Route::Track { k: t, .. } => Some(p.cx + p.track_right + (t + 1) as f64 * TRACK),
+        }
+    };
+    let mut span: HashMap<String, (f64, f64)> = HashMap::new();
+    for (e, p) in elems.iter().zip(&placed) {
+        for (k, pin) in e.pins.iter().enumerate() {
+            if let Some(x) = tap_x(p, k) {
+                let s = span.entry(key(&pin.node)).or_insert((x, x));
+                s.0 = s.0.min(x);
+                s.1 = s.1.max(x);
+            }
+        }
+    }
+    let top = level.values().copied().max().unwrap_or(0);
+    let mut by_level: Vec<Vec<(&String, (f64, f64))>> = vec![Vec::new(); top + 1];
+    for (k, s) in &span {
+        by_level[level[k]].push((k, *s));
+    }
+    let mut wire_y: HashMap<String, f64> = HashMap::new();
+    let mut center = vec![0.0; top + 1];
+    let mut y = 0.0;
+    for l in 0..=top {
+        if l > 0 {
+            let nodes = &mut by_level[l];
+            nodes.sort_by(|a, b| a.1.0.total_cmp(&b.1.0).then(a.0.cmp(b.0)));
+            // Right end of what each height holds so far.
+            let mut heights: Vec<f64> = Vec::new();
+            y += CLEAR;
+            for (k, (from, to)) in nodes.iter() {
+                // Room for the name of the node at its left end.
+                let j = match heights.iter().position(|end| *end + 0.6 < *from) {
+                    Some(j) => j,
+                    None => {
+                        heights.push(f64::MIN);
+                        heights.len() - 1
+                    }
+                };
+                heights[j] = *to;
+                wire_y.insert((*k).clone(), y + j as f64 * WIRE_GAP);
+            }
+            y += heights.len().saturating_sub(1) as f64 * WIRE_GAP + CLEAR;
+        }
+        center[l] = y + ROW / 2.0;
+        y += ROW;
+    }
+    for p in &mut placed {
+        p.cy = center[p.row];
     }
 
     // The figure.

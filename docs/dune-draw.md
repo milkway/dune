@@ -92,8 +92,13 @@ elemento fica numa coluna só dele, entre os fios dos seus nós.
   fica à parte, acima de tudo.
 - **Linhas.** O elemento fica na linha do seu nó mais baixo: em pé entre
   dois níveis, deitado quando os dois nós são do mesmo nível.
-- **Fios.** O nó de nível `L` corre abaixo da linha `L`, uma altura por
-  nó. O pino chega a ele em linha reta quando aponta para aquele lado, e
+- **Colunas.** A partir da primeira fonte, cada elemento é seguido
+  pelos que dividem um nó com ele (terra e alimentações à parte, que
+  chegam a todo lugar): quem divide nó fica perto, e os fios saem
+  curtos.
+- **Fios.** O nó de nível `L` corre abaixo da linha `L`. Nós de um mesmo
+  nível dividem a altura quando os fios não se encontram: uma série com
+  derivações para o terra fica numa linha só. O pino chega a ele em linha reta quando aponta para aquele lado, e
   contornando o elemento, por uma trilha ao lado, quando não aponta. O
   terra não é fio: cada pino aterrado tem o seu símbolo; um nó que só
   aparece uma vez tem o seu nome.
@@ -102,7 +107,7 @@ A posição dos pinos de um símbolo é assunto do prelúdio, então os
 elementos são primeiro desenhados sozinhos e medidos
 (`dune_pic::extract`), e a figura pronta é lida de volta antes de ser
 devolvida: se um fio encostou onde não devia, ou se há mais de 60
-elementos, não há layout com fios e sai a grade. No corpus, 243 das 255
+elementos, não há layout com fios e sai a grade. No corpus, as 255
 figuras saem com fios.
 
 `--layout grid`: cada elemento na sua célula de uma grade, na ordem da
@@ -111,9 +116,9 @@ símbolo de terra. Fios que terminam no mesmo nome são um nó só (a regra
 do prelúdio para lugares com o mesmo rótulo), então nenhum fio cruza a
 página. Sempre possível.
 
-O que vem depois, nesta ordem: ordem das colunas que encurte os fios,
-séries na mesma altura (hoje cada nó tem a sua, e uma série faz uma
-escada), células conhecidas (par diferencial, espelho, ponte), dicas na
+O que vem depois, nesta ordem: elemento deitado na própria linha do
+fio (hoje ele faz um degrau acima dela), menos voltas em torno dos
+transistores, células conhecidas (par diferencial, espelho, ponte), dicas na
 netlist para fixar o que o layout escolheu, e as interfaces (WebAssembly
 para o Studio, Python, R).
 
