@@ -159,6 +159,7 @@ const DISPLAY_MACROS: &[&str] = &[
     "nmes",
     "pmes",
     "opamp",
+    "subckt1",
     "subckt2",
     "subckt3",
     "subckt4",

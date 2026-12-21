@@ -754,10 +754,10 @@ impl Builder {
                     end -= 1;
                 }
                 let n_pins = end.saturating_sub(2);
-                if !(2..=7).contains(&n_pins) {
+                if !(1..=7).contains(&n_pins) {
                     self.err(
                         line,
-                        format!("{name}: a subcircuit of {n_pins} pins (the figure draws 2 to 7)"),
+                        format!("{name}: a subcircuit of {n_pins} pins (the figure draws 1 to 7)"),
                     );
                     return None;
                 }
@@ -994,6 +994,7 @@ pub fn draw(deck: &str, opts: &Options) -> Result<Drawn, DrawError> {
     let mut element_cards: Vec<&Card> = Vec::new();
     let mut couplings: Vec<&Card> = Vec::new();
     let mut depth = 0usize;
+    let mut conditional = 0usize;
     for card in &read.cards {
         let text = card.text.as_str();
         if is_dot(text, ".subckt") {
@@ -1021,7 +1022,20 @@ pub fn draw(deck: &str, opts: &Options) -> Result<Drawn, DrawError> {
                         .insert(name.text.to_ascii_lowercase(), ty.to_ascii_lowercase());
                 }
             }
+            if is_dot(text, ".if") {
+                conditional += 1;
+            } else if is_dot(text, ".endif") {
+                conditional = conditional.saturating_sub(1);
+            }
             directives.push(card);
+        } else if conditional > 0 {
+            // A figure draws every element it has: none depends on a
+            // condition.
+            let name = text.split_whitespace().next().unwrap_or("");
+            b.err(
+                card.line,
+                format!("{name}: inside an `.if` block (a figure draws all its elements)"),
+            );
         } else if text.starts_with(['K', 'k']) {
             couplings.push(card);
         } else {
@@ -1364,6 +1378,23 @@ mod tests {
         .unwrap();
         assert!(d.pic.contains("N1: Pw1.end"));
         assert!(d.pic.contains(".print dc v(N2) v(N1,N2)"));
+    }
+
+    #[test]
+    fn an_element_under_a_condition_is_refused() {
+        let deck = "t\n.param top=1\nV1 a 0 1\n.if (top == 1)\nR6 a 0 1k\n.else\nR6 a 0 1\n.endif\n.op\n.end\n";
+        let e = draw(deck, &Options::default()).unwrap_err();
+        assert_eq!(e.messages.len(), 2);
+        assert_eq!(e.messages[0].line, 5);
+        assert!(e.messages[0].text.contains("`.if`"), "{e}");
+    }
+
+    #[test]
+    fn a_subcircuit_of_one_pin_is_a_box() {
+        let deck = "t\n.subckt load a\nR1 a 0 1k\n.ends\nV1 in 0 1\nR2 in out 1k\nX1 out load\n.op\n.end\n";
+        let d = draw(deck, &Options::default()).unwrap();
+        assert!(d.pic.contains("X1: subckt1("), "{}", d.pic);
+        assert!(d.subckts.is_some());
     }
 
     #[test]

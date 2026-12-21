@@ -33,7 +33,7 @@
 #   njfet/pjfet(J) D G S
 #   nmes/pmes (Z)  D G S
 #   opamp (X)      Inp Inm Out (subcircuit pin order)
-#   subckt2..7 (X) P1 ... PN  (`.subckt` node order)
+#   subckt1..7 (X) P1 ... PN  (`.subckt` node order)
 #   tline (T),     P1 N1 P2 N2 (port 1 +/-, port 2 +/-: card order)
 #   ltraline (O)
 #
@@ -42,7 +42,7 @@
 # cccs, ccvs), the four-point vcvs/vccs, the centered devices (npn,
 # pnp, npn4, pnp4, nmos, pmos, nmos4, pmos4, nmos3, pmos3, njfet, pjfet,
 # nmes, pmes,
-# opamp) and the subcircuit boxes (subckt2..subckt7) -- e.g.
+# opamp) and the subcircuit boxes (subckt1..subckt7) -- e.g.
 # `M1: nmos(At, NMOD W=4u L=1u, "T₁")` -- take one optional argument
 # after the value/model, a display text drawn INSTEAD of it:
 # `V1: vsource(In, (0,0), PULSE(0 5 0 1u 1u 10m 20m), "Vin")` draws
@@ -491,6 +491,14 @@ define __dn_xpin {
   } else {
     "$2" fontsize 7 at (dnt,dnv)
   } }
+}
+# subckt1(P1, name): a subcircuit of one pin (a load, a termination).
+# The box stands at the right of its point, the pin on its left edge;
+# a lone pin has no number written.
+define subckt1 {
+  [ __dn_xfirst($1); dnxr=dnxl+0.6; __dn_xbox($2,$3)
+    P1: circle invis rad 0 at $1
+  ] with .P1 at $1
 }
 define subckt2 {
   [ __dn_xfirst($1); __dn_xgrow($2); __dn_xbox($3,$4)

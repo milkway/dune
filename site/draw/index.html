@@ -1739,11 +1739,12 @@ dune pic --run bridge.pic          # the figure is a circuit: it simulates</pre>
       <p>A figure holds what the extractor reads: the elements <code>R C L V I D Q M J Z S W X T O E F G H K</code>. A deck is refused, with the line of every card that stands in the way, when it has:</p>
       <ul>
         <li>an element of another letter (<code>B</code>, <code>U</code>, <code>Y</code>, <code>P</code>);</li>
-        <li>a subcircuit instance of one pin, or of more than seven;</li>
+        <li>a subcircuit instance of more than seven pins;</li>
+        <li>an element inside an <code>.if</code> block (a figure draws all its elements);</li>
         <li>a controlled source that is not four nodes and a gain (<code>POLY</code>, <code>VALUE=</code>);</li>
         <li>a name that is not a pic label, or a value with a character pic does not read inside a macro argument.</li>
       </ul>
-      <p class="note">A <code>.control</code> block is left out, with a warning. Of the 294 decks of Dune's corpus, 263 are drawn and verified, all of them with wires.</p>
+      <p class="note">A <code>.control</code> block is left out, with a warning. Of the 294 decks of Dune&#39;s corpus, 271 are drawn and verified, all of them with wires.</p>
 
       <h3 id="api">Browser, Python and R</h3>
       <div class="panel"><div class="cap">JavaScript — @strategicprojects/dune-sim</div><pre>import { ready, drawDeck, renderPic } from '@strategicprojects/dune-sim';
