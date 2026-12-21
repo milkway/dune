@@ -625,16 +625,38 @@ impl Builder {
             }
             'M' => {
                 // `M d g s model`: three nodes are another device (a
-                // vertical power MOSFET), which no figure element is.
+                // vertical power MOSFET), with no body pin.
                 if toks
                     .get(4)
                     .is_some_and(|t| self.models.contains_key(&t.text.to_ascii_lowercase()))
                 {
-                    self.err(
-                        line,
-                        format!("{name}: a MOSFET of three nodes (the figure draws four: D G S B)"),
-                    );
-                    return None;
+                    let n = nodes(self, 3)?;
+                    let model = toks[4].text;
+                    let p = self.model_type(line, name, model, "nmos") == "pmos";
+                    let value = value_of(self, 4)?;
+                    let (mac, d, s) = if p {
+                        ("pmos3", Dir::Down, Dir::Up)
+                    } else {
+                        ("nmos3", Dir::Up, Dir::Down)
+                    };
+                    let pins = vec![
+                        Pin {
+                            name: "D",
+                            dir: d,
+                            node: n[0].clone(),
+                        },
+                        Pin {
+                            name: "G",
+                            dir: Dir::Left,
+                            node: n[1].clone(),
+                        },
+                        Pin {
+                            name: "S",
+                            dir: s,
+                            node: n[2].clone(),
+                        },
+                    ];
+                    return Some(centered(label, mac, name, value, pins));
                 }
                 let n = nodes(self, 4)?;
                 let Some(model) = toks.get(5).map(|t| t.text) else {
@@ -989,6 +1011,12 @@ pub fn draw(deck: &str, opts: &Options) -> Result<Drawn, DrawError> {
                 let t = tokens(text);
                 if let (Some(name), Some(ty)) = (t.get(1), t.get(2)) {
                     let ty = ty.text.split('(').next().unwrap_or("");
+                    // A power MOSFET says its channel in a flag.
+                    let pchan = ty.eq_ignore_ascii_case("vdmos")
+                        && text
+                            .split(|c: char| !c.is_ascii_alphanumeric())
+                            .any(|w| w.eq_ignore_ascii_case("pchan"));
+                    let ty = if pchan { "pmos" } else { ty };
                     b.models
                         .insert(name.text.to_ascii_lowercase(), ty.to_ascii_lowercase());
                 }

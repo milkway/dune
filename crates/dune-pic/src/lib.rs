@@ -113,6 +113,9 @@ const ELEMENT_MARKERS: &[&str] = &[
 ];
 /// Pins of a `Q` drawn with its substrate (`npn4`/`pnp4`).
 const BJT4_PINS: &[&str] = &["C", "B", "E", "S"];
+/// Pins of an `M` drawn with no body pin (`nmos3`/`pmos3`): the
+/// three-node card of a power MOSFET.
+const MOS3_PINS: &[&str] = &["D", "G", "S"];
 /// Pins of a generic subcircuit instance (`subckt2` … `subckt7` of the
 /// prelude, `spice_sub` and `spice_map` of `libspice.m4`; an `X` card
 /// with N nodes): the first N of these, in card order.
@@ -149,6 +152,8 @@ const DISPLAY_MACROS: &[&str] = &[
     "pmos",
     "nmos4",
     "pmos4",
+    "nmos3",
+    "pmos3",
     "njfet",
     "pjfet",
     "nmes",
@@ -754,7 +759,8 @@ fn map_span(prelude_lines: u32, file: Option<&str>, line: u32, col: u32, end_col
 }
 
 /// Pins of each supported card letter (D-0019 + `T`/`O` + D-0026), in
-/// card order. A `Q` may also carry the substrate ([`BJT4_PINS`]); a
+/// card order. A `Q` may also carry the substrate ([`BJT4_PINS`]), an
+/// `M` may come without its body ([`MOS3_PINS`]); a
 /// `K` has none.
 fn pins_for(letter: char) -> Option<&'static [&'static str]> {
     Some(match letter {
@@ -1370,6 +1376,9 @@ impl<'a> Extractor<'a> {
         };
         if letter == 'Q' && ms.iter().any(|m| m.1 == "S") {
             pins = BJT4_PINS;
+        }
+        if letter == 'M' && !ms.iter().any(|m| m.1 == "B") {
+            pins = MOS3_PINS;
         }
         if letter == 'X' {
             let n = subckt_arity(ms);

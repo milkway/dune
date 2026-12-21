@@ -80,8 +80,8 @@ fn the_corpus_round_trips() {
         "{} figures are not their deck",
         failures.len()
     );
-    // 255 when this was written: a deck that stops being drawn is a
+    // 263 when this was written: a deck that stops being drawn is a
     // regression too.
-    assert!(drawn >= 255, "only {drawn} decks drawn");
-    assert!(wired >= 255, "only {wired} decks drawn with wires");
+    assert!(drawn >= 263, "only {drawn} decks drawn");
+    assert!(wired >= 263, "only {wired} decks drawn with wires");
 }

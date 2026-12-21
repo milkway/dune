@@ -23,7 +23,7 @@ figura que não passa é defeito do `dune draw`; `--no-verify` grava assim
 mesmo, para olhar.
 
 O teste `crates/dune-draw/tests/corpus.rs` faz isso com todas as
-netlists de `corpus/`: das 294, 255 são desenhadas e conferidas, 37 são
+netlists de `corpus/`: das 294, 263 são desenhadas e conferidas, 29 são
 recusadas (próxima seção) e 2 o próprio dune não lê.
 
 ## O que é desenhado
@@ -41,7 +41,7 @@ elemento; o valor é o texto do cartão, como foi escrito.
 | `F` `H` | `cccs` `ccvs` |
 | `S` `W` | `switch` `cswitch` |
 | `Q` | `npn` `pnp`; `npn4` `pnp4` com nó de substrato; o tipo vem do cartão `.model` |
-| `M` | `nmos` `pmos` quando o corpo está no nó da fonte; `nmos4` `pmos4` nos outros casos |
+| `M` | `nmos` `pmos` quando o corpo está no nó da fonte; `nmos4` `pmos4` nos outros casos; `nmos3` `pmos3` no cartão de três nós (`vdmos`; canal p pelo `pchan` do modelo) |
 | `J` `Z` | `njfet` `pjfet`, `nmes` `pmes` |
 | `X` | `subckt2` … `subckt7` |
 | `T` `O` | `tline` `ltraline` |
@@ -50,8 +50,7 @@ elemento; o valor é o texto do cartão, como foi escrito.
 Uma netlist é recusada, com a lista dos cartões que impedem, quando tem:
 
 - elemento de outra letra (`B`, `U`, `Y`, `P`, …);
-- MOSFET de três nós, ou instância de subcircuito de um pino ou de mais
-  de sete;
+- instância de subcircuito de um pino ou de mais de sete;
 - fonte controlada em forma que não seja quatro nós e um ganho (`POLY`,
   `VALUE=`);
 - nome que não é rótulo pic (letras, dígitos, `_`);
@@ -123,7 +122,7 @@ A posição dos pinos de um símbolo é assunto do prelúdio, então os
 elementos são primeiro desenhados sozinhos e medidos
 (`dune_pic::extract`), e a figura pronta é lida de volta antes de ser
 devolvida: se um fio encostou onde não devia, ou se há mais de 60
-elementos, não há layout com fios e sai a grade. No corpus, as 255
+elementos, não há layout com fios e sai a grade. No corpus, as 263
 figuras saem com fios.
 
 `--layout grid`: cada elemento na sua célula de uma grade, na ordem da
