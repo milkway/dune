@@ -1346,6 +1346,50 @@ mod tests {
         assert!(low("Rc1") > high("Re"), "{}", t.pic);
     }
 
+    /// Where a transistor is.
+    fn at(pic: &str, label: &str) -> (f64, f64) {
+        let line = pic
+            .lines()
+            .find(|l| l.starts_with(&format!("{label}: ")))
+            .unwrap_or_else(|| panic!("no {label} in\n{pic}"));
+        let t = line.split("((").nth(1).unwrap().split(')').next().unwrap();
+        let (x, y) = t.split_once(',').unwrap();
+        (x.trim().parse().unwrap(), y.trim().parse().unwrap())
+    }
+
+    #[test]
+    fn a_load_stands_over_the_collector_it_feeds() {
+        // rc1 joins the supply and the collector of q1, and nothing else
+        // is on that node: the two share a column and the lead between
+        // them is one straight line, with no wire across.
+        let deck = include_str!("../../../corpus/regress/mixdisto_hd.cir");
+        let d = draw(deck, &Options::default()).unwrap();
+        assert_eq!(d.layout, Layout::Wired);
+        for (r, q) in [("Rc1", "Q1"), ("Rc2", "Q2")] {
+            assert!(
+                (ends(&d.pic, r)[0].0 - at(&d.pic, q).0).abs() < 0.2,
+                "{r} over {q}:\n{}",
+                d.pic
+            );
+        }
+        // Node 3, between rc1 and q1, is a point with its name.
+        let node = d
+            .pic
+            .lines()
+            .find(|l| l.contains("\"3\" ljust above"))
+            .unwrap_or_else(|| panic!("{}", d.pic));
+        assert!(!node.contains("line from"), "{node}");
+    }
+
+    #[test]
+    fn what_hangs_from_a_matched_pair_is_between_the_two() {
+        let deck = include_str!("../../../corpus/regress/mixdisto_hd.cir");
+        let d = draw(deck, &Options::default()).unwrap();
+        let (a, b, tail) = (at(&d.pic, "Q1").0, at(&d.pic, "Q2").0, at(&d.pic, "Qee").0);
+        assert!(a.min(b) < tail && tail < a.max(b), "{}", d.pic);
+        assert!((tail - (a + b) / 2.0).abs() < 0.3, "{}", d.pic);
+    }
+
     const DIVIDER: &str =
         "divider\nV1 in 0 DC 5\nR1 in out 1k\nR2 out 0 2k\nC1 out 0 1n\n.op\n.end\n";
 

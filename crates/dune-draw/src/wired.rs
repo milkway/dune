@@ -15,8 +15,13 @@
 //!   between two levels, lying when both its nodes are of one level.
 //! * **Columns.** From the first source on, each element is followed by
 //!   those it shares a node with, so the wires are short. Then one
-//!   element at a time is moved to the place where fewer wires cross,
-//!   or as many cross and less wire is drawn, until no move helps.
+//!   element at a time is moved to the place where the figure costs
+//!   less — the wire drawn, and two inches more for every wire crossed
+//!   — until no move helps. Two elements joined pin to pin, one above
+//!   the node and one below, share a column: the lead between them is
+//!   one straight line.
+//!   What hangs from the common node of a matched pair of transistors
+//!   (a differential pair) is drawn midway between the two.
 //! * **Wires.** A node of level `L` runs below row `L`; the nodes of a
 //!   level share a height when their wires do not meet. A pin reaches it straight when it points that way, and
 //!   around the element, along a track beside it, when it does not.
@@ -44,6 +49,12 @@ const ROW: f64 = 1.5;
 const CLEAR: f64 = 0.3;
 /// Width between two tracks beside an element.
 const TRACK: f64 = 0.2;
+/// What a wire crossed costs, in inches of wire: a crossing is worth
+/// avoiding, not at the price of a wire taken across the figure.
+const CROSSING: f64 = 2.0;
+/// What an inch off the middle of a matched pair costs, in inches of
+/// wire.
+const SYMMETRY: f64 = 6.0;
 /// Orders of the columns tried, at most.
 const SEARCH: usize = 4000;
 /// Width of a character of the text at an element, more or less.
@@ -387,6 +398,92 @@ pub(crate) fn body(elems: &[Elem], nets: &Nets, hints: &Hints) -> Result<String,
 
     let measured = measure(elems, nets)?;
 
+    // Matched pairs: two transistors of one kind and one model with
+    // their emitters (or sources) on one node that goes on to something
+    // else, as in a differential pair. What hangs from that node is
+    // drawn midway between the two.
+    struct Matched {
+        /// The two transistors, and the pin of each on the node.
+        pair: [(usize, usize); 2],
+        node: String,
+        /// The other pins on the node.
+        tail: Vec<(usize, usize)>,
+    }
+    let mut matched: Vec<Matched> = Vec::new();
+    let model = |e: &Elem| {
+        e.value
+            .split_whitespace()
+            .next()
+            .map(str::to_ascii_lowercase)
+    };
+    for (a, ea) in elems.iter().enumerate() {
+        for (b, eb) in elems.iter().enumerate().skip(a + 1) {
+            let alike = ea.shape == Shape::Centered
+                && eb.shape == Shape::Centered
+                && ea.label.chars().next() == eb.label.chars().next()
+                && model(ea) == model(eb)
+                && ea.pins.len() == eb.pins.len()
+                && ea.pins.iter().zip(&eb.pins).all(|(p, q)| p.dir == q.dir);
+            let Some(k) = ea.pins.iter().position(|p| p.name == "E" || p.name == "S") else {
+                continue;
+            };
+            if !alike {
+                continue;
+            }
+            let node = key(&ea.pins[k].node);
+            if node != key(&eb.pins[k].node)
+                || !wired(&node)
+                || supply.contains(&node)
+                || matched.iter().any(|m| m.node == node)
+            {
+                continue;
+            }
+            let tail: Vec<(usize, usize)> = elems
+                .iter()
+                .enumerate()
+                .flat_map(|(i, e)| {
+                    let node = node.clone();
+                    e.pins
+                        .iter()
+                        .enumerate()
+                        .filter(move |(_, p)| key(&p.node) == node)
+                        .map(move |(n, _)| (i, n))
+                })
+                .filter(|(i, _)| *i != a && *i != b)
+                .collect();
+            if !tail.is_empty() {
+                matched.push(Matched {
+                    pair: [(a, k), (b, k)],
+                    node,
+                    tail,
+                });
+            }
+        }
+    }
+
+    // The pins of every node that has a wire, the nodes of fewer pins
+    // first and then by name: the same deck gives the same figure.
+    let mut joined: BTreeMap<String, Vec<(usize, usize)>> = BTreeMap::new();
+    for (i, e) in elems.iter().enumerate() {
+        for (k, p) in e.pins.iter().enumerate() {
+            if wired(&p.node) {
+                joined.entry(key(&p.node)).or_default().push((i, k));
+            }
+        }
+    }
+    let mut joined: Vec<Vec<(usize, usize)>> = joined.into_values().collect();
+    joined.sort_by_key(Vec::len);
+    let mut pairs: Vec<Vec<[(usize, usize); 2]>> = Vec::new();
+    for pins in &joined {
+        let mut of_node = Vec::new();
+        for (n, a) in pins.iter().enumerate() {
+            for b in &pins[n + 1..] {
+                of_node.push([*a, *b]);
+            }
+        }
+        pairs.push(of_node);
+    }
+
     // The figure for one order of the columns: poses, routes and
     // heights, and how good it is.
     let plan = |order: &[usize]| -> Plan {
@@ -523,12 +620,115 @@ pub(crate) fn body(elems: &[Elem], nets: &Nets, hints: &Hints) -> Result<String,
                 p.left = bl + nl as f64 * TRACK + 0.2;
                 p.right = br + nr as f64 * TRACK + 0.2;
             }
+            // Stacks. A pin that comes down to a node and one that goes
+            // up to it need no wire across: the two elements share a
+            // column, pin over pin, and the two leads are one straight
+            // line (one such pair to a node; its other pins reach the
+            // wire as before). `stack[i]` is the first element of the
+            // column of `i`, `off[i]` how far `i` stands from it.
+            let mut stack: Vec<usize> = (0..elems.len()).collect();
+            let mut off = vec![0.0; elems.len()];
+            let mut stacked: Vec<String> = Vec::new();
+            for [(i, a), (j, b)] in pairs.iter().flatten() {
+                let (i, a, j, b) = (*i, *a, *j, *b);
+                let node = key(&elems[i].pins[a].node);
+                // The node under a matched pair stays a wire: stacked on
+                // one of the two, the tail would not be between them.
+                if i == j
+                    || inline[i]
+                    || inline[j]
+                    || stacked.contains(&node)
+                    || matched.iter().any(|m| m.node == node)
+                {
+                    continue;
+                }
+                let straight = |i: usize, k: usize| matches!(placed[i].routes[k], Route::Straight);
+                if !straight(i, a) || !straight(j, b) {
+                    continue;
+                }
+                // `u` is the element above the node, `d` the one below.
+                let (u, ku, d, kd) = match (
+                    elems[i].dir(a, placed[i].pose),
+                    elems[j].dir(b, placed[j].pose),
+                ) {
+                    (Dir::Down, Dir::Up) => (i, a, j, b),
+                    (Dir::Up, Dir::Down) => (j, b, i, a),
+                    _ => continue,
+                };
+                // Nothing of the upper element may come down past the
+                // node, nor of the lower one go up past it: it would run
+                // through the other.
+                let l = lv(&elems[u].pins[ku].node);
+                let clear = |i: usize, ok: &dyn Fn(usize) -> bool| {
+                    elems[i]
+                        .pins
+                        .iter()
+                        .all(|p| !wired(&p.node) || ok(lv(&p.node)))
+                };
+                if placed[u].row < l
+                    || placed[d].row >= l
+                    || !clear(u, &|m| m >= l)
+                    || !clear(d, &|m| m <= l)
+                {
+                    continue;
+                }
+                // Two tracks to wires of this very level, one coming down
+                // beside the upper element and one going up beside the
+                // lower, would run into each other.
+                let track = |i: usize| {
+                    elems[i].pins.iter().zip(&placed[i].routes).any(|(p, r)| {
+                        matches!(r, Route::Track { .. }) && wired(&p.node) && lv(&p.node) == l
+                    })
+                };
+                if track(u) && track(d) {
+                    continue;
+                }
+                let (gu, gd) = (stack[u], stack[d]);
+                if gu == gd {
+                    continue;
+                }
+                // One element to a row of a column.
+                let rows = |g: usize| -> Vec<usize> {
+                    (0..elems.len())
+                        .filter(|m| stack[*m] == g)
+                        .map(|m| placed[m].row)
+                        .collect()
+                };
+                let upper = rows(gu);
+                if rows(gd).iter().any(|r| upper.contains(r)) {
+                    continue;
+                }
+                let shift = off[u] + placed[u].pins[ku].0 - off[d] - placed[d].pins[kd].0;
+                for m in 0..elems.len() {
+                    if stack[m] == gd {
+                        stack[m] = gu;
+                        off[m] += shift;
+                    }
+                }
+                stacked.push(node);
+            }
             let mut x = 0.0;
+            let mut set = vec![false; elems.len()];
             for &i in order {
-                let p = &mut placed[i];
-                x += p.left;
-                p.cx = x;
-                x += p.right;
+                if set[i] {
+                    continue;
+                }
+                let members: Vec<usize> =
+                    (0..elems.len()).filter(|m| stack[*m] == stack[i]).collect();
+                let left = members
+                    .iter()
+                    .map(|m| placed[*m].left - off[*m])
+                    .fold(f64::MIN, f64::max);
+                let right = members
+                    .iter()
+                    .map(|m| placed[*m].right + off[*m])
+                    .fold(f64::MIN, f64::max);
+                x += left;
+                for m in members {
+                    placed[m].cx = x + off[m];
+                    set[m] = true;
+                }
+                x += right;
             }
 
             // Heights. The nodes of one level share a height when their wires
@@ -662,6 +862,18 @@ pub(crate) fn body(elems: &[Elem], nets: &Nets, hints: &Hints) -> Result<String,
                             .count();
                     }
                 }
+                // What hangs from a matched pair, away from its middle.
+                for m in &matched {
+                    let x = |(i, k): (usize, usize)| tap_x(&placed[i], k);
+                    let (Some(a), Some(b)) = (x(m.pair[0]), x(m.pair[1])) else {
+                        continue;
+                    };
+                    for t in &m.tail {
+                        if let Some(t) = x(*t) {
+                            length += SYMMETRY * (t - (a + b) / 2.0).abs();
+                        }
+                    }
+                }
                 break (wire_y, (cross, length));
             }
         };
@@ -674,8 +886,8 @@ pub(crate) fn body(elems: &[Elem], nets: &Nets, hints: &Hints) -> Result<String,
     };
 
     // The columns as the circuit is walked, then one element at a time
-    // moved wherever fewer wires cross or, with as many, less wire is
-    // drawn. The first column stays.
+    // moved wherever the figure costs less: its wire, and what its
+    // crossings are worth.
     // The columns a hint names come first, as written, and stay.
     let mut base = hints.order.clone();
     base.extend(
@@ -683,8 +895,10 @@ pub(crate) fn body(elems: &[Elem], nets: &Nets, hints: &Hints) -> Result<String,
             .into_iter()
             .filter(|i| !hints.order.contains(i)),
     );
-    let fixed = hints.order.len().max(1);
+    let fixed = hints.order.len();
     let first = plan(&base);
+    // A wire crossed is as bad as this much wire.
+    let cost = |p: &Plan| p.score.0 as f64 * CROSSING + p.score.1;
     let (mut order, mut best) = (base.clone(), plan(&base));
     let mut budget = SEARCH;
     'search: loop {
@@ -702,9 +916,7 @@ pub(crate) fn body(elems: &[Elem], nets: &Nets, hints: &Hints) -> Result<String,
                 let e = o.remove(i);
                 o.insert(j, e);
                 let p = plan(&o);
-                if p.score.0 < best.score.0
-                    || (p.score.0 == best.score.0 && p.score.1 < best.score.1 - 1e-6)
-                {
+                if cost(&p) < cost(&best) - 1e-6 {
                     (order, best) = (o, p);
                     improved = true;
                 }
@@ -790,9 +1002,19 @@ pub(crate) fn body(elems: &[Elem], nets: &Nets, hints: &Hints) -> Result<String,
             if last.0 - first.0 > 1e-6 {
                 pic.push_str(&format!("; line from {label} to ({},{wy})", last.1));
             }
-            for tap in &at[1..at.len() - 1] {
-                if tap.0 - first.0 > 1e-6 && last.0 - tap.0 > 1e-6 {
+            // A dot where three ways meet: at a tap between the ends, and
+            // at an end two leads come to, one from above and one from
+            // below, when the wire goes on from there.
+            let long = last.0 - first.0 > 1e-6;
+            let mut dotted: Vec<f64> = Vec::new();
+            for tap in &at {
+                let here = at.iter().filter(|t| (t.0 - tap.0).abs() < 1e-6).count();
+                let inside = tap.0 - first.0 > 1e-6 && last.0 - tap.0 > 1e-6;
+                if (inside || (long && here >= 2))
+                    && !dotted.iter().any(|x| (x - tap.0).abs() < 1e-6)
+                {
                     pic.push_str(&format!("; dot at ({},{wy})", tap.1));
+                    dotted.push(tap.0);
                 }
             }
             pic.push_str(&format!(

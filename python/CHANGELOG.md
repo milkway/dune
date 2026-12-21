@@ -1,5 +1,14 @@
 # Changelog — spice3 (Python)
 
+## Unreleased
+
+- `spice.pic.draw`: a tidier figure. A supply below ground is a rail at
+  the bottom; a transistor's collector (or drain) node is above its
+  emitter's; two elements joined pin to pin share a column, with one
+  straight lead between them; a wire is no longer taken across the
+  figure to save one crossing; and what hangs from a matched pair of
+  transistors is drawn between the two.
+
 ## 0.11.0
 
 - Built on dune 0.11.0.

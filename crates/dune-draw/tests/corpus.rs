@@ -55,6 +55,8 @@ fn the_corpus_round_trips() {
                     drawn += 1;
                     if d.layout == Layout::Wired {
                         wired += 1;
+                    } else {
+                        eprintln!("GRID {}", path.display());
                     }
                 }
                 Err(e) => failures.push(format!(
