@@ -106,7 +106,12 @@ elemento fica numa coluna só dele, entre os fios dos seus nós.
 - **Colunas.** A partir da primeira fonte, cada elemento é seguido
   pelos que dividem um nó com ele (terra e alimentações à parte, que
   chegam a todo lugar): quem divide nó fica perto, e os fios saem
-  curtos.
+  curtos. Depois um elemento de cada vez é mudado para a coluna em que
+  menos fios se cruzam — ou, com os mesmos cruzamentos, menos fio é
+  desenhado — até nenhuma mudança ajudar (a primeira coluna não sai do
+  lugar; no máximo 4000 ordens são tentadas). No corpus isso leva os
+  cruzamentos de 1550 a 451 e tira um quarto do fio: a ponte de diodos
+  sai como ponte, com a carga no próprio fio entre as duas metades.
 - **Fios.** O nó de nível `L` corre abaixo da linha `L`. Nós de um mesmo
   nível dividem a altura quando os fios não se encontram: uma série com
   derivações para o terra fica numa linha só. O pino chega a ele em linha reta quando aponta para aquele lado, e

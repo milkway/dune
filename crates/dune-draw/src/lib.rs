@@ -1150,6 +1150,22 @@ mod tests {
     }
 
     #[test]
+    fn the_columns_are_put_where_fewer_wires_cross() {
+        // A diode bridge: walked from the source, the load comes between
+        // the two diodes of one side and its wires cross the others'.
+        // Moved between the two halves it lies on its wire, and no wire
+        // crosses another.
+        let deck = include_str!("../../../corpus/basic/bridge.cir");
+        let d = draw(deck, &Options::default()).unwrap();
+        assert_eq!(d.layout, Layout::Wired);
+        let [p, n] = ends(&d.pic, "Rload");
+        assert_eq!(p.1, n.1, "{}", d.pic);
+        assert!(!d.pic.contains("line from Rload."), "{}", d.pic);
+        // The same deck, the same figure.
+        assert_eq!(d.pic, draw(deck, &Options::default()).unwrap().pic);
+    }
+
+    #[test]
     fn a_controlled_source_stands_with_its_grounded_first_node_below() {
         let d = draw(
             "g\nV1 1 0 DC 2\nR1 1 0 1k\nG1 0 3 1 0 1m\nRg 3 0 2k\nRx 3 0 2k\n.op\n.end\n",
