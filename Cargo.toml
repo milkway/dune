@@ -9,6 +9,7 @@ members = [
     "crates/dune-wasm",
     "crates/dune-ffi",
     "crates/dune-pic",
+    "crates/dune-draw",
 ]
 
 [workspace.package]
@@ -42,6 +43,7 @@ dune-netlist = { path = "crates/dune-netlist", version = "0.10.0" }
 dune-core = { path = "crates/dune-core", version = "0.10.0" }
 dune-raw = { path = "crates/dune-raw", version = "0.10.0" }
 dune-pic = { path = "crates/dune-pic", version = "0.10.0" }
+dune-draw = { path = "crates/dune-draw", version = "0.10.0" }
 
 # faer's LU is unusably slow unoptimized, and optimizing the faer
 # package alone does not help: its generic entry points monomorphize

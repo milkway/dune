@@ -79,6 +79,10 @@ tolerances. The sources of both diagrams are pic figures in
   (`dune pic --m4 fig.m4`, or `m4 -s fig.m4 | dune pic --synclines -`);
   the same engine powers the Simulate panel in
   rpic Studio, all client-side WebAssembly.
+- **And back**: `dune draw deck.cir -o figure.pic` writes a netlist as
+  such a figure, and checks that the figure extracts to the same
+  circuit before it writes it. A first, plain layout
+  ([`docs/dune-draw.md`](docs/dune-draw.md)).
 - **Rawfiles** in SPICE3's own binary and ASCII formats, so existing
   viewers read them unchanged.
 - **A more accurate transient by default**: `.tran` integrates with
@@ -170,6 +174,7 @@ every example in it with the engine of the same commit.
 | `crates/dune-netlist` | SPICE3f5-faithful netlist parser |
 | `crates/dune-raw` | Rawfile reader/writer |
 | `crates/dune-pic` | Netlist extraction from pic figures |
+| `crates/dune-draw` | The other way: a netlist drawn as a pic figure |
 | `crates/dune-cli` | The `dune` command |
 | `crates/dune-wasm` | WebAssembly bindings (`@strategicprojects/dune-sim`) |
 | `crates/dune-ffi` | C ABI |

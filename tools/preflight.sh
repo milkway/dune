@@ -33,7 +33,7 @@ echo "== toolchain: $(rustc +stable --version)"
 # only pack files under the package directory. The copies must not
 # drift from the ones at the root.
 echo "== notices"
-for f in crates/dune-netlist crates/dune-raw crates/dune-core crates/dune-pic \
+for f in crates/dune-netlist crates/dune-raw crates/dune-core crates/dune-pic crates/dune-draw \
     python crates/dune-wasm/npm; do
     cmp NOTICE "$f/NOTICE"
     cmp LICENSE "$f/LICENSE"

@@ -39,7 +39,16 @@ const USAGE: &str = "usage: dune -b INPUT.cir [-r OUTPUT.raw]\n       \
                      dune pic --m4 [-I DIR]... [-D NAME[=VALUE]]... [FILE.m4]... FIGURE.m4 [...]\n       \
                      m4 -s FIGURE.m4 | dune pic --synclines - [...]\n       \
                      dune pic --libspice > libspice.m4\n       \
-                     dune pic --libspice-sub > libspice.sub\n\n\
+                     dune pic --libspice-sub > libspice.sub\n       \
+                     dune draw DECK.cir [-o FIGURE.pic] [--svg FIGURE.svg] [--columns N]\n\n\
+                     draw: write the netlist as a pic figure that `dune pic` reads back\n  \
+                     -o FILE           the figure (default: standard output). The\n                    \
+                     deck's `.subckt` definitions go beside it, in FILE with\n                    \
+                     the extension `sub`, which the figure includes\n  \
+                     --svg FILE        also write the figure's SVG\n  \
+                     --columns N       elements per row (default: a near-square grid)\n  \
+                     --no-verify       skip the check that the figure, extracted,\n                    \
+                     is the deck\n\n\
                      pic options:\n  \
                      --run             simulate the extracted deck\n  \
                      -r FILE           with --run: write a rawfile\n  \
@@ -76,6 +85,10 @@ fn main() -> Result<()> {
         args.next();
         return pic_main(args);
     }
+    if args.peek().map(String::as_str) == Some("draw") {
+        args.next();
+        return draw_main(args);
+    }
     let mut input: Option<PathBuf> = None;
     let mut rawfile: Option<PathBuf> = None;
     while let Some(a) = args.next() {
@@ -98,6 +111,84 @@ fn main() -> Result<()> {
 
     let parsed = dune_netlist::parse_file(&input)?;
     run_deck(&parsed, &input, rawfile.as_deref())
+}
+
+/// `dune draw DECK.cir` writes the deck as a pic figure (`dune-draw`):
+/// the opposite of `dune pic`. The figure is extracted again and
+/// compared with the deck before anything is written, unless
+/// `--no-verify`.
+fn draw_main(args: impl Iterator<Item = String>) -> Result<()> {
+    let mut input: Option<PathBuf> = None;
+    let mut output: Option<PathBuf> = None;
+    let mut svg: Option<PathBuf> = None;
+    let mut check = true;
+    let mut opts = dune_draw::Options::default();
+    let mut args = args;
+    while let Some(a) = args.next() {
+        match a.as_str() {
+            "-o" => output = Some(PathBuf::from(args.next().context("-o needs a file name")?)),
+            "--svg" => {
+                svg = Some(PathBuf::from(
+                    args.next().context("--svg needs a file name")?,
+                ));
+            }
+            "--columns" => {
+                let n = args.next().context("--columns needs a number")?;
+                opts.columns = Some(
+                    n.parse::<usize>()
+                        .ok()
+                        .filter(|n| *n > 0)
+                        .with_context(|| format!("--columns: `{n}` is not a count"))?,
+                );
+            }
+            "--no-verify" => check = false,
+            flag if flag.starts_with('-') => bail!("unknown flag `{flag}`\n{USAGE}"),
+            _ => {
+                if input.replace(PathBuf::from(&a)).is_some() {
+                    bail!("more than one input file\n{USAGE}");
+                }
+            }
+        }
+    }
+    let Some(input) = input else {
+        bail!("no input file\n{USAGE}");
+    };
+    let deck = std::fs::read_to_string(&input)
+        .with_context(|| format!("cannot read {}", input.display()))?;
+    let sub_path = output.as_ref().map(|o| o.with_extension("sub"));
+    if let Some(name) = sub_path.as_ref().and_then(|p| p.file_name()) {
+        opts.subckt_file = name.to_string_lossy().into_owned();
+    }
+
+    let drawn = dune_draw::draw(&deck, &opts).map_err(|e| anyhow::anyhow!("{e}"))?;
+    for w in &drawn.warnings {
+        eprintln!("warning: {}:{}: {}", input.display(), w.line, w.text);
+    }
+    if check {
+        dune_draw::verify(&deck, &input, &drawn, &opts).map_err(|e| {
+            anyhow::anyhow!("{e}\n(a fault of `dune draw`; --no-verify writes the figure anyway)")
+        })?;
+    }
+    if let Some(subckts) = &drawn.subckts {
+        let Some(path) = &sub_path else {
+            bail!(
+                "the deck defines subcircuits, which go in a file beside the figure: name the figure with -o"
+            );
+        };
+        std::fs::write(path, subckts)
+            .with_context(|| format!("cannot write {}", path.display()))?;
+    }
+    if let Some(path) = &svg {
+        let image = dune_pic::render_svg(&drawn.pic, &dune_pic::ExtractOptions::default())
+            .map_err(|e| anyhow::anyhow!("{e}"))?;
+        std::fs::write(path, image).with_context(|| format!("cannot write {}", path.display()))?;
+    }
+    match &output {
+        Some(path) => std::fs::write(path, &drawn.pic)
+            .with_context(|| format!("cannot write {}", path.display()))?,
+        None => print!("{}", drawn.pic),
+    }
+    Ok(())
 }
 
 /// `dune pic FIGURE.pic` prints the netlist extracted from an rpic
