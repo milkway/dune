@@ -16,12 +16,14 @@
 //! .end                            .PE
 //! ```
 //!
-//! This first layout is correct and plain: every element in its own
-//! cell of a grid, every pin with a short lead that ends in the name of
-//! its node (or in a ground symbol). Leads that carry one name are one
-//! node — the prelude's rule for places that share a label — so no wire
-//! crosses the page. Placement by the shape of the circuit and real
-//! wires come on top of this.
+//! Two layouts ([`Layout`]). *Wired*: every node a horizontal wire at a
+//! height that tells its place in the circuit — ground below, supplies
+//! on top — and every element in a column of its own between the wires
+//! of its nodes. *Grid*: every element in its own cell, every pin with
+//! a short lead that ends in the name of its node (or in a ground
+//! symbol); leads that carry one name are one node, the prelude's rule
+//! for places that share a label. The grid can always be drawn, and is
+//! what [`Layout::Auto`] falls back on.
 //!
 //! What a figure can hold is what the extractor reads: the elements
 //! `R C L V I D Q M J Z S W X T O E F G H K`. A deck with another
@@ -31,18 +33,35 @@
 #![forbid(unsafe_code)]
 
 mod cards;
+mod grid;
 mod verify;
+mod wired;
 
 use std::collections::{HashMap, HashSet};
 use std::fmt;
 
 use crate::cards::{Card, Tok, is_dot, tokens};
 
-pub use crate::verify::{VerifyError, verify};
+pub use crate::verify::{VerifyError, verify, verify_with};
+
+/// How the elements are laid out.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Layout {
+    /// [`Layout::Wired`] when it can be made, else [`Layout::Grid`].
+    #[default]
+    Auto,
+    /// One element per cell of a grid; every pin ends in the name of
+    /// its node. Always possible.
+    Grid,
+    /// Nodes as horizontal wires at the height of their place in the
+    /// circuit (ground below, supplies on top), elements between them.
+    Wired,
+}
 
 /// Options for [`draw`].
 #[derive(Debug, Clone)]
 pub struct Options {
+    pub layout: Layout,
     /// Elements per row of the grid; `None` picks a near-square grid.
     pub columns: Option<usize>,
     /// The name the figure gives the file of subcircuit definitions in
@@ -53,6 +72,7 @@ pub struct Options {
 impl Default for Options {
     fn default() -> Self {
         Options {
+            layout: Layout::Auto,
             columns: None,
             subckt_file: "subckts.sub".into(),
         }
@@ -96,6 +116,9 @@ impl std::error::Error for DrawError {}
 pub struct Drawn {
     /// The figure: pic source, `.PS` … `.PE`.
     pub pic: String,
+    /// The layout the figure has: [`Layout::Wired`] or
+    /// [`Layout::Grid`].
+    pub layout: Layout,
     /// The deck's `.subckt` definitions, when it has any. A figure
     /// carries dot cards only, so the bodies go in a file of their own,
     /// which the figure reads with `.include` under the name
@@ -121,22 +144,83 @@ struct Pin {
     node: String,
 }
 
-/// Writes an element's macro call: the cell's center and the value.
-type Call = Box<dyn Fn(f64, f64, &str) -> String>;
+/// How a two-terminal element stands.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Pose {
+    /// Upright, first node on top.
+    Up,
+    /// Upright, first node below.
+    Down,
+    /// Lying, first node at the left.
+    Flat,
+}
+
+/// The family of symbol an element is drawn with: what a layout needs
+/// to know of its outline.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Shape {
+    /// Two pins on an axis one inch long; the text beside it.
+    TwoTerm,
+    /// A transistor about its center; the text at its right.
+    Centered,
+    /// A four-point controlled source: body at the right, controlling
+    /// pair at the left.
+    Dep4,
+    /// A switch: upright, its controlling pair at the right.
+    Switch,
+    /// A subcircuit box, pins on its left and right sides.
+    Sub,
+    /// A transmission line, lying.
+    Line,
+}
+
+/// Writes an element's macro call: the cell's center, the value and
+/// how the element stands.
+type Call = Box<dyn Fn(f64, f64, &str, Pose) -> String>;
 
 /// One element, ready to place: `call(x, y, value)` writes the macro
 /// call for a cell centered there.
 struct Elem {
     label: String,
+    shape: Shape,
+    /// Characters of the text drawn at the element.
+    text_len: usize,
+    /// The pins, with the way each points when the element stands
+    /// [`Pose::Up`].
     pins: Vec<Pin>,
     /// The value of the card, as a macro argument.
     value: String,
     call: Call,
 }
 
-/// Cell of the grid, pic inches.
-const CELL_W: f64 = 2.4;
-const CELL_H: f64 = 2.4;
+impl Elem {
+    /// The way pin `i` points when the element stands `pose`.
+    fn dir(&self, i: usize, pose: Pose) -> Dir {
+        let native = self.pins[i].dir;
+        if self.shape != Shape::TwoTerm {
+            return native;
+        }
+        match (pose, i) {
+            (Pose::Up, _) => native,
+            (Pose::Down, 0) => Dir::Down,
+            (Pose::Down, _) => Dir::Up,
+            (Pose::Flat, 0) => Dir::Left,
+            (Pose::Flat, _) => Dir::Right,
+        }
+    }
+
+    /// Upright, with a grounded first node below.
+    fn default_pose(&self) -> Pose {
+        if self.shape == Shape::TwoTerm
+            && is_ground(&self.pins[0].node)
+            && !is_ground(&self.pins[1].node)
+        {
+            Pose::Down
+        } else {
+            Pose::Up
+        }
+    }
+}
 
 fn is_ground(node: &str) -> bool {
     node == "0"
@@ -205,6 +289,16 @@ fn display(name: &str, value: &str) -> String {
         format!(", \"{name} {value}\"")
     } else {
         format!(", \"{name}\"")
+    }
+}
+
+/// Characters of the text an element shows: its display (`, "text"`)
+/// or, without one, its value.
+fn text_len(disp: &str, value: &str) -> usize {
+    if disp.is_empty() {
+        value.chars().count()
+    } else {
+        disp.chars().count().saturating_sub(4)
     }
 }
 
@@ -317,32 +411,35 @@ impl Builder {
                     'H' => "ccvs",
                     _ => "cswitch",
                 };
-                // The first node on top, unless it is the grounded one.
-                let flip = is_ground(&n[0]) && !is_ground(&n[1]);
                 let disp = if letter == 'W' {
                     String::new()
                 } else {
                     display(name, &value)
                 };
                 let lab = label.clone();
-                let (up, down) = if flip { (1, 0) } else { (0, 1) };
                 Some(Elem {
                     label,
+                    shape: Shape::TwoTerm,
+                    text_len: text_len(&disp, &value),
                     pins: vec![
                         Pin {
                             name: "P",
-                            dir: if flip { Dir::Down } else { Dir::Up },
+                            dir: Dir::Up,
                             node: n[0].clone(),
                         },
                         Pin {
                             name: "N",
-                            dir: if flip { Dir::Up } else { Dir::Down },
+                            dir: Dir::Down,
                             node: n[1].clone(),
                         },
                     ],
-                    call: Box::new(move |x, y, value| {
-                        let ends = [pt(x, y + 0.5), pt(x, y - 0.5)];
-                        format!("{lab}: {mac}({}, {}, {value}{disp})", ends[up], ends[down])
+                    call: Box::new(move |x, y, value, pose| {
+                        let (p, n) = match pose {
+                            Pose::Up => (pt(x, y + 0.5), pt(x, y - 0.5)),
+                            Pose::Down => (pt(x, y - 0.5), pt(x, y + 0.5)),
+                            Pose::Flat => (pt(x - 0.5, y), pt(x + 0.5, y)),
+                        };
+                        format!("{lab}: {mac}({p}, {n}, {value}{disp})")
                     }),
                     value,
                 })
@@ -355,6 +452,8 @@ impl Builder {
                 let lab = label.clone();
                 Some(Elem {
                     label,
+                    shape: Shape::Dep4,
+                    text_len: text_len(&disp, &value),
                     pins: vec![
                         Pin {
                             name: "P",
@@ -377,7 +476,7 @@ impl Builder {
                             node: n[3].clone(),
                         },
                     ],
-                    call: Box::new(move |x, y, value| {
+                    call: Box::new(move |x, y, value, _pose| {
                         format!(
                             "{lab}: {mac}({}, {}, {}, {}, {value}{disp})",
                             pt(x + 0.3, y + 0.5),
@@ -395,6 +494,8 @@ impl Builder {
                 let lab = label.clone();
                 Some(Elem {
                     label,
+                    shape: Shape::Switch,
+                    text_len: value.len(),
                     pins: vec![
                         Pin {
                             name: "P",
@@ -417,7 +518,7 @@ impl Builder {
                             node: n[3].clone(),
                         },
                     ],
-                    call: Box::new(move |x, y, value| {
+                    call: Box::new(move |x, y, value, _pose| {
                         format!(
                             "{lab}: switch({}, {}, {value})",
                             pt(x, y + 0.5),
@@ -434,6 +535,8 @@ impl Builder {
                 let lab = label.clone();
                 Some(Elem {
                     label,
+                    shape: Shape::Line,
+                    text_len: value.len(),
                     pins: vec![
                         Pin {
                             name: "P1",
@@ -456,7 +559,7 @@ impl Builder {
                             node: n[3].clone(),
                         },
                     ],
-                    call: Box::new(move |x, y, value| {
+                    call: Box::new(move |x, y, value, _pose| {
                         format!(
                             "{lab}: {mac}({}, {}, {value})",
                             pt(x - 0.7, y),
@@ -657,8 +760,10 @@ impl Builder {
                     .collect();
                 Some(Elem {
                     label,
+                    shape: Shape::Sub,
+                    text_len: text_len(&disp, &value),
                     pins,
-                    call: Box::new(move |x, y, value| {
+                    call: Box::new(move |x, y, value, _pose| {
                         let points: Vec<String> = (0..n_pins)
                             .map(|i| {
                                 let (dx, dy) = place(i);
@@ -687,6 +792,20 @@ impl Builder {
     }
 }
 
+/// The names of the nodes, as the figure writes them.
+struct Nets<'a> {
+    /// lower-case node -> its pic label.
+    labels: &'a HashMap<String, String>,
+    /// lower-case node -> label, for the nodes whose name changed.
+    renames: &'a HashMap<String, String>,
+}
+
+impl Nets<'_> {
+    fn label(&self, node: &str) -> &str {
+        &self.labels[&node.to_ascii_lowercase()]
+    }
+}
+
 /// A device drawn about its center (`npn(At, value, display)`).
 fn centered(label: String, mac: &'static str, name: &str, value: String, pins: Vec<Pin>) -> Elem {
     // The model, not its parameters, beside the name.
@@ -695,8 +814,12 @@ fn centered(label: String, mac: &'static str, name: &str, value: String, pins: V
     let lab = label.clone();
     Elem {
         label,
+        shape: Shape::Centered,
+        text_len: text_len(&disp, model),
         pins,
-        call: Box::new(move |x, y, value| format!("{lab}: {mac}({}, {value}{disp})", pt(x, y))),
+        call: Box::new(move |x, y, value, _pose| {
+            format!("{lab}: {mac}({}, {value}{disp})", pt(x, y))
+        }),
         value,
     }
 }
@@ -929,10 +1052,21 @@ pub fn draw(deck: &str, opts: &Options) -> Result<Drawn, DrawError> {
         .map(|(n, l)| (n.clone(), l.clone()))
         .collect();
 
-    let columns = opts
-        .columns
-        .filter(|c| *c > 0)
-        .unwrap_or_else(|| ((elems.len() as f64).sqrt().ceil() as usize).max(1));
+    let net = Nets {
+        labels: &labels,
+        renames: &renames,
+    };
+    let (body, layout) = match opts.layout {
+        Layout::Grid => (grid::body(&elems, &net, opts.columns), Layout::Grid),
+        Layout::Wired | Layout::Auto => match wired::body(&elems, &net) {
+            Ok(body) => (body, Layout::Wired),
+            Err(why) if opts.layout == Layout::Wired => {
+                b.warn(0, format!("no wired layout ({why}); drawn on the grid"));
+                (grid::body(&elems, &net, opts.columns), Layout::Grid)
+            }
+            Err(_) => (grid::body(&elems, &net, opts.columns), Layout::Grid),
+        },
+    };
 
     let mut pic = String::new();
     pic.push_str(".PS\n");
@@ -940,45 +1074,11 @@ pub fn draw(deck: &str, opts: &Options) -> Result<Drawn, DrawError> {
         pic.push_str(&format!("# {}\n", read.title.replace('\\', "/")));
     }
     pic.push_str("# Drawn by dune-draw from the netlist: `dune pic` extracts it back.\n");
-    pic.push_str("# Leads that end in the same name are one node.\n");
-    pic.push_str("spice = 1\n");
-
-    let mut lead = 0usize;
-    for (i, e) in elems.iter().enumerate() {
-        let x = (i % columns) as f64 * CELL_W;
-        let y = -((i / columns) as f64) * CELL_H;
-        pic.push('\n');
-        pic.push_str(&(e.call)(x, y, &rename_v_refs(&e.value, &renames)));
-        pic.push('\n');
-        for p in &e.pins {
-            lead += 1;
-            let wire = format!("Pw{lead}");
-            let from = format!("{}.{}", e.label, p.name);
-            if is_ground(&p.node) {
-                let path = match p.dir {
-                    Dir::Down => "down 0.2",
-                    Dir::Up => "up 0.2 then right 0.3",
-                    Dir::Left => "left 0.3",
-                    Dir::Right => "right 0.3",
-                };
-                pic.push_str(&format!(
-                    "{wire}: line from {from} {path}; ground({wire}.end)\n"
-                ));
-                continue;
-            }
-            let (path, just) = match p.dir {
-                Dir::Up => ("up 0.2", "above"),
-                Dir::Down => ("down 0.2", "below"),
-                Dir::Left => ("left 0.25", "rjust"),
-                Dir::Right => ("right 0.25", "ljust"),
-            };
-            let label = &labels[&p.node.to_ascii_lowercase()];
-            pic.push_str(&format!(
-                "{wire}: line from {from} {path}; {label}: {wire}.end; \"{}\" {just} at {label}\n",
-                p.node.replace('\\', "/")
-            ));
-        }
+    if layout == Layout::Grid {
+        pic.push_str("# Leads that end in the same name are one node.\n");
     }
+    pic.push_str("spice = 1\n");
+    pic.push_str(&body);
     if !coupling_calls.is_empty() {
         pic.push('\n');
         for c in &coupling_calls {
@@ -1002,6 +1102,7 @@ pub fn draw(deck: &str, opts: &Options) -> Result<Drawn, DrawError> {
 
     Ok(Drawn {
         pic,
+        layout,
         subckts,
         warnings: b.warnings,
     })
@@ -1011,11 +1112,18 @@ pub fn draw(deck: &str, opts: &Options) -> Result<Drawn, DrawError> {
 mod tests {
     use super::*;
 
+    fn grid() -> Options {
+        Options {
+            layout: Layout::Grid,
+            ..Options::default()
+        }
+    }
+
     #[test]
     fn a_divider_is_three_calls_and_its_cards() {
         let d = draw(
             "divider\nV1 in 0 DC 5\nR1 in out 1k\nR2 out 0 2k\n.op\n.end\n",
-            &Options::default(),
+            &grid(),
         )
         .unwrap();
         assert!(d.pic.starts_with(".PS\n# divider\n"));
@@ -1032,7 +1140,7 @@ mod tests {
     fn numbered_nodes_get_a_label_and_the_cards_follow() {
         let d = draw(
             "t\nV1 1 0 1\nR1 1 2 1k\nR2 2 0 1k\n.print dc v(2) v(1,2)\n.end\n",
-            &Options::default(),
+            &grid(),
         )
         .unwrap();
         assert!(d.pic.contains("N1: Pw1.end"));
@@ -1041,7 +1149,7 @@ mod tests {
 
     #[test]
     fn what_cannot_be_drawn_is_listed() {
-        let e = draw("t\nB1 a 0 V=v(b)\nR.x a 0 1\n.end\n", &Options::default()).unwrap_err();
+        let e = draw("t\nB1 a 0 V=v(b)\nR.x a 0 1\n.end\n", &grid()).unwrap_err();
         assert_eq!(e.messages.len(), 2);
         assert_eq!(e.messages[0].line, 2);
     }
@@ -1058,13 +1166,14 @@ mod tests {
             "t\n.subckt s a b\n.subckt t c\n.ends\nR1 a b 1\n",
             "t\n.control\nrun\n",
         ] {
+            let _ = draw(deck, &grid());
             let _ = draw(deck, &Options::default());
         }
     }
 
     #[test]
     fn a_node_named_as_an_element_takes_another_label() {
-        let d = draw("t\nR1 r1 0 1k\nV1 r1 0 1\n.end\n", &Options::default()).unwrap();
+        let d = draw("t\nR1 r1 0 1k\nV1 r1 0 1\n.end\n", &grid()).unwrap();
         assert!(d.pic.contains("R1_: Pw1.end"));
     }
 }

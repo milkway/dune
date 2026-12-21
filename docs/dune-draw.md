@@ -79,27 +79,76 @@ não cabe nela. As definições vão para um arquivo ao lado da figura —
 biblioteca, `Drawn::subckts` é esse texto e `Options::subckt_file` o
 nome que a figura usa.
 
-## O layout, por enquanto
+## Os layouts
 
-Correto e simples. Cada elemento fica na sua célula de uma grade, na
-ordem da netlist; cada pino tem um fio curto que termina no nome do nó,
-ou num símbolo de terra. Fios que terminam no mesmo nome são um nó só (a
-regra do prelúdio para lugares com o mesmo rótulo), então nenhum fio
-cruza a página.
+`--layout wired` (o `auto` tenta este primeiro): cada nó é um fio
+horizontal, numa altura que diz o lugar dele no circuito, e cada
+elemento fica numa coluna só dele, entre os fios dos seus nós.
 
-O que vem depois, nesta ordem: colocação pela forma do circuito (terra
-embaixo, alimentação em cima, fontes à esquerda; grupos em série e em
-paralelo; células conhecidas), fios no lugar de nomes onde forem curtos,
-dicas na netlist para fixar o que o layout escolheu, e as interfaces
-(WebAssembly para o Studio, Python, R).
+- **Níveis.** O terra é o nível 0. O nível de um nó é a distância dele
+  ao terra, contada em elementos (num transistor, de coletor a emissor
+  ou de dreno a fonte). Uma *alimentação* — nó que uma fonte de tensão
+  segura contra o terra e que alimenta pelo menos dois outros pinos —
+  fica à parte, acima de tudo. Nó que comanda uma porta, uma base ou um
+  par de controle é sinal, não alimentação, seja qual for a fonte nele.
+  O nó do meio de uma série (dois elementos de dois terminais e mais
+  nada) não fica acima das pontas dela: a série sai em linha, não em
+  arco.
+- **Linhas.** O elemento fica na linha do seu nó mais baixo: em pé entre
+  dois níveis, deitado quando os dois nós são do mesmo nível. Deitado,
+  ele fica no próprio fio quando o fio de um nó chega pela esquerda e
+  termina nele e o do outro sai pela direita, na mesma altura; senão
+  sobe para a linha e desce aos fios por dois degraus.
+- **Colunas.** A partir da primeira fonte, cada elemento é seguido
+  pelos que dividem um nó com ele (terra e alimentações à parte, que
+  chegam a todo lugar): quem divide nó fica perto, e os fios saem
+  curtos.
+- **Fios.** O nó de nível `L` corre abaixo da linha `L`. Nós de um mesmo
+  nível dividem a altura quando os fios não se encontram: uma série com
+  derivações para o terra fica numa linha só. O pino chega a ele em linha reta quando aponta para aquele lado, e
+  contornando o elemento, por uma trilha ao lado, quando não aponta. O
+  terra não é fio: cada pino aterrado tem o seu símbolo; um nó que só
+  aparece uma vez tem o seu nome.
+
+A posição dos pinos de um símbolo é assunto do prelúdio, então os
+elementos são primeiro desenhados sozinhos e medidos
+(`dune_pic::extract`), e a figura pronta é lida de volta antes de ser
+devolvida: se um fio encostou onde não devia, ou se há mais de 60
+elementos, não há layout com fios e sai a grade. No corpus, as 255
+figuras saem com fios.
+
+`--layout grid`: cada elemento na sua célula de uma grade, na ordem da
+netlist; cada pino tem um fio curto que termina no nome do nó, ou num
+símbolo de terra. Fios que terminam no mesmo nome são um nó só (a regra
+do prelúdio para lugares com o mesmo rótulo), então nenhum fio cruza a
+página. Sempre possível.
+
+O que vem depois, nesta ordem: menos voltas em torno dos transistores,
+células conhecidas (par diferencial, espelho, ponte), dicas na
+netlist para fixar o que o layout escolheu, e as interfaces (WebAssembly
+para o Studio, Python, R).
 
 ## Biblioteca
 
 ```rust
 let opts = dune_draw::Options::default();
-let drawn = dune_draw::draw(deck_text, &opts)?;      // Drawn { pic, subckts, warnings }
+let drawn = dune_draw::draw(deck_text, &opts)?;      // Drawn { pic, layout, subckts, warnings }
 dune_draw::verify(deck_text, deck_path, &drawn, &opts)?;
 ```
+
+`verify_with` é o `verify` para onde não há arquivos: quem chama
+responde pelos `.include` da netlist.
+
+## No navegador
+
+O pacote `@strategicprojects/dune-sim` tem `drawDeck(deck, opts?)`, que
+devolve `{ pic, layout, subckts, subcktFile, warnings }` já conferido
+(`verify: false` desliga). As opções são `layout` (`auto`, `wired`,
+`grid`), `columns`, `subcktFile` e `includes` (os arquivos que a netlist
+inclui, pelo nome). Netlist que não dá para desenhar lança erro de tipo
+`draw`, com um diagnóstico por cartão. A figura vai direto para
+`renderPic`, `extractPic` e `simulatePic`; com subcircuitos, o texto de
+`subckts` entra nos `includes` com o nome `subcktFile`.
 
 ## Entrada hostil
 

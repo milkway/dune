@@ -373,10 +373,11 @@ dependencies = [
 
 [[package]]
 name = "dune-wasm"
-version = "0.20.1"
+version = "0.21.0"
 dependencies = [
  "console_error_panic_hook",
  "dune-core",
+ "dune-draw",
  "dune-netlist",
  "dune-pic",
  "dune-raw",

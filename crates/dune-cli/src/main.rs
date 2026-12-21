@@ -40,13 +40,18 @@ const USAGE: &str = "usage: dune -b INPUT.cir [-r OUTPUT.raw]\n       \
                      m4 -s FIGURE.m4 | dune pic --synclines - [...]\n       \
                      dune pic --libspice > libspice.m4\n       \
                      dune pic --libspice-sub > libspice.sub\n       \
-                     dune draw DECK.cir [-o FIGURE.pic] [--svg FIGURE.svg] [--columns N]\n\n\
+                     dune draw DECK.cir [-o FIGURE.pic] [--svg FIGURE.svg] [--layout NAME]\n\n\
                      draw: write the netlist as a pic figure that `dune pic` reads back\n  \
                      -o FILE           the figure (default: standard output). The\n                    \
                      deck's `.subckt` definitions go beside it, in FILE with\n                    \
                      the extension `sub`, which the figure includes\n  \
                      --svg FILE        also write the figure's SVG\n  \
-                     --columns N       elements per row (default: a near-square grid)\n  \
+                     --layout NAME     wired: nodes as wires, ground below and supplies\n                    \
+                     on top; grid: one element per cell, pins end in the\n                    \
+                     name of their node; auto (default): wired when it can\n                    \
+                     be made, else grid\n  \
+                     --columns N       with the grid: elements per row (default: a\n                    \
+                     near-square grid)\n  \
                      --no-verify       skip the check that the figure, extracted,\n                    \
                      is the deck\n\n\
                      pic options:\n  \
@@ -140,6 +145,15 @@ fn draw_main(args: impl Iterator<Item = String>) -> Result<()> {
                         .filter(|n| *n > 0)
                         .with_context(|| format!("--columns: `{n}` is not a count"))?,
                 );
+            }
+            "--layout" => {
+                let name = args.next().context("--layout needs a name")?;
+                opts.layout = match name.as_str() {
+                    "auto" => dune_draw::Layout::Auto,
+                    "grid" => dune_draw::Layout::Grid,
+                    "wired" => dune_draw::Layout::Wired,
+                    _ => bail!("--layout: `{name}` is not auto, grid or wired"),
+                };
             }
             "--no-verify" => check = false,
             flag if flag.starts_with('-') => bail!("unknown flag `{flag}`\n{USAGE}"),

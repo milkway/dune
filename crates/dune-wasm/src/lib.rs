@@ -49,10 +49,11 @@ mod schema;
 mod session;
 
 pub use schema::{
-    CanvasJson, Columns, DiagnosticJson, ElementOverlayJson, ExtractOptionsJson, FourierJson,
-    MeasurementJson, NetOverlayJson, OverlayMapJson, ParamSpanJson, PicFront, PicJson, PicRunJson,
-    PicSimOptions, PlotJson, PssFailureJson, PssJson, RawfileJson, RenderOptionsJson,
-    ShapeRangeJson, SimError, SimOptions, SourceRangeJson, ValueSpanJson, VariableJson,
+    CanvasJson, Columns, DiagnosticJson, DrawJson, DrawMessageJson, DrawOptionsJson,
+    ElementOverlayJson, ExtractOptionsJson, FourierJson, MeasurementJson, NetOverlayJson,
+    OverlayMapJson, ParamSpanJson, PicFront, PicJson, PicRunJson, PicSimOptions, PlotJson,
+    PssFailureJson, PssJson, RawfileJson, RenderOptionsJson, ShapeRangeJson, SimError, SimOptions,
+    SourceRangeJson, ValueSpanJson, VariableJson,
 };
 
 pub use overrides::Overrides;
@@ -122,6 +123,78 @@ pub fn render_pic_svg(src: &str, opts_json: Option<&str>) -> Result<String, SimE
         };
         math_init();
         dune_pic::render_svg(src, &eo).map_err(pic_error)
+    })
+}
+
+/// Draw a deck as a pic figure and return it as JSON text
+/// ([`DrawJson`]). `opts_json` is a [`DrawOptionsJson`] object, or
+/// `None`.
+///
+/// A deck that cannot be drawn is an error of kind `draw` with one
+/// diagnostic for each card that stands in the way; so is a figure that
+/// does not read back as the deck (a bug of the drawing: please report).
+pub fn draw_deck_json(deck: &str, opts_json: Option<&str>) -> Result<String, SimError> {
+    guarded(|| {
+        let o: DrawOptionsJson = parse_options(opts_json)?;
+        let layout = match o.layout.as_deref() {
+            None | Some("auto") => dune_draw::Layout::Auto,
+            Some("wired") => dune_draw::Layout::Wired,
+            Some("grid") => dune_draw::Layout::Grid,
+            Some(other) => {
+                return Err(SimError::new(
+                    "options",
+                    format!("bad options: layout `{other}` is not auto, wired or grid"),
+                ));
+            }
+        };
+        let defaults = dune_draw::Options::default();
+        let opts = dune_draw::Options {
+            layout,
+            columns: o.columns,
+            subckt_file: o.subckt_file.clone().unwrap_or(defaults.subckt_file),
+        };
+        let message = |m: &dune_draw::Message| DiagnosticJson {
+            severity: "error".into(),
+            kind: None,
+            message: m.text.clone(),
+            file: None,
+            line: u32::try_from(m.line).ok(),
+            column: None,
+            end_column: None,
+        };
+        let drawn = dune_draw::draw(deck, &opts).map_err(|e| {
+            let mut err = SimError::new("draw", "the deck cannot be drawn");
+            err.diagnostics = e.messages.iter().map(message).collect();
+            err
+        })?;
+        if o.verify {
+            dune_draw::verify_with(
+                deck,
+                Path::new(DECK_NAME),
+                &drawn,
+                &opts,
+                &mut MapLoader(&o.includes),
+            )
+            .map_err(|e| SimError::new("draw", e.to_string()))?;
+        }
+        let out = DrawJson {
+            pic: drawn.pic,
+            layout: match drawn.layout {
+                dune_draw::Layout::Wired => "wired".into(),
+                _ => "grid".into(),
+            },
+            subckts: drawn.subckts,
+            subckt_file: opts.subckt_file,
+            warnings: drawn
+                .warnings
+                .iter()
+                .map(|m| DrawMessageJson {
+                    line: u32::try_from(m.line).unwrap_or(0),
+                    text: m.text.clone(),
+                })
+                .collect(),
+        };
+        serde_json::to_string(&out).map_err(|e| SimError::new("internal", e.to_string()))
     })
 }
 
@@ -726,6 +799,23 @@ pub fn libspice_m4() -> String {
 #[wasm_bindgen]
 pub fn libspice_sub() -> String {
     dune_pic::LIBSPICE_SUB.to_string()
+}
+
+/// `draw_deck(deck, opts?)` — a SPICE deck written as a pic figure that
+/// [`extract_pic`] reads back as the same circuit.
+///
+/// `opts` is `undefined`/`null` or a [`DrawOptionsJson`] object. Returns
+/// a plain JS object of shape [`DrawJson`] (`{ pic, layout, subckts,
+/// subcktFile, warnings }`). Throws an `Error` of kind `draw` when the
+/// deck cannot be drawn (its `diagnostics` name the cards), or
+/// `options`.
+#[wasm_bindgen]
+pub fn draw_deck(deck: &str, opts: JsValue) -> Result<JsValue, JsValue> {
+    #[cfg(feature = "console-panic")]
+    console_error_panic_hook::set_once();
+    let opts_json = opts_text(&opts)?;
+    let out = draw_deck_json(deck, opts_json.as_deref()).map_err(|e| js_error(&e))?;
+    js_sys::JSON::parse(&out)
 }
 
 /// `extract_pic(src, opts?)` — the SPICE deck of an rpic figure.
