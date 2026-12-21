@@ -96,9 +96,13 @@ elemento fica numa coluna só dele, entre os fios dos seus nós.
   arco.
 - **Linhas.** O elemento fica na linha do seu nó mais baixo: em pé entre
   dois níveis, deitado quando os dois nós são do mesmo nível. Deitado,
-  ele fica no próprio fio quando o fio de um nó chega pela esquerda e
-  termina nele e o do outro sai pela direita, na mesma altura; senão
-  sobe para a linha e desce aos fios por dois degraus.
+  o primeiro nó fica do lado em que estão os outros pinos dele (à
+  direita, se for o caso: o diodo aponta para onde a netlist manda), e
+  o elemento fica no próprio fio quando o fio de um nó chega por um lado
+  e termina nele e o do outro sai pelo outro lado, na mesma altura, sem
+  outro fio do nível passando acima dele; senão sobe para a linha e
+  desce aos fios por dois degraus. Uma fonte controlada de quatro nós
+  fica de cabeça para baixo quando o primeiro nó dela é o mais baixo.
 - **Colunas.** A partir da primeira fonte, cada elemento é seguido
   pelos que dividem um nó com ele (terra e alimentações à parte, que
   chegam a todo lugar): quem divide nó fica perto, e os fios saem

@@ -153,6 +153,8 @@ enum Pose {
     Down,
     /// Lying, first node at the left.
     Flat,
+    /// Lying, first node at the right.
+    FlatRev,
 }
 
 /// The family of symbol an element is drawn with: what a layout needs
@@ -197,15 +199,12 @@ impl Elem {
     /// The way pin `i` points when the element stands `pose`.
     fn dir(&self, i: usize, pose: Pose) -> Dir {
         let native = self.pins[i].dir;
-        if self.shape != Shape::TwoTerm {
-            return native;
-        }
-        match (pose, i) {
-            (Pose::Up, _) => native,
-            (Pose::Down, 0) => Dir::Down,
-            (Pose::Down, _) => Dir::Up,
-            (Pose::Flat, 0) => Dir::Left,
-            (Pose::Flat, _) => Dir::Right,
+        match (self.shape, pose, i) {
+            (Shape::TwoTerm, Pose::Down, 0) | (Shape::Dep4, Pose::Down, 0) => Dir::Down,
+            (Shape::TwoTerm, Pose::Down, _) | (Shape::Dep4, Pose::Down, 1) => Dir::Up,
+            (Shape::TwoTerm, Pose::Flat, 0) | (Shape::TwoTerm, Pose::FlatRev, 1) => Dir::Left,
+            (Shape::TwoTerm, Pose::Flat, _) | (Shape::TwoTerm, Pose::FlatRev, _) => Dir::Right,
+            _ => native,
         }
     }
 
@@ -438,6 +437,7 @@ impl Builder {
                             Pose::Up => (pt(x, y + 0.5), pt(x, y - 0.5)),
                             Pose::Down => (pt(x, y - 0.5), pt(x, y + 0.5)),
                             Pose::Flat => (pt(x - 0.5, y), pt(x + 0.5, y)),
+                            Pose::FlatRev => (pt(x + 0.5, y), pt(x - 0.5, y)),
                         };
                         format!("{lab}: {mac}({p}, {n}, {value}{disp})")
                     }),
@@ -476,11 +476,12 @@ impl Builder {
                             node: n[3].clone(),
                         },
                     ],
-                    call: Box::new(move |x, y, value, _pose| {
+                    call: Box::new(move |x, y, value, pose| {
+                        let up = if pose == Pose::Down { -0.5 } else { 0.5 };
                         format!(
                             "{lab}: {mac}({}, {}, {}, {}, {value}{disp})",
-                            pt(x + 0.3, y + 0.5),
-                            pt(x + 0.3, y - 0.5),
+                            pt(x + 0.3, y + up),
+                            pt(x + 0.3, y - up),
                             pt(x - 0.4, y + 0.25),
                             pt(x - 0.4, y - 0.25)
                         )
@@ -1117,6 +1118,49 @@ mod tests {
             layout: Layout::Grid,
             ..Options::default()
         }
+    }
+
+    /// The two end points of the call labelled `label`.
+    fn ends(pic: &str, label: &str) -> [(f64, f64); 2] {
+        let line = pic
+            .lines()
+            .find(|l| l.starts_with(&format!("{label}: ")))
+            .unwrap_or_else(|| panic!("no {label} in\n{pic}"));
+        let mut pts = line.split('(').skip(2).map(|t| {
+            let t = t.split(')').next().unwrap();
+            let (x, y) = t.split_once(',').unwrap();
+            (x.trim().parse().unwrap(), y.trim().parse().unwrap())
+        });
+        [pts.next().unwrap(), pts.next().unwrap()]
+    }
+
+    #[test]
+    fn a_lying_element_faces_the_side_its_wires_come_from() {
+        // D4 goes from led_b to col_b, and led_b's other pin (R2) is in
+        // a column at its right: the diode lies with led_b at the right,
+        // on the wire, with no lead around it.
+        let deck = include_str!("../../../corpus/regress/astable_nocap.cir");
+        let d = draw(deck, &Options::default()).unwrap();
+        assert_eq!(d.layout, Layout::Wired);
+        let [a, k] = ends(&d.pic, "D4");
+        assert!(a.0 > k.0 && a.1 == k.1, "{a:?} {k:?}");
+        assert!(!d.pic.contains("line from D4."), "{}", d.pic);
+        let [a, k] = ends(&d.pic, "D3");
+        assert!(a.0 < k.0, "{a:?} {k:?}");
+    }
+
+    #[test]
+    fn a_controlled_source_stands_with_its_grounded_first_node_below() {
+        let d = draw(
+            "g\nV1 1 0 DC 2\nR1 1 0 1k\nG1 0 3 1 0 1m\nRg 3 0 2k\nRx 3 0 2k\n.op\n.end\n",
+            &Options::default(),
+        )
+        .unwrap();
+        assert_eq!(d.layout, Layout::Wired);
+        let [p, n] = ends(&d.pic, "G1");
+        assert!(p.1 < n.1, "{p:?} {n:?}");
+        // The upper pin reaches its wire straight: nothing goes around.
+        assert!(!d.pic.contains("line from G1.N to (G1.N.x,0"), "{}", d.pic);
     }
 
     #[test]

@@ -272,10 +272,28 @@ pub(crate) fn body(elems: &[Elem], nets: &Nets) -> Result<String, String> {
     // A node has a wire when it is not ground and is met twice at least.
     let wired = |node: &str| !is_ground(node) && count[&key(node)] >= 2;
 
+    // A lying element has its first node at the side most of that
+    // node's other pins are, so the wires do not cross over it.
+    let mut col = vec![0usize; elems.len()];
+    for (x, i) in columns(elems, &supply).into_iter().enumerate() {
+        col[i] = x;
+    }
+    let side = |i: usize, node: &str| -> Option<f64> {
+        let k = key(node);
+        let at: Vec<f64> = elems
+            .iter()
+            .enumerate()
+            .filter(|(j, o)| *j != i && o.pins.iter().any(|p| key(&p.node) == k))
+            .map(|(j, _)| col[j] as f64)
+            .collect();
+        (!at.is_empty()).then(|| at.iter().sum::<f64>() / at.len() as f64)
+    };
+
     // Poses and rows.
     let mut placed: Vec<Placed> = elems
         .iter()
-        .map(|e| {
+        .enumerate()
+        .map(|(i, e)| {
             let row = row_pins(e)
                 .into_iter()
                 .map(|k| lv(&e.pins[k].node))
@@ -287,8 +305,16 @@ pub(crate) fn body(elems: &[Elem], nets: &Nets) -> Result<String, String> {
                     std::cmp::Ordering::Greater => Pose::Up,
                     std::cmp::Ordering::Less => Pose::Down,
                     std::cmp::Ordering::Equal if a == 0 => Pose::Up,
-                    std::cmp::Ordering::Equal => Pose::Flat,
+                    std::cmp::Ordering::Equal => {
+                        match (side(i, &e.pins[0].node), side(i, &e.pins[1].node)) {
+                            (Some(a), Some(b)) if a > b => Pose::FlatRev,
+                            _ => Pose::Flat,
+                        }
+                    }
                 }
+            } else if e.shape == Shape::Dep4 && lv(&e.pins[0].node) < lv(&e.pins[1].node) {
+                // A controlled source with its first node below.
+                Pose::Down
             } else {
                 Pose::Up
             };
@@ -349,7 +375,7 @@ pub(crate) fn body(elems: &[Elem], nets: &Nets) -> Result<String, String> {
         .iter()
         .zip(&placed)
         .map(|(e, p)| {
-            p.pose == Pose::Flat
+            matches!(p.pose, Pose::Flat | Pose::FlatRev)
                 && wired(&e.pins[0].node)
                 && wired(&e.pins[1].node)
                 && key(&e.pins[0].node) != key(&e.pins[1].node)
@@ -396,7 +422,7 @@ pub(crate) fn body(elems: &[Elem], nets: &Nets) -> Result<String, String> {
             let (mut bl, mut br) = ((-min).max(0.25), max.max(0.25));
             let text = e.text_len as f64 * CHAR + 0.1;
             match (e.shape, p.pose) {
-                (Shape::TwoTerm, Pose::Flat) | (Shape::Line, _) => {
+                (Shape::TwoTerm, Pose::Flat | Pose::FlatRev) | (Shape::Line, _) => {
                     bl = bl.max(text / 2.0);
                     br = br.max(text / 2.0);
                 }
@@ -481,20 +507,32 @@ pub(crate) fn body(elems: &[Elem], nets: &Nets) -> Result<String, String> {
         // An element on its wire stays there when the wire of its first
         // node comes from the left and ends at it, that of its second
         // leaves to the right, both at one height, and no other wire of
-        // the level passes over its column.
+        // the level passes above it over its column.
         let mut dropped = false;
         for (i, e) in elems.iter().enumerate() {
             if !inline[i] {
                 continue;
             }
             let p = &placed[i];
-            let (a, b) = (key(&e.pins[0].node), key(&e.pins[1].node));
-            let (xa, xb) = (p.cx + p.pins[0].0, p.cx + p.pins[1].0);
+            // `a` at the left, `b` at the right.
+            let (ia, ib) = if p.pose == Pose::FlatRev {
+                (1, 0)
+            } else {
+                (0, 1)
+            };
+            let (a, b) = (key(&e.pins[ia].node), key(&e.pins[ib].node));
+            let (xa, xb) = (p.cx + p.pins[ia].0, p.cx + p.pins[ib].0);
             let fits = (wire_y[&a] - wire_y[&b]).abs() < 1e-9
                 && span[&a].1 <= xa + 1e-9
                 && span[&b].0 >= xb - 1e-9
                 && !by_level[level[&a]].iter().any(|(k, (from, to))| {
-                    **k != a && **k != b && *from < p.cx + p.right && *to > p.cx - p.left
+                    // A wire below the element passes clear of it; one
+                    // above would run through its text.
+                    **k != a
+                        && **k != b
+                        && wire_y[*k] > wire_y[&a]
+                        && *from < p.cx + p.right
+                        && *to > p.cx - p.left
                 });
             if fits {
                 placed[i].cy = wire_y[&a];
