@@ -79,25 +79,49 @@ não cabe nela. As definições vão para um arquivo ao lado da figura —
 biblioteca, `Drawn::subckts` é esse texto e `Options::subckt_file` o
 nome que a figura usa.
 
-## O layout, por enquanto
+## Os layouts
 
-Correto e simples. Cada elemento fica na sua célula de uma grade, na
-ordem da netlist; cada pino tem um fio curto que termina no nome do nó,
-ou num símbolo de terra. Fios que terminam no mesmo nome são um nó só (a
-regra do prelúdio para lugares com o mesmo rótulo), então nenhum fio
-cruza a página.
+`--layout wired` (o `auto` tenta este primeiro): cada nó é um fio
+horizontal, numa altura que diz o lugar dele no circuito, e cada
+elemento fica numa coluna só dele, entre os fios dos seus nós.
 
-O que vem depois, nesta ordem: colocação pela forma do circuito (terra
-embaixo, alimentação em cima, fontes à esquerda; grupos em série e em
-paralelo; células conhecidas), fios no lugar de nomes onde forem curtos,
-dicas na netlist para fixar o que o layout escolheu, e as interfaces
-(WebAssembly para o Studio, Python, R).
+- **Níveis.** O terra é o nível 0. O nível de um nó é a distância dele
+  ao terra, contada em elementos (num transistor, de coletor a emissor
+  ou de dreno a fonte). Uma *alimentação* — nó que uma fonte de tensão
+  segura contra o terra e que alimenta pelo menos dois outros pinos —
+  fica à parte, acima de tudo.
+- **Linhas.** O elemento fica na linha do seu nó mais baixo: em pé entre
+  dois níveis, deitado quando os dois nós são do mesmo nível.
+- **Fios.** O nó de nível `L` corre abaixo da linha `L`, uma altura por
+  nó. O pino chega a ele em linha reta quando aponta para aquele lado, e
+  contornando o elemento, por uma trilha ao lado, quando não aponta. O
+  terra não é fio: cada pino aterrado tem o seu símbolo; um nó que só
+  aparece uma vez tem o seu nome.
+
+A posição dos pinos de um símbolo é assunto do prelúdio, então os
+elementos são primeiro desenhados sozinhos e medidos
+(`dune_pic::extract`), e a figura pronta é lida de volta antes de ser
+devolvida: se um fio encostou onde não devia, ou se há mais de 60
+elementos, não há layout com fios e sai a grade. No corpus, 243 das 255
+figuras saem com fios.
+
+`--layout grid`: cada elemento na sua célula de uma grade, na ordem da
+netlist; cada pino tem um fio curto que termina no nome do nó, ou num
+símbolo de terra. Fios que terminam no mesmo nome são um nó só (a regra
+do prelúdio para lugares com o mesmo rótulo), então nenhum fio cruza a
+página. Sempre possível.
+
+O que vem depois, nesta ordem: ordem das colunas que encurte os fios,
+séries na mesma altura (hoje cada nó tem a sua, e uma série faz uma
+escada), células conhecidas (par diferencial, espelho, ponte), dicas na
+netlist para fixar o que o layout escolheu, e as interfaces (WebAssembly
+para o Studio, Python, R).
 
 ## Biblioteca
 
 ```rust
 let opts = dune_draw::Options::default();
-let drawn = dune_draw::draw(deck_text, &opts)?;      // Drawn { pic, subckts, warnings }
+let drawn = dune_draw::draw(deck_text, &opts)?;      // Drawn { pic, layout, subckts, warnings }
 dune_draw::verify(deck_text, deck_path, &drawn, &opts)?;
 ```
 

@@ -1,0 +1,446 @@
+//! The wired layout: every node a horizontal wire, at a height that
+//! tells its place in the circuit; every element in a column of its
+//! own, between the wires of its nodes.
+//!
+//! * **Levels.** Ground is level 0. A node's level is its distance from
+//!   ground, counted in elements (through a transistor, collector to
+//!   emitter or drain to source). A *supply* — a node a voltage source
+//!   holds against ground and that feeds at least two other pins — is
+//!   set apart and goes on top of everything.
+//! * **Rows.** An element stands in the row of its lower node: upright
+//!   between two levels, lying when both its nodes are of one level.
+//! * **Wires.** A node of level `L` runs below row `L`, one height per
+//!   node. A pin reaches it straight when it points that way, and
+//!   around the element, along a track beside it, when it does not.
+//!   Ground is not a wire: each grounded pin has its own symbol, as a
+//!   node met only once has its name.
+//!
+//! Where the pins of a symbol are is the prelude's business, so the
+//! elements are first drawn alone and measured (`dune_pic::extract`),
+//! and the finished figure is read back before it is returned: a wire
+//! that touched what it should not means no wired layout, and the
+//! caller draws the grid.
+
+use std::collections::{BTreeMap, HashMap, VecDeque};
+
+use crate::grid::lead;
+use crate::{Dir, Elem, Nets, Pose, Shape, is_ground, rename_v_refs};
+
+/// More elements than this and the wires are no help: the grid is drawn.
+const MAX_ELEMENTS: usize = 60;
+/// Height between two node wires of one level.
+const WIRE_GAP: f64 = 0.3;
+/// Height of a row of elements.
+const ROW: f64 = 1.5;
+/// Clearance between a row and the wires below and above it.
+const CLEAR: f64 = 0.3;
+/// Width between two tracks beside an element.
+const TRACK: f64 = 0.2;
+/// Width of a character of the text at an element, more or less.
+const CHAR: f64 = 0.075;
+
+fn f(v: f64) -> String {
+    let s = format!("{v:.4}");
+    let s = s.trim_end_matches('0').trim_end_matches('.');
+    if s == "-0" { "0".into() } else { s.into() }
+}
+
+fn key(node: &str) -> String {
+    node.to_ascii_lowercase()
+}
+
+/// The pairs of pins an element joins, for the count of levels.
+fn links(e: &Elem) -> Vec<(usize, usize)> {
+    match e.shape {
+        Shape::TwoTerm | Shape::Dep4 | Shape::Switch => vec![(0, 1)],
+        Shape::Centered => vec![(0, 2)],
+        Shape::Sub => (1..e.pins.len()).map(|k| (0, k)).collect(),
+        Shape::Line => vec![(0, 2), (0, 1), (2, 3)],
+    }
+}
+
+/// The pins that decide the row of an element.
+fn row_pins(e: &Elem) -> Vec<usize> {
+    match e.shape {
+        Shape::TwoTerm | Shape::Dep4 | Shape::Switch => vec![0, 1],
+        Shape::Centered => vec![0, 2],
+        Shape::Sub | Shape::Line => (0..e.pins.len()).collect(),
+    }
+}
+
+/// The side a pin goes around the element when its wire is behind it.
+fn around(shape: Shape) -> Dir {
+    match shape {
+        Shape::TwoTerm | Shape::Switch | Shape::Sub => Dir::Right,
+        Shape::Centered | Shape::Dep4 | Shape::Line => Dir::Left,
+    }
+}
+
+/// Level of every node (lower-case name), ground included.
+fn levels(elems: &[Elem]) -> HashMap<String, usize> {
+    let mut count: HashMap<String, usize> = HashMap::new();
+    for e in elems {
+        for p in &e.pins {
+            *count.entry(key(&p.node)).or_default() += 1;
+        }
+    }
+    // Supplies: held against ground by a voltage source, feeding two
+    // pins or more.
+    let mut supply: Vec<String> = Vec::new();
+    for e in elems {
+        if e.shape == Shape::TwoTerm && e.label.starts_with('V') {
+            let (a, b) = (&e.pins[0].node, &e.pins[1].node);
+            let other = match (is_ground(a), is_ground(b)) {
+                (true, false) => b,
+                (false, true) => a,
+                _ => continue,
+            };
+            let k = key(other);
+            if count[&k] >= 3 && !supply.contains(&k) {
+                supply.push(k);
+            }
+        }
+    }
+    let mut next: HashMap<String, Vec<String>> = HashMap::new();
+    for e in elems {
+        for (a, b) in links(e) {
+            let (a, b) = (key(&e.pins[a].node), key(&e.pins[b].node));
+            next.entry(a.clone()).or_default().push(b.clone());
+            next.entry(b).or_default().push(a);
+        }
+    }
+    let mut level: HashMap<String, usize> = HashMap::new();
+    level.insert("0".into(), 0);
+    let mut queue = VecDeque::from(["0".to_string()]);
+    while let Some(n) = queue.pop_front() {
+        let l = level[&n];
+        for m in next.get(&n).into_iter().flatten() {
+            if !level.contains_key(m) && !supply.contains(m) {
+                level.insert(m.clone(), l + 1);
+                queue.push_back(m.clone());
+            }
+        }
+    }
+    for k in count.keys() {
+        if !supply.contains(k) {
+            level.entry(k.clone()).or_insert(1);
+        }
+    }
+    let top = level.values().copied().max().unwrap_or(0) + 1;
+    for k in supply {
+        level.insert(k, top);
+    }
+    level
+}
+
+/// How a pin reaches the wire of its node.
+enum Route {
+    /// By itself: a ground symbol, or the name of a node met once.
+    Local,
+    /// Straight up or down.
+    Straight,
+    /// Out of the pin, sideways to track `k` of a side, then up or down.
+    Track { side: Dir, k: usize, jog: f64 },
+}
+
+struct Placed {
+    pose: Pose,
+    row: usize,
+    /// Pin offsets from the center, as the prelude draws them.
+    pins: Vec<(f64, f64)>,
+    routes: Vec<Route>,
+    left: f64,
+    right: f64,
+    /// Where the tracks start, from the center.
+    track_left: f64,
+    track_right: f64,
+    cx: f64,
+    cy: f64,
+}
+
+pub(crate) fn body(elems: &[Elem], nets: &Nets) -> Result<String, String> {
+    if elems.is_empty() {
+        return Ok(String::new());
+    }
+    if elems.len() > MAX_ELEMENTS {
+        return Err(format!("more than {MAX_ELEMENTS} elements"));
+    }
+    let level = levels(elems);
+    let lv = |node: &str| level[&key(node)];
+    let mut count: HashMap<String, usize> = HashMap::new();
+    for e in elems {
+        for p in &e.pins {
+            *count.entry(key(&p.node)).or_default() += 1;
+        }
+    }
+    // A node has a wire when it is not ground and is met twice at least.
+    let wired = |node: &str| !is_ground(node) && count[&key(node)] >= 2;
+
+    // Poses and rows.
+    let mut placed: Vec<Placed> = elems
+        .iter()
+        .map(|e| {
+            let row = row_pins(e)
+                .into_iter()
+                .map(|k| lv(&e.pins[k].node))
+                .min()
+                .unwrap_or(0);
+            let pose = if e.shape == Shape::TwoTerm {
+                let (a, b) = (lv(&e.pins[0].node), lv(&e.pins[1].node));
+                match a.cmp(&b) {
+                    std::cmp::Ordering::Greater => Pose::Up,
+                    std::cmp::Ordering::Less => Pose::Down,
+                    std::cmp::Ordering::Equal if a == 0 => Pose::Up,
+                    std::cmp::Ordering::Equal => Pose::Flat,
+                }
+            } else {
+                Pose::Up
+            };
+            Placed {
+                pose,
+                row,
+                pins: Vec::new(),
+                routes: Vec::new(),
+                left: 0.0,
+                right: 0.0,
+                track_left: 0.0,
+                track_right: 0.0,
+                cx: 0.0,
+                cy: 0.0,
+            }
+        })
+        .collect();
+
+    // Measure the pins: the elements alone, four inches apart.
+    let mut probe = String::from(".PS\nspice = 1\n");
+    for (i, (e, p)) in elems.iter().zip(&placed).enumerate() {
+        probe.push_str(&(e.call)(
+            i as f64 * 4.0,
+            0.0,
+            &rename_v_refs(&e.value, nets.renames),
+            p.pose,
+        ));
+        probe.push('\n');
+    }
+    probe.push_str(".PE\n");
+    let measured = dune_pic::extract(&probe, &dune_pic::ExtractOptions::default())
+        .map_err(|e| format!("the elements alone do not compile: {e}"))?;
+    // A drawing wider than the page comes back scaled down to it.
+    let scale = measured.map.canvas.rescale;
+    if !(scale.is_finite() && scale > 0.0) {
+        return Err("the elements alone have no scale".into());
+    }
+    for (i, (e, p)) in elems.iter().zip(&mut placed).enumerate() {
+        let Some(m) = measured
+            .map
+            .elements
+            .iter()
+            .find(|m| m.refdes.eq_ignore_ascii_case(&e.label))
+        else {
+            return Err(format!("{} was not measured", e.label));
+        };
+        for pin in &e.pins {
+            let Some(at) = m.pins.iter().find(|q| q.name == pin.name) else {
+                return Err(format!("{}.{} was not measured", e.label, pin.name));
+            };
+            p.pins.push((at.x / scale - i as f64 * 4.0, at.y / scale));
+        }
+    }
+
+    // Heights: for each level, the wires of its nodes, then its row.
+    let top = level.values().copied().max().unwrap_or(0);
+    let mut wires: Vec<Vec<String>> = vec![Vec::new(); top + 1];
+    for e in elems {
+        for p in &e.pins {
+            let k = key(&p.node);
+            if wired(&p.node) && !wires[level[&k]].contains(&k) {
+                wires[level[&k]].push(k);
+            }
+        }
+    }
+    let mut wire_y: HashMap<String, f64> = HashMap::new();
+    let mut center = vec![0.0; top + 1];
+    let mut y = 0.0;
+    for l in 0..=top {
+        if l > 0 {
+            y += CLEAR;
+            for (j, k) in wires[l].iter().enumerate() {
+                wire_y.insert(k.clone(), y + j as f64 * WIRE_GAP);
+            }
+            y += wires[l].len().saturating_sub(1) as f64 * WIRE_GAP + CLEAR;
+        }
+        center[l] = y + ROW / 2.0;
+        y += ROW;
+    }
+
+    // Routes, tracks and widths.
+    for (e, p) in elems.iter().zip(&mut placed) {
+        p.cy = center[p.row];
+        let (mut nl, mut nr) = (0usize, 0usize);
+        for (k, pin) in e.pins.iter().enumerate() {
+            let dir = e.dir(k, p.pose);
+            if !wired(&pin.node) {
+                p.routes.push(Route::Local);
+                continue;
+            }
+            let py = p.cy + p.pins[k].1;
+            let wy = wire_y[&key(&pin.node)];
+            let (side, jog) = match dir {
+                Dir::Up if wy > py => {
+                    p.routes.push(Route::Straight);
+                    continue;
+                }
+                Dir::Down if wy < py => {
+                    p.routes.push(Route::Straight);
+                    continue;
+                }
+                Dir::Up => (around(e.shape), 0.15),
+                Dir::Down => (around(e.shape), -0.15),
+                side => (side, 0.0),
+            };
+            let n = if side == Dir::Left { &mut nl } else { &mut nr };
+            p.routes.push(Route::Track { side, k: *n, jog });
+            *n += 1;
+        }
+        let min = p.pins.iter().map(|q| q.0).fold(0.0, f64::min);
+        let max = p.pins.iter().map(|q| q.0).fold(0.0, f64::max);
+        let (mut bl, mut br) = ((-min).max(0.25), max.max(0.25));
+        let text = e.text_len as f64 * CHAR + 0.1;
+        match (e.shape, p.pose) {
+            (Shape::TwoTerm, Pose::Flat) | (Shape::Line, _) => {
+                bl = bl.max(text / 2.0);
+                br = br.max(text / 2.0);
+            }
+            (Shape::TwoTerm, _) | (Shape::Switch, _) => bl += text,
+            (Shape::Centered, _) => br = br.max(0.36) + text,
+            (Shape::Dep4, _) => br = br.max(0.62) + text,
+            (Shape::Sub, _) => {}
+        }
+        p.track_left = bl;
+        p.track_right = br;
+        p.left = bl + nl as f64 * TRACK + 0.2;
+        p.right = br + nr as f64 * TRACK + 0.2;
+    }
+    let mut x = 0.0;
+    for p in &mut placed {
+        x += p.left;
+        p.cx = x;
+        x += p.right;
+    }
+
+    // The figure.
+    let mut pic = String::new();
+    let mut n = 0usize;
+    // Where the pins of each node meet its wire: (x as number, x as
+    // written).
+    let mut taps: BTreeMap<String, Vec<(f64, String)>> = BTreeMap::new();
+    for (e, p) in elems.iter().zip(&placed) {
+        pic.push('\n');
+        pic.push_str(&(e.call)(
+            p.cx,
+            p.cy,
+            &rename_v_refs(&e.value, nets.renames),
+            p.pose,
+        ));
+        pic.push('\n');
+        for (k, pin) in e.pins.iter().enumerate() {
+            let from = format!("{}.{}", e.label, pin.name);
+            let dir = e.dir(k, p.pose);
+            let wy = wire_y.get(&key(&pin.node)).copied().unwrap_or(0.0);
+            match p.routes[k] {
+                Route::Local => {
+                    n += 1;
+                    pic.push_str(&lead(&format!("Pw{n}"), &from, dir, &pin.node, nets));
+                }
+                Route::Straight => {
+                    pic.push_str(&format!("line from {from} to ({from}.x,{})\n", f(wy)));
+                    taps.entry(key(&pin.node))
+                        .or_default()
+                        .push((p.cx + p.pins[k].0, format!("{from}.x")));
+                }
+                Route::Track { side, k: t, jog } => {
+                    let tx = if side == Dir::Left {
+                        p.cx - p.track_left - (t + 1) as f64 * TRACK
+                    } else {
+                        p.cx + p.track_right + (t + 1) as f64 * TRACK
+                    };
+                    let turn = if jog == 0.0 {
+                        format!("({},{from}.y)", f(tx))
+                    } else {
+                        let jy = p.cy + p.pins[k].1 + jog;
+                        format!("({from}.x,{}) then to ({},{})", f(jy), f(tx), f(jy))
+                    };
+                    pic.push_str(&format!(
+                        "line from {from} to {turn} then to ({},{})\n",
+                        f(tx),
+                        f(wy)
+                    ));
+                    taps.entry(key(&pin.node)).or_default().push((tx, f(tx)));
+                }
+            }
+        }
+    }
+    pic.push('\n');
+    let mut names: HashMap<String, &str> = HashMap::new();
+    for e in elems {
+        for p in &e.pins {
+            names.entry(key(&p.node)).or_insert(&p.node);
+        }
+    }
+    for (node, mut at) in taps {
+        at.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let wy = f(wire_y[&node]);
+        let label = nets.label(&node);
+        let (first, last) = (&at[0], &at[at.len() - 1]);
+        pic.push_str(&format!("{label}: ({},{wy})", first.1));
+        if last.0 - first.0 > 1e-6 {
+            pic.push_str(&format!("; line from {label} to ({},{wy})", last.1));
+        }
+        for tap in &at[1..at.len() - 1] {
+            if tap.0 - first.0 > 1e-6 && last.0 - tap.0 > 1e-6 {
+                pic.push_str(&format!("; dot at ({},{wy})", tap.1));
+            }
+        }
+        pic.push_str(&format!(
+            "; \"{}\" ljust above at {label}\n",
+            names[&node].replace('\\', "/")
+        ));
+    }
+
+    check(elems, &pic)?;
+    Ok(pic)
+}
+
+/// Read the figure back: every pin on the node it was drawn for.
+fn check(elems: &[Elem], body: &str) -> Result<(), String> {
+    let figure = format!(".PS\nspice = 1\n{body}.PE\n");
+    let ex = dune_pic::extract(&figure, &dune_pic::ExtractOptions::default())
+        .map_err(|e| format!("the figure does not compile: {e}"))?;
+    let mut forth: HashMap<String, String> = HashMap::new();
+    let mut back: HashMap<String, String> = HashMap::new();
+    for e in elems {
+        let Some(m) = ex
+            .map
+            .elements
+            .iter()
+            .find(|m| m.refdes.eq_ignore_ascii_case(&e.label))
+        else {
+            return Err(format!("{} is not read back", e.label));
+        };
+        for pin in &e.pins {
+            let Some(got) = m.pins.iter().find(|q| q.name == pin.name) else {
+                return Err(format!("{}.{} is not read back", e.label, pin.name));
+            };
+            let (want, got) = (key(&pin.node), key(&got.net));
+            let a = forth.entry(want.clone()).or_insert_with(|| got.clone());
+            let b = back.entry(got.clone()).or_insert_with(|| want.clone());
+            if *a != got || *b != want || is_ground(&want) != is_ground(&got) {
+                return Err(format!(
+                    "{}.{} is read back on another node",
+                    e.label, pin.name
+                ));
+            }
+        }
+    }
+    Ok(())
+}

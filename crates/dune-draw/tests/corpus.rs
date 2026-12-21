@@ -3,7 +3,7 @@
 
 use std::path::{Path, PathBuf};
 
-use dune_draw::{Options, draw, verify};
+use dune_draw::{Layout, Options, draw, verify};
 
 fn decks(dir: &Path, out: &mut Vec<PathBuf>) {
     let Ok(rd) = std::fs::read_dir(dir) else {
@@ -28,7 +28,7 @@ fn the_corpus_round_trips() {
     assert!(all.len() > 100, "corpus not found at {}", root.display());
 
     let opts = Options::default();
-    let (mut drawn, mut refused, mut skipped) = (0, 0, 0);
+    let (mut drawn, mut refused, mut skipped, mut wired) = (0, 0, 0, 0);
     let mut failures = Vec::new();
     let mut reasons: std::collections::BTreeMap<String, usize> = Default::default();
     for path in &all {
@@ -51,7 +51,12 @@ fn the_corpus_round_trips() {
                 }
             }
             Ok(d) => match verify(&text, path, &d, &opts) {
-                Ok(()) => drawn += 1,
+                Ok(()) => {
+                    drawn += 1;
+                    if d.layout == Layout::Wired {
+                        wired += 1;
+                    }
+                }
                 Err(e) => failures.push(format!(
                     "{}: {e}",
                     path.strip_prefix(&root).unwrap().display()
@@ -60,7 +65,7 @@ fn the_corpus_round_trips() {
         }
     }
     eprintln!(
-        "{} decks: {drawn} drawn and verified, {refused} refused, {skipped} skipped, {} wrong",
+        "{} decks: {drawn} drawn and verified ({wired} with wires), {refused} refused, {skipped} skipped, {} wrong",
         all.len(),
         failures.len()
     );
@@ -78,4 +83,5 @@ fn the_corpus_round_trips() {
     // 255 when this was written: a deck that stops being drawn is a
     // regression too.
     assert!(drawn >= 255, "only {drawn} decks drawn");
+    assert!(wired >= 243, "only {wired} decks drawn with wires");
 }
