@@ -288,6 +288,7 @@ version = "0.10.0"
 dependencies = [
  "anyhow",
  "dune-core",
+ "dune-draw",
  "dune-netlist",
  "dune-pic",
  "dune-raw",
@@ -309,6 +310,14 @@ dependencies = [
  "rayon",
  "thiserror 2.0.21",
  "xingo-sparse",
+]
+
+[[package]]
+name = "dune-draw"
+version = "0.10.0"
+dependencies = [
+ "dune-netlist",
+ "dune-pic",
 ]
 
 [[package]]

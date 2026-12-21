@@ -1,0 +1,108 @@
+# dune-draw: a netlist desenhada como figura
+
+O `dune-pic` lê uma figura pic e escreve a netlist dela. O `dune-draw`
+faz o caminho inverso: lê uma netlist SPICE e escreve uma figura — fonte
+pic sobre o mesmo prelúdio `spice.pic`, marcada com `spice = 1` — que o
+`dune pic` extrai de volta para o mesmo circuito (D-0081).
+
+```sh
+dune draw deck.cir -o figura.pic --svg figura.svg
+dune pic figura.pic            # a netlist de novo
+dune pic --run figura.pic      # e a simulação dela
+```
+
+## A conferência
+
+Antes de gravar qualquer coisa, a figura é extraída com o `dune-pic` e o
+resultado é comparado com a netlist de entrada (`dune_draw::verify`): os
+mesmos elementos, com os mesmos valores, nos mesmos nós (um nó pode ter
+outro nome, ver abaixo), os mesmos modelos, análises, cartões de saída,
+condições iniciais, medidas e opções. Os dois lados passam pelo
+`dune-netlist`, então o que se compara é o que o simulador leria. Uma
+figura que não passa é defeito do `dune draw`; `--no-verify` grava assim
+mesmo, para olhar.
+
+O teste `crates/dune-draw/tests/corpus.rs` faz isso com todas as
+netlists de `corpus/`: das 294, 255 são desenhadas e conferidas, 37 são
+recusadas (próxima seção) e 2 o próprio dune não lê.
+
+## O que é desenhado
+
+Os elementos que o extrator lê: `R C L V I D Q M J Z S W X T O E F G H
+K`. Cada um é uma chamada de macro do prelúdio, rotulada com o nome do
+elemento; o valor é o texto do cartão, como foi escrito.
+
+| Cartão | Macro |
+|---|---|
+| `R` `C` `L` `D` | `resistor` `capacitor` `inductor` `diode` |
+| `V` | `vsource`, ou `acsource` quando o valor tem `AC` ou `SIN(` |
+| `I` | `isource` |
+| `E` `G` | `vcvs` `vccs` (quatro nós) |
+| `F` `H` | `cccs` `ccvs` |
+| `S` `W` | `switch` `cswitch` |
+| `Q` | `npn` `pnp`; `npn4` `pnp4` com nó de substrato; o tipo vem do cartão `.model` |
+| `M` | `nmos` `pmos` quando o corpo está no nó da fonte; `nmos4` `pmos4` nos outros casos |
+| `J` `Z` | `njfet` `pjfet`, `nmes` `pmes` |
+| `X` | `subckt2` … `subckt7` |
+| `T` `O` | `tline` `ltraline` |
+| `K` | `coupling` |
+
+Uma netlist é recusada, com a lista dos cartões que impedem, quando tem:
+
+- elemento de outra letra (`B`, `U`, `Y`, `P`, …);
+- MOSFET de três nós, ou instância de subcircuito de um pino ou de mais
+  de sete;
+- fonte controlada em forma que não seja quatro nós e um ganho (`POLY`,
+  `VALUE=`);
+- nome que não é rótulo pic (letras, dígitos, `_`);
+- valor com caractere que o pic não lê dentro de argumento de macro
+  (`"`, `#`, `$`, `?`, `@`, `|`, `~`).
+
+Fica de fora, com aviso: bloco `.control`. Um transistor cujo modelo a
+própria netlist não define (vem de um `.include`) é desenhado como o de
+canal/tipo n, com aviso.
+
+## Nomes
+
+Um nó vira um lugar pic, então o nome dele precisa ser um rótulo pic.
+`out` é `Out` (o SPICE não distingue os dois); `1` vira `N1`; um nó com
+nome de elemento (`r1` ao lado de `R1`) ganha um `_`. Onde o nome teve de
+mudar, os cartões e as expressões que citam o nó acompanham: `.print
+v(1)` é escrito `.print v(N1)`, e o mesmo vale para `v(1)` dentro de um
+valor. A figura continua mostrando o nó pelo nome que a netlist deu.
+
+## Subcircuitos
+
+Uma figura só carrega cartões de ponto, então o corpo de um `.subckt`
+não cabe nela. As definições vão para um arquivo ao lado da figura —
+`figura.sub` para `-o figura.pic` — e a figura o lê com `.include`. Na
+biblioteca, `Drawn::subckts` é esse texto e `Options::subckt_file` o
+nome que a figura usa.
+
+## O layout, por enquanto
+
+Correto e simples. Cada elemento fica na sua célula de uma grade, na
+ordem da netlist; cada pino tem um fio curto que termina no nome do nó,
+ou num símbolo de terra. Fios que terminam no mesmo nome são um nó só (a
+regra do prelúdio para lugares com o mesmo rótulo), então nenhum fio
+cruza a página.
+
+O que vem depois, nesta ordem: colocação pela forma do circuito (terra
+embaixo, alimentação em cima, fontes à esquerda; grupos em série e em
+paralelo; células conhecidas), fios no lugar de nomes onde forem curtos,
+dicas na netlist para fixar o que o layout escolheu, e as interfaces
+(WebAssembly para o Studio, Python, R).
+
+## Biblioteca
+
+```rust
+let opts = dune_draw::Options::default();
+let drawn = dune_draw::draw(deck_text, &opts)?;      // Drawn { pic, subckts, warnings }
+dune_draw::verify(deck_text, deck_path, &drawn, &opts)?;
+```
+
+## Entrada hostil
+
+`draw` não entra em pânico com texto qualquer: um cartão que ele não
+entende vira mensagem com a linha. Ele não lê arquivo; `verify` lê os
+`.include` da netlist, ao lado dela, pelo `dune-netlist`.

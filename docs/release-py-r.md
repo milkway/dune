@@ -131,8 +131,8 @@ mudá-la, rode `cargo metadata` na raiz, em `python/` e em `r/src/rust/`
 para atualizar os três lockfiles.
 
 ```sh
-cargo publish --dry-run -p dune-netlist -p dune-raw -p dune-core -p dune-pic
-cargo publish           -p dune-netlist -p dune-raw -p dune-core -p dune-pic
+cargo publish --dry-run -p dune-netlist -p dune-raw -p dune-core -p dune-pic -p dune-draw
+cargo publish           -p dune-netlist -p dune-raw -p dune-core -p dune-pic -p dune-draw
 ```
 
 O `--dry-run` empacota e compila cada crate fora do workspace (os

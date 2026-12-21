@@ -1,0 +1,1070 @@
+//! Draw a SPICE netlist as an rpic (pic) schematic figure.
+//!
+//! The opposite way of [`dune_pic`]: that crate reads a figure and
+//! writes its netlist; this one reads a netlist and writes a figure —
+//! pic source over the `spice.pic` prelude, marked `spice = 1`, that
+//! `dune pic` extracts back to the same circuit. [`verify`] makes that
+//! round trip and compares the two netlists, so a drawing is never
+//! wrong about what it connects; how good it looks is the open part.
+//!
+//! ```text
+//! divider                         .PS
+//! V1 in 0 DC 5                    spice = 1
+//! R1 in out 1k           ->       V1: vsource((0,0.5), (0,-0.5), DC 5, "V1 DC 5")
+//! R2 out 0 2k                     ...
+//! .op                             .op
+//! .end                            .PE
+//! ```
+//!
+//! This first layout is correct and plain: every element in its own
+//! cell of a grid, every pin with a short lead that ends in the name of
+//! its node (or in a ground symbol). Leads that carry one name are one
+//! node — the prelude's rule for places that share a label — so no wire
+//! crosses the page. Placement by the shape of the circuit and real
+//! wires come on top of this.
+//!
+//! What a figure can hold is what the extractor reads: the elements
+//! `R C L V I D Q M J Z S W X T O E F G H K`. A deck with another
+//! element (`B`, `U`, …), or a form the prelude has no macro for, is
+//! refused with the list of what stands in the way ([`DrawError`]).
+
+#![forbid(unsafe_code)]
+
+mod cards;
+mod verify;
+
+use std::collections::{HashMap, HashSet};
+use std::fmt;
+
+use crate::cards::{Card, Tok, is_dot, tokens};
+
+pub use crate::verify::{VerifyError, verify};
+
+/// Options for [`draw`].
+#[derive(Debug, Clone)]
+pub struct Options {
+    /// Elements per row of the grid; `None` picks a near-square grid.
+    pub columns: Option<usize>,
+    /// The name the figure gives the file of subcircuit definitions in
+    /// its `.include` card ([`Drawn::subckts`]).
+    pub subckt_file: String,
+}
+
+impl Default for Options {
+    fn default() -> Self {
+        Options {
+            columns: None,
+            subckt_file: "subckts.sub".into(),
+        }
+    }
+}
+
+/// Something about one card of the deck.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Message {
+    /// 1-based line of the card in the deck.
+    pub line: usize,
+    pub text: String,
+}
+
+impl fmt::Display for Message {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "line {}: {}", self.line, self.text)
+    }
+}
+
+/// The deck cannot be drawn: every card that stands in the way.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DrawError {
+    pub messages: Vec<Message>,
+}
+
+impl fmt::Display for DrawError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "the deck cannot be drawn")?;
+        for m in &self.messages {
+            write!(f, "\n  {m}")?;
+        }
+        Ok(())
+    }
+}
+
+impl std::error::Error for DrawError {}
+
+/// The result of [`draw`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Drawn {
+    /// The figure: pic source, `.PS` … `.PE`.
+    pub pic: String,
+    /// The deck's `.subckt` definitions, when it has any. A figure
+    /// carries dot cards only, so the bodies go in a file of their own,
+    /// which the figure reads with `.include` under the name
+    /// [`Options::subckt_file`]: write this text there, beside the
+    /// figure.
+    pub subckts: Option<String>,
+    /// What the drawing leaves out or assumes.
+    pub warnings: Vec<Message>,
+}
+
+/// Where a pin's lead goes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Dir {
+    Up,
+    Down,
+    Left,
+    Right,
+}
+
+struct Pin {
+    name: &'static str,
+    dir: Dir,
+    node: String,
+}
+
+/// Writes an element's macro call: the cell's center and the value.
+type Call = Box<dyn Fn(f64, f64, &str) -> String>;
+
+/// One element, ready to place: `call(x, y, value)` writes the macro
+/// call for a cell centered there.
+struct Elem {
+    label: String,
+    pins: Vec<Pin>,
+    /// The value of the card, as a macro argument.
+    value: String,
+    call: Call,
+}
+
+/// Cell of the grid, pic inches.
+const CELL_W: f64 = 2.4;
+const CELL_H: f64 = 2.4;
+
+fn is_ground(node: &str) -> bool {
+    node == "0"
+}
+
+/// `[A-Za-z][A-Za-z0-9_]*`: what pic takes as a label once its first
+/// letter is upper case.
+fn is_ident(s: &str) -> bool {
+    let mut cs = s.chars();
+    cs.next().is_some_and(|c| c.is_ascii_alphabetic())
+        && cs.all(|c| c.is_ascii_alphanumeric() || c == '_')
+}
+
+fn capitalize(s: &str) -> String {
+    let mut cs = s.chars();
+    match cs.next() {
+        Some(c) => c.to_ascii_uppercase().to_string() + cs.as_str(),
+        None => String::new(),
+    }
+}
+
+fn num(v: f64) -> String {
+    let s = format!("{v:.3}");
+    let s = s.trim_end_matches('0').trim_end_matches('.');
+    if s == "-0" { "0".into() } else { s.into() }
+}
+
+fn pt(x: f64, y: f64) -> String {
+    format!("({},{})", num(x), num(y))
+}
+
+/// The value of a card as a pic macro argument: top-level commas (which
+/// SPICE reads as blanks, and pic as the end of the argument) become
+/// blanks. `Err` says why the text cannot be an argument at all.
+fn macro_arg(value: &str) -> Result<String, String> {
+    let mut out = String::with_capacity(value.len());
+    let mut depth = 0i32;
+    for c in value.chars() {
+        match c {
+            '"' => return Err("a quote in the value".into()),
+            '#' => return Err("a `#` in the value (pic reads a comment)".into()),
+            '$' => return Err("a `$` in the value (pic reads a macro argument)".into()),
+            '?' | '@' | '|' | '~' => {
+                return Err(format!("a `{c}` in the value (pic does not read it)"));
+            }
+            '(' | '[' | '{' => depth += 1,
+            ')' | ']' | '}' => {
+                depth -= 1;
+                if depth < 0 {
+                    return Err("unbalanced parentheses in the value".into());
+                }
+            }
+            _ => {}
+        }
+        out.push(if c == ',' && depth == 0 { ' ' } else { c });
+    }
+    if depth != 0 {
+        return Err("unbalanced parentheses in the value".into());
+    }
+    Ok(out.split_whitespace().collect::<Vec<_>>().join(" "))
+}
+
+/// The text drawn at an element: its name and, when short, its value.
+fn display(name: &str, value: &str) -> String {
+    if !value.is_empty() && name.len() + value.len() <= 15 {
+        format!(", \"{name} {value}\"")
+    } else {
+        format!(", \"{name}\"")
+    }
+}
+
+/// The value part of a card: its text from token `from` on.
+fn rest<'a>(card: &'a str, toks: &[Tok<'a>], from: usize) -> &'a str {
+    toks.get(from).map_or("", |t| card[t.start..].trim())
+}
+
+struct Builder {
+    /// lower-case model name -> lower-case type (`npn`, `pmos`, …).
+    models: HashMap<String, String>,
+    errors: Vec<Message>,
+    warnings: Vec<Message>,
+}
+
+impl Builder {
+    fn err(&mut self, line: usize, text: impl Into<String>) {
+        self.errors.push(Message {
+            line,
+            text: text.into(),
+        });
+    }
+
+    fn warn(&mut self, line: usize, text: impl Into<String>) {
+        self.warnings.push(Message {
+            line,
+            text: text.into(),
+        });
+    }
+
+    /// The type of the model a device names, or `default` (with a
+    /// warning) when the deck does not define it.
+    fn model_type(&mut self, line: usize, name: &str, model: &str, default: &str) -> String {
+        match self.models.get(&model.to_ascii_lowercase()) {
+            Some(t) => t.clone(),
+            None => {
+                self.warn(
+                    line,
+                    format!(
+                        "{name}: model `{model}` is not defined in the deck itself; drawn as {default}"
+                    ),
+                );
+                default.to_string()
+            }
+        }
+    }
+
+    fn element(&mut self, card: &Card) -> Option<Elem> {
+        let text = card.text.as_str();
+        let toks = tokens(text);
+        let line = card.line;
+        let Some(name) = toks.first().map(|t| t.text) else {
+            self.err(line, "a card with no name");
+            return None;
+        };
+        if !is_ident(name) {
+            self.err(
+                line,
+                format!("{name}: the name is not a pic label (letters, digits, `_`)"),
+            );
+            return None;
+        }
+        let label = capitalize(name);
+        let letter = label.chars().next().unwrap_or(' ');
+        let node = |i: usize| toks.get(i).map(|t| t.text.to_string());
+        // The nodes of a card with `n` of them, or an error.
+        let nodes = |b: &mut Builder, n: usize| -> Option<Vec<String>> {
+            let v: Vec<String> = (1..=n).filter_map(node).collect();
+            if v.len() < n {
+                b.err(line, format!("{name}: {n} nodes expected"));
+                return None;
+            }
+            if let Some(bad) = v.iter().find(|s| s.contains(['(', '=', '{'])) {
+                b.err(
+                    line,
+                    format!("{name}: `{bad}` where a node is expected (a form the figure has no element for)"),
+                );
+                return None;
+            }
+            Some(v)
+        };
+        let value_of = |b: &mut Builder, from: usize| -> Option<String> {
+            match macro_arg(rest(text, &toks, from)) {
+                Ok(v) => Some(v),
+                Err(why) => {
+                    b.err(line, format!("{name}: {why}"));
+                    None
+                }
+            }
+        };
+
+        match letter {
+            'R' | 'C' | 'L' | 'D' | 'V' | 'I' | 'F' | 'H' | 'W' => {
+                let n = nodes(self, 2)?;
+                let value = value_of(self, 3)?;
+                let lower = value.to_ascii_lowercase();
+                let mac = match letter {
+                    'R' => "resistor",
+                    'C' => "capacitor",
+                    'L' => "inductor",
+                    'D' => "diode",
+                    'V' if lower.contains("sin(")
+                        || lower.split_whitespace().any(|w| w == "ac") =>
+                    {
+                        "acsource"
+                    }
+                    'V' => "vsource",
+                    'I' => "isource",
+                    'F' => "cccs",
+                    'H' => "ccvs",
+                    _ => "cswitch",
+                };
+                // The first node on top, unless it is the grounded one.
+                let flip = is_ground(&n[0]) && !is_ground(&n[1]);
+                let disp = if letter == 'W' {
+                    String::new()
+                } else {
+                    display(name, &value)
+                };
+                let lab = label.clone();
+                let (up, down) = if flip { (1, 0) } else { (0, 1) };
+                Some(Elem {
+                    label,
+                    pins: vec![
+                        Pin {
+                            name: "P",
+                            dir: if flip { Dir::Down } else { Dir::Up },
+                            node: n[0].clone(),
+                        },
+                        Pin {
+                            name: "N",
+                            dir: if flip { Dir::Up } else { Dir::Down },
+                            node: n[1].clone(),
+                        },
+                    ],
+                    call: Box::new(move |x, y, value| {
+                        let ends = [pt(x, y + 0.5), pt(x, y - 0.5)];
+                        format!("{lab}: {mac}({}, {}, {value}{disp})", ends[up], ends[down])
+                    }),
+                    value,
+                })
+            }
+            'E' | 'G' => {
+                let n = nodes(self, 4)?;
+                let value = value_of(self, 5)?;
+                let mac = if letter == 'E' { "vcvs" } else { "vccs" };
+                let disp = display(name, &value);
+                let lab = label.clone();
+                Some(Elem {
+                    label,
+                    pins: vec![
+                        Pin {
+                            name: "P",
+                            dir: Dir::Up,
+                            node: n[0].clone(),
+                        },
+                        Pin {
+                            name: "N",
+                            dir: Dir::Down,
+                            node: n[1].clone(),
+                        },
+                        Pin {
+                            name: "Cp",
+                            dir: Dir::Left,
+                            node: n[2].clone(),
+                        },
+                        Pin {
+                            name: "Cn",
+                            dir: Dir::Left,
+                            node: n[3].clone(),
+                        },
+                    ],
+                    call: Box::new(move |x, y, value| {
+                        format!(
+                            "{lab}: {mac}({}, {}, {}, {}, {value}{disp})",
+                            pt(x + 0.3, y + 0.5),
+                            pt(x + 0.3, y - 0.5),
+                            pt(x - 0.4, y + 0.25),
+                            pt(x - 0.4, y - 0.25)
+                        )
+                    }),
+                    value,
+                })
+            }
+            'S' => {
+                let n = nodes(self, 4)?;
+                let value = value_of(self, 5)?;
+                let lab = label.clone();
+                Some(Elem {
+                    label,
+                    pins: vec![
+                        Pin {
+                            name: "P",
+                            dir: Dir::Up,
+                            node: n[0].clone(),
+                        },
+                        Pin {
+                            name: "N",
+                            dir: Dir::Down,
+                            node: n[1].clone(),
+                        },
+                        Pin {
+                            name: "Cp",
+                            dir: Dir::Right,
+                            node: n[2].clone(),
+                        },
+                        Pin {
+                            name: "Cn",
+                            dir: Dir::Right,
+                            node: n[3].clone(),
+                        },
+                    ],
+                    call: Box::new(move |x, y, value| {
+                        format!(
+                            "{lab}: switch({}, {}, {value})",
+                            pt(x, y + 0.5),
+                            pt(x, y - 0.5)
+                        )
+                    }),
+                    value,
+                })
+            }
+            'T' | 'O' => {
+                let n = nodes(self, 4)?;
+                let value = value_of(self, 5)?;
+                let mac = if letter == 'T' { "tline" } else { "ltraline" };
+                let lab = label.clone();
+                Some(Elem {
+                    label,
+                    pins: vec![
+                        Pin {
+                            name: "P1",
+                            dir: Dir::Left,
+                            node: n[0].clone(),
+                        },
+                        Pin {
+                            name: "N1",
+                            dir: Dir::Down,
+                            node: n[1].clone(),
+                        },
+                        Pin {
+                            name: "P2",
+                            dir: Dir::Right,
+                            node: n[2].clone(),
+                        },
+                        Pin {
+                            name: "N2",
+                            dir: Dir::Down,
+                            node: n[3].clone(),
+                        },
+                    ],
+                    call: Box::new(move |x, y, value| {
+                        format!(
+                            "{lab}: {mac}({}, {}, {value})",
+                            pt(x - 0.7, y),
+                            pt(x + 0.7, y)
+                        )
+                    }),
+                    value,
+                })
+            }
+            'Q' => {
+                // `Q c b e [s] model …`: the model is the first of the
+                // 4th and 5th words that the deck defines as one.
+                let known = |b: &Builder, i: usize| {
+                    toks.get(i)
+                        .is_some_and(|t| b.models.contains_key(&t.text.to_ascii_lowercase()))
+                };
+                let four = !known(self, 4) && known(self, 5);
+                let n = nodes(self, if four { 4 } else { 3 })?;
+                let at = n.len() + 1;
+                let Some(model) = toks.get(at).map(|t| t.text) else {
+                    self.err(line, format!("{name}: no model"));
+                    return None;
+                };
+                let pnp = self.model_type(line, name, model, "npn") == "pnp";
+                let value = value_of(self, at)?;
+                let mac = match (pnp, four) {
+                    (false, false) => "npn",
+                    (true, false) => "pnp",
+                    (false, true) => "npn4",
+                    (true, true) => "pnp4",
+                };
+                let mut pins = vec![
+                    Pin {
+                        name: "C",
+                        dir: Dir::Up,
+                        node: n[0].clone(),
+                    },
+                    Pin {
+                        name: "B",
+                        dir: Dir::Left,
+                        node: n[1].clone(),
+                    },
+                    Pin {
+                        name: "E",
+                        dir: Dir::Down,
+                        node: n[2].clone(),
+                    },
+                ];
+                if four {
+                    pins.push(Pin {
+                        name: "S",
+                        dir: Dir::Right,
+                        node: n[3].clone(),
+                    });
+                }
+                Some(centered(label, mac, name, value, pins))
+            }
+            'M' => {
+                // `M d g s model`: three nodes are another device (a
+                // vertical power MOSFET), which no figure element is.
+                if toks
+                    .get(4)
+                    .is_some_and(|t| self.models.contains_key(&t.text.to_ascii_lowercase()))
+                {
+                    self.err(
+                        line,
+                        format!("{name}: a MOSFET of three nodes (the figure draws four: D G S B)"),
+                    );
+                    return None;
+                }
+                let n = nodes(self, 4)?;
+                let Some(model) = toks.get(5).map(|t| t.text) else {
+                    self.err(line, format!("{name}: no model"));
+                    return None;
+                };
+                let p = self.model_type(line, name, model, "nmos") == "pmos";
+                let value = value_of(self, 5)?;
+                // The plain symbol ties the body to the source.
+                let tied = n[3].eq_ignore_ascii_case(&n[2]);
+                let mac = match (p, tied) {
+                    (false, true) => "nmos",
+                    (true, true) => "pmos",
+                    (false, false) => "nmos4",
+                    (true, false) => "pmos4",
+                };
+                // The p-channel symbol has its source on top.
+                let (d, s) = if p {
+                    (Dir::Down, Dir::Up)
+                } else {
+                    (Dir::Up, Dir::Down)
+                };
+                let mut pins = vec![
+                    Pin {
+                        name: "D",
+                        dir: d,
+                        node: n[0].clone(),
+                    },
+                    Pin {
+                        name: "G",
+                        dir: Dir::Left,
+                        node: n[1].clone(),
+                    },
+                    Pin {
+                        name: "S",
+                        dir: s,
+                        node: n[2].clone(),
+                    },
+                ];
+                if !tied {
+                    pins.push(Pin {
+                        name: "B",
+                        dir: Dir::Right,
+                        node: n[3].clone(),
+                    });
+                }
+                Some(centered(label, mac, name, value, pins))
+            }
+            'J' | 'Z' => {
+                let n = nodes(self, 3)?;
+                let Some(model) = toks.get(4).map(|t| t.text) else {
+                    self.err(line, format!("{name}: no model"));
+                    return None;
+                };
+                let (ntype, ptype, nmac, pmac) = if letter == 'J' {
+                    ("njf", "pjf", "njfet", "pjfet")
+                } else {
+                    ("nmf", "pmf", "nmes", "pmes")
+                };
+                let p = self.model_type(line, name, model, ntype) == ptype;
+                let value = value_of(self, 4)?;
+                let pins = vec![
+                    Pin {
+                        name: "D",
+                        dir: Dir::Up,
+                        node: n[0].clone(),
+                    },
+                    Pin {
+                        name: "G",
+                        dir: Dir::Left,
+                        node: n[1].clone(),
+                    },
+                    Pin {
+                        name: "S",
+                        dir: Dir::Down,
+                        node: n[2].clone(),
+                    },
+                ];
+                Some(centered(
+                    label,
+                    if p { pmac } else { nmac },
+                    name,
+                    value,
+                    pins,
+                ))
+            }
+            'X' => {
+                // `X n1 … nN name [p=v …]`: the name is the last word
+                // before the parameters.
+                let mut end = toks.len();
+                while end > 1 && toks[end - 1].text.contains('=') {
+                    end -= 1;
+                }
+                if end > 1 && toks[end - 1].text.eq_ignore_ascii_case("params:") {
+                    end -= 1;
+                }
+                let n_pins = end.saturating_sub(2);
+                if !(2..=7).contains(&n_pins) {
+                    self.err(
+                        line,
+                        format!("{name}: a subcircuit of {n_pins} pins (the figure draws 2 to 7)"),
+                    );
+                    return None;
+                }
+                let n = nodes(self, n_pins)?;
+                let sub = toks[end - 1].text;
+                let value = value_of(self, end - 1)?;
+                let disp = display(name, sub);
+                let lab = label.clone();
+                let left = n_pins.div_ceil(2);
+                // Pins down the left side, then down the right one.
+                let place = move |i: usize| -> (f64, f64) {
+                    let (side, k, of) = if i < left {
+                        (-0.4, i, left)
+                    } else {
+                        (0.4, i - left, n_pins - left)
+                    };
+                    (side, ((of - 1) as f64 / 2.0 - k as f64) * 0.3)
+                };
+                const NAMES: [&str; 7] = ["P1", "P2", "P3", "P4", "P5", "P6", "P7"];
+                let pins = n
+                    .iter()
+                    .enumerate()
+                    .map(|(i, node)| Pin {
+                        name: NAMES[i],
+                        dir: if i < left { Dir::Left } else { Dir::Right },
+                        node: node.clone(),
+                    })
+                    .collect();
+                Some(Elem {
+                    label,
+                    pins,
+                    call: Box::new(move |x, y, value| {
+                        let points: Vec<String> = (0..n_pins)
+                            .map(|i| {
+                                let (dx, dy) = place(i);
+                                pt(x + dx, y + dy)
+                            })
+                            .collect();
+                        format!(
+                            "{lab}: subckt{n_pins}({}, {value}{disp})",
+                            points.join(", ")
+                        )
+                    }),
+                    value,
+                })
+            }
+            _ => {
+                self.err(
+                    line,
+                    format!(
+                        "{name}: a figure has no element for the letter {letter} \
+                         (it draws R C L V I D Q M J Z S W X T O E F G H K)"
+                    ),
+                );
+                None
+            }
+        }
+    }
+}
+
+/// A device drawn about its center (`npn(At, value, display)`).
+fn centered(label: String, mac: &'static str, name: &str, value: String, pins: Vec<Pin>) -> Elem {
+    // The model, not its parameters, beside the name.
+    let model = value.split_whitespace().next().unwrap_or("");
+    let disp = display(name, model);
+    let lab = label.clone();
+    Elem {
+        label,
+        pins,
+        call: Box::new(move |x, y, value| format!("{lab}: {mac}({}, {value}{disp})", pt(x, y))),
+        value,
+    }
+}
+
+/// The label of each node: its own name when pic takes it as a label,
+/// a name made from it otherwise. Keys are lower case.
+fn node_labels(nodes: &[String], taken: &HashSet<String>) -> HashMap<String, String> {
+    let mut used: HashSet<String> = taken.clone();
+    let mut out = HashMap::new();
+    for n in nodes {
+        let key = n.to_ascii_lowercase();
+        if is_ground(n) || out.contains_key(&key) {
+            continue;
+        }
+        let mut label = if is_ident(n) {
+            capitalize(n)
+        } else {
+            let clean: String = n
+                .chars()
+                .map(|c| if c.is_ascii_alphanumeric() { c } else { '_' })
+                .collect();
+            format!("N{clean}")
+        };
+        while !used.insert(label.to_ascii_lowercase()) {
+            label.push('_');
+        }
+        out.insert(key, label);
+    }
+    out
+}
+
+/// `text` with the nodes inside `v(a)`, `v(a,b)`, `vdb(a)`, … written
+/// as the figure names them.
+fn rename_v_refs(card: &str, renames: &HashMap<String, String>) -> String {
+    if renames.is_empty() {
+        return card.to_string();
+    }
+    let swap = |n: &str| -> String {
+        renames
+            .get(&n.trim().to_ascii_lowercase())
+            .cloned()
+            .unwrap_or_else(|| n.trim().to_string())
+    };
+    let bytes = card.as_bytes();
+    let mut out = String::with_capacity(card.len());
+    let mut i = 0;
+    while i < card.len() {
+        if bytes[i] == b'(' {
+            let word_start = card[..i]
+                .rfind(|c: char| !c.is_ascii_alphanumeric())
+                .map_or(0, |p| p + 1);
+            let word = card[word_start..i].to_ascii_lowercase();
+            let is_v = matches!(word.as_str(), "v" | "vm" | "vdb" | "vp" | "vr" | "vi");
+            if is_v && let Some(close) = card[i..].find(')') {
+                let inner = &card[i + 1..i + close];
+                let args: Vec<String> = inner.split(',').map(swap).collect();
+                out.push('(');
+                out.push_str(&args.join(","));
+                out.push(')');
+                i += close + 1;
+                continue;
+            }
+        }
+        let c = card[i..].chars().next().unwrap_or(' ');
+        out.push(c);
+        i += c.len_utf8();
+    }
+    out
+}
+
+/// A dot card with the nodes it names written as the figure names them
+/// (`v(1)` -> `v(N1)`), for the nodes whose name had to change.
+fn rename_in_directive(card: &str, renames: &HashMap<String, String>) -> String {
+    let swap = |n: &str| -> String {
+        renames
+            .get(&n.trim().to_ascii_lowercase())
+            .cloned()
+            .unwrap_or_else(|| n.trim().to_string())
+    };
+    let head = card
+        .split_whitespace()
+        .next()
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    if matches!(
+        head.as_str(),
+        ".model"
+            | ".subckt"
+            | ".ends"
+            | ".include"
+            | ".lib"
+            | ".param"
+            | ".options"
+            | ".option"
+            | ".temp"
+            | ".func"
+            | ".title"
+    ) {
+        return card.to_string();
+    }
+    if head == ".global" {
+        let mut words = card.split_whitespace();
+        let mut out = vec![words.next().unwrap_or("").to_string()];
+        out.extend(words.map(swap));
+        return out.join(" ");
+    }
+    let out = rename_v_refs(card, renames);
+    if head == ".pz" {
+        // `.pz in+ in- out+ out- cur|vol pol|zer|pz`
+        let words: Vec<String> = out
+            .split_whitespace()
+            .enumerate()
+            .map(|(k, w)| {
+                if (1..=4).contains(&k) {
+                    swap(w)
+                } else {
+                    w.to_string()
+                }
+            })
+            .collect();
+        return words.join(" ");
+    }
+    out
+}
+
+/// Draw `deck` (the text of a SPICE netlist, title line first).
+pub fn draw(deck: &str, opts: &Options) -> Result<Drawn, DrawError> {
+    let read = cards::read(deck);
+    let mut b = Builder {
+        models: HashMap::new(),
+        errors: Vec::new(),
+        warnings: Vec::new(),
+    };
+    for line in &read.control_blocks {
+        b.warn(
+            *line,
+            "a `.control` block is not part of a figure; left out",
+        );
+    }
+
+    // Sort the cards: subcircuit definitions, dot cards, elements.
+    let mut subckt_lines: Vec<&str> = Vec::new();
+    let mut directives: Vec<&Card> = Vec::new();
+    let mut element_cards: Vec<&Card> = Vec::new();
+    let mut couplings: Vec<&Card> = Vec::new();
+    let mut depth = 0usize;
+    for card in &read.cards {
+        let text = card.text.as_str();
+        if is_dot(text, ".subckt") {
+            depth += 1;
+        }
+        if depth > 0 {
+            subckt_lines.push(text);
+            if is_dot(text, ".ends") {
+                depth -= 1;
+            }
+            continue;
+        }
+        if text.starts_with('.') {
+            if is_dot(text, ".model") {
+                let t = tokens(text);
+                if let (Some(name), Some(ty)) = (t.get(1), t.get(2)) {
+                    let ty = ty.text.split('(').next().unwrap_or("");
+                    b.models
+                        .insert(name.text.to_ascii_lowercase(), ty.to_ascii_lowercase());
+                }
+            }
+            directives.push(card);
+        } else if text.starts_with(['K', 'k']) {
+            couplings.push(card);
+        } else {
+            element_cards.push(card);
+        }
+    }
+
+    let elems: Vec<Elem> = element_cards.iter().filter_map(|c| b.element(c)).collect();
+
+    // `K1 L1 L2 k`: no pins; it names two inductors of the figure.
+    let mut coupling_calls: Vec<String> = Vec::new();
+    for card in couplings {
+        let toks = tokens(&card.text);
+        let Some(name) = toks.first().map(|t| t.text) else {
+            continue;
+        };
+        if !is_ident(name) {
+            b.err(card.line, format!("{name}: the name is not a pic label"));
+            continue;
+        }
+        let (Some(l1), Some(l2), Some(k)) = (toks.get(1), toks.get(2), toks.get(3)) else {
+            b.err(card.line, format!("{name}: `K L1 L2 k` expected"));
+            continue;
+        };
+        let has = |l: &str| elems.iter().any(|e| e.label.eq_ignore_ascii_case(l));
+        if !has(l1.text) || !has(l2.text) {
+            b.err(
+                card.line,
+                format!("{name}: couples an inductor the figure does not draw"),
+            );
+            continue;
+        }
+        coupling_calls.push(format!(
+            "{}: coupling({}, {}, {})",
+            capitalize(name),
+            capitalize(l1.text),
+            capitalize(l2.text),
+            k.text
+        ));
+    }
+
+    if !b.errors.is_empty() {
+        return Err(DrawError { messages: b.errors });
+    }
+
+    // Names of the nodes, in the order the deck first uses them.
+    let all_nodes: Vec<String> = elems
+        .iter()
+        .flat_map(|e| e.pins.iter().map(|p| p.node.clone()))
+        .collect();
+    let mut taken: HashSet<String> = elems.iter().map(|e| e.label.to_ascii_lowercase()).collect();
+    taken.extend(
+        coupling_calls
+            .iter()
+            .filter_map(|c| c.split(':').next().map(|l| l.to_ascii_lowercase())),
+    );
+    taken.insert("here".into());
+    let labels = node_labels(&all_nodes, &taken);
+    let renames: HashMap<String, String> = labels
+        .iter()
+        .filter(|(node, label)| !label.eq_ignore_ascii_case(node))
+        .map(|(n, l)| (n.clone(), l.clone()))
+        .collect();
+
+    let columns = opts
+        .columns
+        .filter(|c| *c > 0)
+        .unwrap_or_else(|| ((elems.len() as f64).sqrt().ceil() as usize).max(1));
+
+    let mut pic = String::new();
+    pic.push_str(".PS\n");
+    if !read.title.is_empty() {
+        pic.push_str(&format!("# {}\n", read.title.replace('\\', "/")));
+    }
+    pic.push_str("# Drawn by dune-draw from the netlist: `dune pic` extracts it back.\n");
+    pic.push_str("# Leads that end in the same name are one node.\n");
+    pic.push_str("spice = 1\n");
+
+    let mut lead = 0usize;
+    for (i, e) in elems.iter().enumerate() {
+        let x = (i % columns) as f64 * CELL_W;
+        let y = -((i / columns) as f64) * CELL_H;
+        pic.push('\n');
+        pic.push_str(&(e.call)(x, y, &rename_v_refs(&e.value, &renames)));
+        pic.push('\n');
+        for p in &e.pins {
+            lead += 1;
+            let wire = format!("Pw{lead}");
+            let from = format!("{}.{}", e.label, p.name);
+            if is_ground(&p.node) {
+                let path = match p.dir {
+                    Dir::Down => "down 0.2",
+                    Dir::Up => "up 0.2 then right 0.3",
+                    Dir::Left => "left 0.3",
+                    Dir::Right => "right 0.3",
+                };
+                pic.push_str(&format!(
+                    "{wire}: line from {from} {path}; ground({wire}.end)\n"
+                ));
+                continue;
+            }
+            let (path, just) = match p.dir {
+                Dir::Up => ("up 0.2", "above"),
+                Dir::Down => ("down 0.2", "below"),
+                Dir::Left => ("left 0.25", "rjust"),
+                Dir::Right => ("right 0.25", "ljust"),
+            };
+            let label = &labels[&p.node.to_ascii_lowercase()];
+            pic.push_str(&format!(
+                "{wire}: line from {from} {path}; {label}: {wire}.end; \"{}\" {just} at {label}\n",
+                p.node.replace('\\', "/")
+            ));
+        }
+    }
+    if !coupling_calls.is_empty() {
+        pic.push('\n');
+        for c in &coupling_calls {
+            pic.push_str(c);
+            pic.push('\n');
+        }
+    }
+
+    pic.push('\n');
+    let subckts = if subckt_lines.is_empty() {
+        None
+    } else {
+        pic.push_str(&format!(".include {}\n", opts.subckt_file));
+        Some(subckt_lines.join("\n") + "\n")
+    };
+    for card in directives {
+        pic.push_str(&rename_in_directive(&card.text, &renames));
+        pic.push('\n');
+    }
+    pic.push_str(".PE\n");
+
+    Ok(Drawn {
+        pic,
+        subckts,
+        warnings: b.warnings,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_divider_is_three_calls_and_its_cards() {
+        let d = draw(
+            "divider\nV1 in 0 DC 5\nR1 in out 1k\nR2 out 0 2k\n.op\n.end\n",
+            &Options::default(),
+        )
+        .unwrap();
+        assert!(d.pic.starts_with(".PS\n# divider\n"));
+        assert!(
+            d.pic
+                .contains("V1: vsource((0,0.5), (0,-0.5), DC 5, \"V1 DC 5\")")
+        );
+        assert!(d.pic.contains("R2: resistor("));
+        assert!(d.pic.contains("\n.op\n.PE\n"));
+        assert!(d.subckts.is_none());
+    }
+
+    #[test]
+    fn numbered_nodes_get_a_label_and_the_cards_follow() {
+        let d = draw(
+            "t\nV1 1 0 1\nR1 1 2 1k\nR2 2 0 1k\n.print dc v(2) v(1,2)\n.end\n",
+            &Options::default(),
+        )
+        .unwrap();
+        assert!(d.pic.contains("N1: Pw1.end"));
+        assert!(d.pic.contains(".print dc v(N2) v(N1,N2)"));
+    }
+
+    #[test]
+    fn what_cannot_be_drawn_is_listed() {
+        let e = draw("t\nB1 a 0 V=v(b)\nR.x a 0 1\n.end\n", &Options::default()).unwrap_err();
+        assert_eq!(e.messages.len(), 2);
+        assert_eq!(e.messages[0].line, 2);
+    }
+
+    #[test]
+    fn any_text_is_answered_without_a_panic() {
+        for deck in [
+            "",
+            "t",
+            "t\n,\n",
+            "t\n+ 1\n(\n)\n",
+            "t\nX\nX1\nX1 a\nQ1\nM1 a b\nK1\nK1 L1\nE1 a b POLY(2) c d\n",
+            "t\nR1 a b 1k \u{e9}\u{4e2d}(\nV1 a 0 \"x\"\n.print v(\u{e9}\n.pz\n.global\n",
+            "t\n.subckt s a b\n.subckt t c\n.ends\nR1 a b 1\n",
+            "t\n.control\nrun\n",
+        ] {
+            let _ = draw(deck, &Options::default());
+        }
+    }
+
+    #[test]
+    fn a_node_named_as_an_element_takes_another_label() {
+        let d = draw("t\nR1 r1 0 1k\nV1 r1 0 1\n.end\n", &Options::default()).unwrap();
+        assert!(d.pic.contains("R1_: Pw1.end"));
+    }
+}
