@@ -90,8 +90,14 @@ elemento fica numa coluna só dele, entre os fios dos seus nós.
   ou de dreno a fonte). Uma *alimentação* — nó que uma fonte de tensão
   segura contra o terra e que alimenta pelo menos dois outros pinos —
   fica à parte, acima de tudo.
+  O nó do meio de uma série (dois elementos de dois terminais e mais
+  nada) não fica acima das pontas dela: a série sai em linha, não em
+  arco.
 - **Linhas.** O elemento fica na linha do seu nó mais baixo: em pé entre
-  dois níveis, deitado quando os dois nós são do mesmo nível.
+  dois níveis, deitado quando os dois nós são do mesmo nível. Deitado,
+  ele fica no próprio fio quando o fio de um nó chega pela esquerda e
+  termina nele e o do outro sai pela direita, na mesma altura; senão
+  sobe para a linha e desce aos fios por dois degraus.
 - **Colunas.** A partir da primeira fonte, cada elemento é seguido
   pelos que dividem um nó com ele (terra e alimentações à parte, que
   chegam a todo lugar): quem divide nó fica perto, e os fios saem
@@ -116,9 +122,8 @@ símbolo de terra. Fios que terminam no mesmo nome são um nó só (a regra
 do prelúdio para lugares com o mesmo rótulo), então nenhum fio cruza a
 página. Sempre possível.
 
-O que vem depois, nesta ordem: elemento deitado na própria linha do
-fio (hoje ele faz um degrau acima dela), menos voltas em torno dos
-transistores, células conhecidas (par diferencial, espelho, ponte), dicas na
+O que vem depois, nesta ordem: menos voltas em torno dos transistores,
+células conhecidas (par diferencial, espelho, ponte), dicas na
 netlist para fixar o que o layout escolheu, e as interfaces (WebAssembly
 para o Studio, Python, R).
 
