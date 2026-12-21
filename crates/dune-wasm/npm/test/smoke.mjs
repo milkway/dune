@@ -124,7 +124,7 @@ assert.throws(() => renderPic(rc, { snap: 1 }), (e) => e.kind === 'options');
   assert.match(sub.subckts, /\.subckt half/, 'drawDeck: subcircuits come apart');
   assert.ok(simulatePic(sub.pic, { includes: { [sub.subcktFile]: sub.subckts } }), 'and the figure runs with them');
   assert.throws(
-    () => drawDeck('t\nB1 a 0 V=1\nR1 a 0 1k\n.end\n'),
+    () => drawDeck('t\nU1 a 0 V=1\nR1 a 0 1k\n.end\n'),
     (e) => e.kind === 'draw' && e.diagnostics.length === 1 && e.diagnostics[0].line === 2,
     'drawDeck: a card a figure cannot carry is named',
   );

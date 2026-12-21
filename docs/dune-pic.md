@@ -20,7 +20,7 @@ dobradas no `Drawing.passthrough` e argumentos crus em
    rpic (std `circuits: true`; `copy` negado). Exige `spice = 1` nos
    `vars`.
 3. Colhe blocos rotulados (label = refdes; 1ª letra = cartão, só
-   R C L V I D Q M J Z S W X T O E F G H K — o K não tem pinos, só o
+   R C L V I D Q M J Z S W X T O Y E F G H B K — o K não tem pinos, só o
    marcador `Mutual`), marcadores de pino invisíveis, blocos
    `ground()` (nó 0), **places nomeados** (`Vout: (2.5,1.5)` —
    D-0004 §3 como desenhado; `Drawing.places`, só os da fonte do
@@ -89,10 +89,11 @@ dobradas no `Drawing.passthrough` e argumentos crus em
 - Labels pic exigem maiúscula (por isso não há `R1.a`);
   `Gnd`/`At` são reservados pelo prelude.
 - Macros do prelude: resistor, capacitor, inductor, diode, vsource,
-  acsource, battery, isource, vcvs, vccs, cccs, ccvs, coupling,
+  acsource, battery, isource, vcvs, vccs, cccs, ccvs, bvsource,
+  bisource, coupling,
   switch, cswitch, npn, pnp, npn4, pnp4, nmos, pmos, nmos4, pmos4,
   nmos3, pmos3,
-  njfet, pjfet, nmes, pmes, opamp, subckt2…subckt7, tline, ltraline,
+  njfet, pjfet, nmes, pmes, opamp, subckt1…subckt7, tline, ltraline,
   ground. (O `node()`
   interino saiu — nomes de nó são places.)
 - Valor desenhado na figura (acima do elemento horizontal, à
@@ -100,6 +101,9 @@ dobradas no `Drawing.passthrough` e argumentos crus em
 
 ## Subcircuito genérico (X) e MESFET (Z) — 5ª onda
 
+- **`subckt1(P1, nome)`**: subcircuito de um pino (uma carga, uma
+  terminação): a caixa fica à direita do ponto, o pino na borda
+  esquerda, sem número.
 - **`subckt2(P1, P2, nome)` … `subckt7(P1, …, P7, nome)`**: instância
   `X` de um `.subckt` com N pinos nos N pontos do usuário, na ordem do
   cartão (`X1 P1 … PN nome`); pinos `P1…PN`. A aridade vai no nome da
@@ -199,7 +203,7 @@ corpus, e o header da scene bate a 5e-7.
   ccvs), vcvs/vccs (6º argumento) e os centrados em `At`
   (npn/pnp/npn4/pnp4, nmos/pmos/nmos4/pmos4/nmos3/pmos3, njfet/pjfet,
   nmes/pmes,
-  opamp) e as caixas `subckt2…7` (argumento depois do nome).
+  opamp) e as caixas `subckt1…7` (argumento depois do nome).
   coupling, chaves e linhas ficam de fora.
 - Todo bloco que desenha display carrega o marcador reservado
   `Disp`. O extrator só reconhece display quando a chamada mais

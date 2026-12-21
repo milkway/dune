@@ -16,6 +16,10 @@
 - **A MOSFET of three nodes in a figure.** The prelude gains `nmos3`
   and `pmos3`, with no body pin: the block extracts as `M d g s model`,
   the card of a power MOSFET (`vdmos`).
+- **More of a deck in a figure.** `bvsource` and `bisource` draw a
+  behavioural source (`B1 a b V=…` / `I=…`), and `subckt1` a subcircuit
+  of one pin; `spice.pic.draw` draws those cards where it refused the
+  deck.
 
 ## 0.10.2
 

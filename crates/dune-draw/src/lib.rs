@@ -31,8 +31,8 @@
 //! connected to what stays the deck's, and [`verify`] holds as ever.
 //!
 //! What a figure can hold is what the extractor reads: the elements
-//! `R C L V I D Q M J Z S W X T O E F G H K`. A deck with another
-//! element (`B`, `U`, …), or a form the prelude has no macro for, is
+//! `R C L V I D Q M J Z S W X T O Y E F G H B K`. A deck with another
+//! element (`U`, `P`, …), or a form the prelude has no macro for, is
 //! refused with the list of what stands in the way ([`DrawError`]).
 
 #![forbid(unsafe_code)]
@@ -395,7 +395,7 @@ impl Builder {
         };
 
         match letter {
-            'R' | 'C' | 'L' | 'D' | 'V' | 'I' | 'F' | 'H' | 'W' => {
+            'R' | 'C' | 'L' | 'D' | 'V' | 'I' | 'F' | 'H' | 'W' | 'B' => {
                 let n = nodes(self, 2)?;
                 let value = value_of(self, 3)?;
                 let lower = value.to_ascii_lowercase();
@@ -413,6 +413,8 @@ impl Builder {
                     'I' => "isource",
                     'F' => "cccs",
                     'H' => "ccvs",
+                    'B' if lower.trim_start().starts_with('i') => "bisource",
+                    'B' => "bvsource",
                     _ => "cswitch",
                 };
                 let disp = if letter == 'W' {
@@ -534,7 +536,7 @@ impl Builder {
                     value,
                 })
             }
-            'T' | 'O' => {
+            'T' | 'O' | 'Y' => {
                 let n = nodes(self, 4)?;
                 let value = value_of(self, 5)?;
                 let mac = if letter == 'T' { "tline" } else { "ltraline" };
@@ -754,10 +756,10 @@ impl Builder {
                     end -= 1;
                 }
                 let n_pins = end.saturating_sub(2);
-                if !(2..=7).contains(&n_pins) {
+                if !(1..=7).contains(&n_pins) {
                     self.err(
                         line,
-                        format!("{name}: a subcircuit of {n_pins} pins (the figure draws 2 to 7)"),
+                        format!("{name}: a subcircuit of {n_pins} pins (the figure draws 1 to 7)"),
                     );
                     return None;
                 }
@@ -811,7 +813,7 @@ impl Builder {
                     line,
                     format!(
                         "{name}: a figure has no element for the letter {letter} \
-                         (it draws R C L V I D Q M J Z S W X T O E F G H K)"
+                         (it draws R C L V I D Q M J Z S W X T O Y E F G H B K)"
                     ),
                 );
                 None
@@ -994,6 +996,7 @@ pub fn draw(deck: &str, opts: &Options) -> Result<Drawn, DrawError> {
     let mut element_cards: Vec<&Card> = Vec::new();
     let mut couplings: Vec<&Card> = Vec::new();
     let mut depth = 0usize;
+    let mut conditional = 0usize;
     for card in &read.cards {
         let text = card.text.as_str();
         if is_dot(text, ".subckt") {
@@ -1021,7 +1024,20 @@ pub fn draw(deck: &str, opts: &Options) -> Result<Drawn, DrawError> {
                         .insert(name.text.to_ascii_lowercase(), ty.to_ascii_lowercase());
                 }
             }
+            if is_dot(text, ".if") {
+                conditional += 1;
+            } else if is_dot(text, ".endif") {
+                conditional = conditional.saturating_sub(1);
+            }
             directives.push(card);
+        } else if conditional > 0 {
+            // A figure draws every element it has: none depends on a
+            // condition.
+            let name = text.split_whitespace().next().unwrap_or("");
+            b.err(
+                card.line,
+                format!("{name}: inside an `.if` block (a figure draws all its elements)"),
+            );
         } else if text.starts_with(['K', 'k']) {
             couplings.push(card);
         } else {
@@ -1367,8 +1383,41 @@ mod tests {
     }
 
     #[test]
+    fn an_element_under_a_condition_is_refused() {
+        let deck = "t\n.param top=1\nV1 a 0 1\n.if (top == 1)\nR6 a 0 1k\n.else\nR6 a 0 1\n.endif\n.op\n.end\n";
+        let e = draw(deck, &Options::default()).unwrap_err();
+        assert_eq!(e.messages.len(), 2);
+        assert_eq!(e.messages[0].line, 5);
+        assert!(e.messages[0].text.contains("`.if`"), "{e}");
+    }
+
+    #[test]
+    fn behavioural_sources_and_a_lossy_line_are_drawn() {
+        let deck = "t\nV1 1 0 1\nB1 2 0 V=2*v(1)\nY1 2 0 3 0 ymod len=1\nB2 0 3 I=1m*v(2)\nR1 3 0 1k\n\
+                    .model ymod txl r=1 l=1u g=0 c=1n length=1\n.op\n.end\n";
+        let d = draw(deck, &Options::default()).unwrap();
+        // The node an expression names follows the figure's label.
+        assert!(
+            d.pic.contains("B1: bvsource(") && d.pic.contains("V=2*v(N1)"),
+            "{}",
+            d.pic
+        );
+        assert!(d.pic.contains("B2: bisource("), "{}", d.pic);
+        assert!(d.pic.contains("Y1: ltraline("), "{}", d.pic);
+        crate::verify(deck, std::path::Path::new("d.cir"), &d, &Options::default()).unwrap();
+    }
+
+    #[test]
+    fn a_subcircuit_of_one_pin_is_a_box() {
+        let deck = "t\n.subckt load a\nR1 a 0 1k\n.ends\nV1 in 0 1\nR2 in out 1k\nX1 out load\n.op\n.end\n";
+        let d = draw(deck, &Options::default()).unwrap();
+        assert!(d.pic.contains("X1: subckt1("), "{}", d.pic);
+        assert!(d.subckts.is_some());
+    }
+
+    #[test]
     fn what_cannot_be_drawn_is_listed() {
-        let e = draw("t\nB1 a 0 V=v(b)\nR.x a 0 1\n.end\n", &grid()).unwrap_err();
+        let e = draw("t\nU1 a 0 V=v(b)\nR.x a 0 1\n.end\n", &grid()).unwrap_err();
         assert_eq!(e.messages.len(), 2);
         assert_eq!(e.messages[0].line, 2);
     }
