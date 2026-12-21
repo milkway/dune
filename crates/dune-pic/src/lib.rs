@@ -142,6 +142,8 @@ const DISPLAY_MACROS: &[&str] = &[
     "isource",
     "cccs",
     "ccvs",
+    "bvsource",
+    "bisource",
     "vcvs",
     "vccs",
     "npn",
@@ -168,7 +170,7 @@ const DISPLAY_MACROS: &[&str] = &[
     "subckt7",
 ];
 /// The supported card letters, for messages.
-const LETTERS: &str = "R C L V I D Q M J Z S W X T O E F G H K";
+const LETTERS: &str = "R C L V I D Q M J Z S W X T O E F G H B K";
 
 /// Options for [`extract`].
 #[derive(Debug, Clone, Copy)]
@@ -765,7 +767,7 @@ fn map_span(prelude_lines: u32, file: Option<&str>, line: u32, col: u32, end_col
 /// `K` has none.
 fn pins_for(letter: char) -> Option<&'static [&'static str]> {
     Some(match letter {
-        'R' | 'C' | 'L' | 'V' | 'I' | 'D' | 'W' | 'F' | 'H' => &["P", "N"],
+        'R' | 'C' | 'L' | 'V' | 'I' | 'D' | 'W' | 'F' | 'H' | 'B' => &["P", "N"],
         'S' | 'E' | 'G' => &["P", "N", "Cp", "Cn"],
         'K' => &[],
         'Q' => &["C", "B", "E"],

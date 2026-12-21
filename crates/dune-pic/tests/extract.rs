@@ -772,6 +772,34 @@ line from Q1.S to (4.5,0)
 }
 
 #[test]
+fn a_behavioural_source() {
+    // `bvsource`/`bisource`: the B card, its expression as written.
+    let e = ex("\
+V1: vsource((0,1), (0,0), DC 1)
+line from V1.P right 1; In: Here
+B1: bvsource((2,1), (2,0), V=2*v(In)^2+abs(v(In)))
+B2: bisource((4,0), (4,1), I=1m*tanh(v(In,Out)))
+line from B1.P up 0.2; Out: Here; line right 2 then down 0.2
+ground(V1.N); ground(B1.N); ground(B2.P)");
+    assert!(
+        !e.diagnostics
+            .iter()
+            .any(|d| d.severity == PicSeverity::Error),
+        "{:?}",
+        e.diagnostics
+    );
+    let c = cards(&e);
+    assert!(
+        c.contains(&"B1 Out 0 V=2*v(In)^2+abs(v(In))".to_string()),
+        "{c:?}"
+    );
+    assert!(
+        c.contains(&"B2 0 Out I=1m*tanh(v(In,Out))".to_string()),
+        "{c:?}"
+    );
+}
+
+#[test]
 fn a_mosfet_of_three_nodes() {
     // `nmos3`/`pmos3` have no body pin: the card has three nodes, the
     // card of a power MOSFET (`vdmos`).

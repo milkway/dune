@@ -1533,7 +1533,7 @@ fn draw_deck_gives_a_figure_that_extracts_to_the_deck() {
 
 #[test]
 fn draw_deck_names_the_cards_it_cannot_draw() {
-    let err = draw_deck_json("t\nB1 a 0 V=v(a)\nR1 a 0 1k\n.end\n", None).unwrap_err();
+    let err = draw_deck_json("t\nU1 a 0 V=v(a)\nR1 a 0 1k\n.end\n", None).unwrap_err();
     assert_eq!(err.kind, "draw");
     assert_eq!(err.diagnostics.len(), 1);
     assert_eq!(err.diagnostics[0].line, Some(2));

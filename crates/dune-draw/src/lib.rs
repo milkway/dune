@@ -31,8 +31,8 @@
 //! connected to what stays the deck's, and [`verify`] holds as ever.
 //!
 //! What a figure can hold is what the extractor reads: the elements
-//! `R C L V I D Q M J Z S W X T O E F G H K`. A deck with another
-//! element (`B`, `U`, …), or a form the prelude has no macro for, is
+//! `R C L V I D Q M J Z S W X T O E F G H B K`. A deck with another
+//! element (`U`, `Y`, …), or a form the prelude has no macro for, is
 //! refused with the list of what stands in the way ([`DrawError`]).
 
 #![forbid(unsafe_code)]
@@ -395,7 +395,7 @@ impl Builder {
         };
 
         match letter {
-            'R' | 'C' | 'L' | 'D' | 'V' | 'I' | 'F' | 'H' | 'W' => {
+            'R' | 'C' | 'L' | 'D' | 'V' | 'I' | 'F' | 'H' | 'W' | 'B' => {
                 let n = nodes(self, 2)?;
                 let value = value_of(self, 3)?;
                 let lower = value.to_ascii_lowercase();
@@ -413,6 +413,8 @@ impl Builder {
                     'I' => "isource",
                     'F' => "cccs",
                     'H' => "ccvs",
+                    'B' if lower.trim_start().starts_with('i') => "bisource",
+                    'B' => "bvsource",
                     _ => "cswitch",
                 };
                 let disp = if letter == 'W' {
@@ -811,7 +813,7 @@ impl Builder {
                     line,
                     format!(
                         "{name}: a figure has no element for the letter {letter} \
-                         (it draws R C L V I D Q M J Z S W X T O E F G H K)"
+                         (it draws R C L V I D Q M J Z S W X T O E F G H B K)"
                     ),
                 );
                 None
@@ -1399,7 +1401,7 @@ mod tests {
 
     #[test]
     fn what_cannot_be_drawn_is_listed() {
-        let e = draw("t\nB1 a 0 V=v(b)\nR.x a 0 1\n.end\n", &grid()).unwrap_err();
+        let e = draw("t\nU1 a 0 V=v(b)\nR.x a 0 1\n.end\n", &grid()).unwrap_err();
         assert_eq!(e.messages.len(), 2);
         assert_eq!(e.messages[0].line, 2);
     }

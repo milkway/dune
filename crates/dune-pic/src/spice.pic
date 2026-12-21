@@ -24,6 +24,8 @@
 #   vccs (G)
 #   cccs (F),      P N        (value `Vname gain`)
 #   ccvs (H)
+#   bvsource,      P N        (value `V=expression` / `I=expression`)
+#   bisource (B)
 #   coupling (K)   none       (`K1: coupling(L1, L2, k)`)
 #   npn/pnp (Q)    C B E
 #   npn4/pnp4 (Q)  C B E S    (S = substrate)
@@ -219,6 +221,11 @@ define vccs { [ __dn_dep4($1,$2,$3,$4,$5,1,$6) ] with .P at $1 }
 # named in the value exactly as the card wants it.
 define cccs { [ __dn_val($1,$2,0.32,$3,$4); isource_ctrl($1,$2);   __dn_pn($1,$2) ] with .P at $1 }
 define ccvs { [ __dn_val($1,$2,0.32,$3,$4); vsource_ctrl($2,$1);   __dn_pn($1,$2) ] with .P at $1 }
+# bvsource(P, N, V=expression) / bisource(P, N, I=expression): the
+# behavioural source (B card), drawn as the controlled voltage or
+# current source it is; the expression is the value, as written.
+define bvsource { [ __dn_val($1,$2,0.32,$3,$4); vsource_ctrl($2,$1); __dn_pn($1,$2) ] with .P at $1 }
+define bisource { [ __dn_val($1,$2,0.32,$3,$4); isource_ctrl($1,$2); __dn_pn($1,$2) ] with .P at $1 }
 
 # --- mutual inductance (K) -----------------------------------------------------
 # K1: coupling(L1, L2, k): no pins; the arguments are the two inductor

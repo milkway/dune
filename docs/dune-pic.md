@@ -20,7 +20,7 @@ dobradas no `Drawing.passthrough` e argumentos crus em
    rpic (std `circuits: true`; `copy` negado). Exige `spice = 1` nos
    `vars`.
 3. Colhe blocos rotulados (label = refdes; 1ª letra = cartão, só
-   R C L V I D Q M J Z S W X T O E F G H K — o K não tem pinos, só o
+   R C L V I D Q M J Z S W X T O E F G H B K — o K não tem pinos, só o
    marcador `Mutual`), marcadores de pino invisíveis, blocos
    `ground()` (nó 0), **places nomeados** (`Vout: (2.5,1.5)` —
    D-0004 §3 como desenhado; `Drawing.places`, só os da fonte do
@@ -89,7 +89,8 @@ dobradas no `Drawing.passthrough` e argumentos crus em
 - Labels pic exigem maiúscula (por isso não há `R1.a`);
   `Gnd`/`At` são reservados pelo prelude.
 - Macros do prelude: resistor, capacitor, inductor, diode, vsource,
-  acsource, battery, isource, vcvs, vccs, cccs, ccvs, coupling,
+  acsource, battery, isource, vcvs, vccs, cccs, ccvs, bvsource,
+  bisource, coupling,
   switch, cswitch, npn, pnp, npn4, pnp4, nmos, pmos, nmos4, pmos4,
   nmos3, pmos3,
   njfet, pjfet, nmes, pmes, opamp, subckt1…subckt7, tline, ltraline,

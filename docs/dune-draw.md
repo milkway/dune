@@ -23,12 +23,12 @@ figura que não passa é defeito do `dune draw`; `--no-verify` grava assim
 mesmo, para olhar.
 
 O teste `crates/dune-draw/tests/corpus.rs` faz isso com todas as
-netlists de `corpus/`: das 294, 271 são desenhadas e conferidas, 21 são
+netlists de `corpus/`: das 294, 277 são desenhadas e conferidas, 15 são
 recusadas (próxima seção) e 2 o próprio dune não lê.
 
 ## O que é desenhado
 
-Os elementos que o extrator lê: `R C L V I D Q M J Z S W X T O E F G H
+Os elementos que o extrator lê: `R C L V I D Q M J Z S W X T O E F G H B
 K`. Cada um é uma chamada de macro do prelúdio, rotulada com o nome do
 elemento; o valor é o texto do cartão, como foi escrito.
 
@@ -37,6 +37,7 @@ elemento; o valor é o texto do cartão, como foi escrito.
 | `R` `C` `L` `D` | `resistor` `capacitor` `inductor` `diode` |
 | `V` | `vsource`, ou `acsource` quando o valor tem `AC` ou `SIN(` |
 | `I` | `isource` |
+| `B` | `bvsource` (`V=expressão`) ou `bisource` (`I=expressão`); os nós citados na expressão acompanham os nomes da figura |
 | `E` `G` | `vcvs` `vccs` (quatro nós) |
 | `F` `H` | `cccs` `ccvs` |
 | `S` `W` | `switch` `cswitch` |
@@ -49,7 +50,7 @@ elemento; o valor é o texto do cartão, como foi escrito.
 
 Uma netlist é recusada, com a lista dos cartões que impedem, quando tem:
 
-- elemento de outra letra (`B`, `U`, `Y`, `P`, …);
+- elemento de outra letra (`U`, `Y`, `P`, …);
 - instância de subcircuito de mais de sete pinos;
 - elemento dentro de um bloco `.if` (a figura desenha todos os
   elementos que tem);
@@ -124,7 +125,7 @@ A posição dos pinos de um símbolo é assunto do prelúdio, então os
 elementos são primeiro desenhados sozinhos e medidos
 (`dune_pic::extract`), e a figura pronta é lida de volta antes de ser
 devolvida: se um fio encostou onde não devia, ou se há mais de 60
-elementos, não há layout com fios e sai a grade. No corpus, as 271
+elementos, não há layout com fios e sai a grade. No corpus, as 277
 figuras saem com fios.
 
 `--layout grid`: cada elemento na sua célula de uma grade, na ordem da

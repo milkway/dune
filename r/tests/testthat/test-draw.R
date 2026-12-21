@@ -29,7 +29,7 @@ test_that("layouts and arguments are checked", {
 
 test_that("cards a figure cannot carry are named", {
   err <- expect_error(
-    spice_draw(c("t", "B1 a 0 V=1", "R1 a 0 1k", ".end")),
+    spice_draw(c("t", "U1 a 0 V=1", "R1 a 0 1k", ".end")),
     class = "spice_error_draw"
   )
   expect_s3_class(err, "spice_error")
