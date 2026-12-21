@@ -41,6 +41,7 @@ impl std::error::Error for VerifyError {}
 struct Loader<'a> {
     name: &'a str,
     subckts: Option<&'a str>,
+    files: &'a mut dyn IncludeLoader,
 }
 
 impl IncludeLoader for Loader<'_> {
@@ -50,7 +51,7 @@ impl IncludeLoader for Loader<'_> {
         {
             return Ok(text.to_string());
         }
-        match FsLoader.load(path, limit) {
+        match self.files.load(path, limit) {
             Err(_)
                 if path.file_name().is_some_and(|n| n == "libspice.sub")
                     && dune_pic::LIBSPICE_SUB.len() as u64 <= limit =>
@@ -148,7 +149,19 @@ pub fn verify(
     drawn: &Drawn,
     opts: &Options,
 ) -> Result<(), VerifyError> {
-    let a = parse(deck_path, deck, &mut FsLoader).map_err(VerifyError::Deck)?;
+    verify_with(deck, deck_path, drawn, opts, &mut FsLoader)
+}
+
+/// [`verify`] where there are no files: `files` answers for what the
+/// deck includes.
+pub fn verify_with(
+    deck: &str,
+    deck_path: &Path,
+    drawn: &Drawn,
+    opts: &Options,
+    files: &mut dyn IncludeLoader,
+) -> Result<(), VerifyError> {
+    let a = parse(deck_path, deck, files).map_err(VerifyError::Deck)?;
 
     let ex = dune_pic::extract(&drawn.pic, &dune_pic::ExtractOptions::default())
         .map_err(|e| VerifyError::Extract(e.to_string()))?;
@@ -164,6 +177,7 @@ pub fn verify(
     let mut loader = Loader {
         name: &opts.subckt_file,
         subckts: drawn.subckts.as_deref(),
+        files,
     };
     let b = parse(deck_path, &ex.netlist, &mut loader).map_err(VerifyError::Extracted)?;
 

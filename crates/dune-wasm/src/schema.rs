@@ -1062,3 +1062,63 @@ impl PlotJson {
         }
     }
 }
+
+/// Options of `draw_deck`. Every field is optional; unknown keys are an
+/// error.
+///
+/// * `layout` — `"auto"` (default: wired when it can be made), `"wired"`
+///   or `"grid"`;
+/// * `columns` — with the grid, elements per row;
+/// * `subcktFile` — the name the figure gives, in its `.include` card,
+///   to the file of the deck's subcircuit definitions (default
+///   `subckts.sub`);
+/// * `includes` — the files the deck includes, by the name it gives
+///   them (as in `simulate`);
+/// * `verify` — read the figure back and compare it with the deck
+///   (default `true`); a figure that differs is an error of kind `draw`.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct DrawOptionsJson {
+    pub layout: Option<String>,
+    pub columns: Option<usize>,
+    #[serde(rename = "subcktFile")]
+    pub subckt_file: Option<String>,
+    pub includes: BTreeMap<String, String>,
+    pub verify: bool,
+}
+
+impl Default for DrawOptionsJson {
+    fn default() -> Self {
+        DrawOptionsJson {
+            layout: None,
+            columns: None,
+            subckt_file: None,
+            includes: BTreeMap::new(),
+            verify: true,
+        }
+    }
+}
+
+/// A deck drawn as a figure (`draw_deck`).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct DrawJson {
+    /// The figure: pic source marked `spice = 1`, `.PS` … `.PE`.
+    pub pic: String,
+    /// The layout it has: `"wired"` or `"grid"`.
+    pub layout: String,
+    /// The deck's `.subckt` definitions, which the figure reads with
+    /// `.include` under the name `subcktFile`: give this text under
+    /// that name among the `includes` of `extract_pic`/`simulate_pic`.
+    pub subckts: Option<String>,
+    #[serde(rename = "subcktFile")]
+    pub subckt_file: String,
+    /// What the drawing leaves out or assumes; `line` is the card's
+    /// line in the deck.
+    pub warnings: Vec<DrawMessageJson>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct DrawMessageJson {
+    pub line: u32,
+    pub text: String,
+}

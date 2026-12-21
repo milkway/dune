@@ -42,7 +42,7 @@ use std::fmt;
 
 use crate::cards::{Card, Tok, is_dot, tokens};
 
-pub use crate::verify::{VerifyError, verify};
+pub use crate::verify::{VerifyError, verify, verify_with};
 
 /// How the elements are laid out.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]

@@ -17,6 +17,55 @@ export function hasMath(): boolean;
 /** Run a SPICE3 deck. Throws a {@link SimError}. */
 export function simulate(netlist: string, opts?: SimOptions | null): Rawfile;
 
+export interface DrawOptions {
+  /**
+   * `wired`: every node a wire, ground below and supplies on top. `grid`:
+   * one element per cell, every pin ending in the name of its node. `auto`
+   * (default): wired when it can be made, else grid.
+   */
+  layout?: 'auto' | 'wired' | 'grid';
+  /** With the grid: elements per row. */
+  columns?: number | null;
+  /**
+   * The name the figure gives, in its `.include` card, to the file of the
+   * deck's subcircuit definitions; default `subckts.sub`.
+   */
+  subcktFile?: string | null;
+  /** The files the deck includes, by the name it gives them. */
+  includes?: Record<string, string>;
+  /**
+   * Read the figure back and compare it with the deck (default `true`); a
+   * figure that differs throws kind `draw`.
+   */
+  verify?: boolean;
+}
+
+export interface DrawnDeck {
+  /** The figure: pic source marked `spice = 1`, `.PS` … `.PE`. */
+  pic: string;
+  /** The layout the figure has. */
+  layout: 'wired' | 'grid';
+  /**
+   * The deck's `.subckt` definitions, or `null` when it has none. The
+   * figure reads them with `.include <subcktFile>`: give this text under
+   * that name among the `includes` of `simulatePic`.
+   */
+  subckts: string | null;
+  subcktFile: string;
+  /** What the drawing leaves out or assumes; `line` is the card's line in the deck. */
+  warnings: { line: number; text: string }[];
+}
+
+/**
+ * Draw a SPICE deck as a pic figure that {@link extractPic} reads back as
+ * the same circuit: same elements, values, nodes (numeric names gain an
+ * `N`), models and cards. Throws a {@link SimError} of kind `draw` when the
+ * deck cannot be drawn — its `diagnostics` name each card that stands in
+ * the way (a `B` source, a MOSFET of three nodes, a value pic cannot
+ * carry).
+ */
+export function drawDeck(deck: string, opts?: DrawOptions | null): DrawnDeck;
+
 /**
  * Extract the SPICE deck of an rpic figure marked `spice = 1`. Extraction
  * diagnostics (errors included) are in the result; throws a {@link SimError}
@@ -509,7 +558,16 @@ export interface SimError extends Error {
    * (the history is in `iterations`, `residuals` and `period`); every other
    * engine failure is `analysis`.
    */
-  kind: 'options' | 'parse' | 'elaborate' | 'analysis' | 'pss' | 'pic' | 'alter' | 'internal';
+  kind:
+    | 'options'
+    | 'parse'
+    | 'elaborate'
+    | 'analysis'
+    | 'pss'
+    | 'pic'
+    | 'draw'
+    | 'alter'
+    | 'internal';
   diagnostics: Diagnostic[];
   /** `simulatePic` failures after extraction: the extraction, netlist included. */
   pic?: PicExtraction;

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   Session,
+  drawDeck,
   extractPic,
   prelude,
   libspiceM4,
@@ -109,6 +110,26 @@ for (const n of ex.map.nets.flatMap((x) => x.shapes)) assert.ok(svg.includes(`id
 assert.match(renderPic('.PS\nR1: resistor((0,0),(1,0),1k)\n.PE\n'), /<svg/, 'unmarked figures render');
 assert.throws(() => renderPic('.PS\nline from (0,0) to\n.PE\n'), (e) => e.kind === 'pic' && e.diagnostics[0].kind === 'compile');
 assert.throws(() => renderPic(rc, { snap: 1 }), (e) => e.kind === 'options');
+// drawDeck: a deck becomes a figure that simulates as the deck does.
+{
+  const deck = 'rc\nV1 in 0 DC 5\nR1 in out 1k\nC1 out 0 1u\n.op\n.end\n';
+  const drawn = drawDeck(deck);
+  assert.equal(drawn.layout, 'wired', 'drawDeck: wired by default');
+  assert.equal(drawn.subckts, null);
+  assert.match(drawn.pic, /R1: resistor\(/, 'drawDeck: the resistor is in the figure');
+  assert.match(renderPic(drawn.pic), /<svg/, 'drawDeck: the figure renders');
+  assert.equal(extractPic(drawn.pic).diagnostics.length, 0, 'drawDeck: the figure extracts clean');
+  assert.equal(drawDeck(deck, { layout: 'grid' }).layout, 'grid');
+  const sub = drawDeck('t\n.subckt half a b\nR1 a b 1k\n.ends\nV1 1 0 2\nX1 1 2 half\nR2 2 0 1k\n.op\n.end\n');
+  assert.match(sub.subckts, /\.subckt half/, 'drawDeck: subcircuits come apart');
+  assert.ok(simulatePic(sub.pic, { includes: { [sub.subcktFile]: sub.subckts } }), 'and the figure runs with them');
+  assert.throws(
+    () => drawDeck('t\nB1 a 0 V=1\nR1 a 0 1k\n.end\n'),
+    (e) => e.kind === 'draw' && e.diagnostics.length === 1 && e.diagnostics[0].line === 2,
+    'drawDeck: a card a figure cannot carry is named',
+  );
+}
+
 assert.equal(typeof prelude(), 'string', 'prelude() still exported');
 assert.match(libspiceM4(), /define\(`spice_elem'/, 'libspiceM4() is the m4 library');
 assert.equal(

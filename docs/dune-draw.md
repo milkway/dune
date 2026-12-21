@@ -136,6 +136,20 @@ let drawn = dune_draw::draw(deck_text, &opts)?;      // Drawn { pic, layout, sub
 dune_draw::verify(deck_text, deck_path, &drawn, &opts)?;
 ```
 
+`verify_with` é o `verify` para onde não há arquivos: quem chama
+responde pelos `.include` da netlist.
+
+## No navegador
+
+O pacote `@strategicprojects/dune-sim` tem `drawDeck(deck, opts?)`, que
+devolve `{ pic, layout, subckts, subcktFile, warnings }` já conferido
+(`verify: false` desliga). As opções são `layout` (`auto`, `wired`,
+`grid`), `columns`, `subcktFile` e `includes` (os arquivos que a netlist
+inclui, pelo nome). Netlist que não dá para desenhar lança erro de tipo
+`draw`, com um diagnóstico por cartão. A figura vai direto para
+`renderPic`, `extractPic` e `simulatePic`; com subcircuitos, o texto de
+`subckts` entra nos `includes` com o nome `subcktFile`.
+
 ## Entrada hostil
 
 `draw` não entra em pânico com texto qualquer: um cartão que ele não

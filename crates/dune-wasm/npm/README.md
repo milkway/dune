@@ -99,6 +99,15 @@ await ready(wasmUrl);
   Phases are in degrees; `thd` is in percent and repeated on each row of a
   vector; `error` is present only on failure (a vector without a table is
   one row of `null`s). A `Session` re-evaluates them on every `run()`.
+- `drawDeck(deck, { layout?, columns?, subcktFile?, includes?, verify? })` →
+  `{ pic, layout, subckts, subcktFile, warnings }`: the deck written as a
+  pic figure marked `spice = 1`, which `extractPic` reads back as the same
+  circuit (it is read back before it is returned). `layout` is `wired`
+  (nodes as wires, ground below, supplies on top), `grid` (one element per
+  cell, pins ending in node names) or `auto`. A deck with subcircuits
+  gives their definitions in `subckts`, for the `includes` of `simulatePic`
+  under the name `subcktFile`. Throws kind `draw`, with one diagnostic per
+  card, for what a figure cannot carry.
 - `extractPic(src, { snap?, synclines?, origin?, texlabels? })` → `{ netlist, diagnostics, map }`. `map`
   relates netlist names to the shapes (`<g id="sN">`) of the figure as
   rpic compiles it with the dune prelude: `elements[{ refdes, shapes:

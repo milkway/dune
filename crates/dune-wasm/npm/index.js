@@ -120,6 +120,16 @@ export function libspiceSub() {
   return wasm.libspice_sub();
 }
 
+/**
+ * Draw a SPICE deck as a pic figure marked `spice = 1`, which `extractPic`
+ * reads back as the same circuit: `{ pic, layout, subckts, subcktFile,
+ * warnings }`.
+ */
+export function drawDeck(deck, opts) {
+  ensure();
+  return wasm.draw_deck(deck, opts);
+}
+
 /** Extract the deck of a `spice = 1` pic figure: `{ netlist, diagnostics, map }`. */
 export function extractPic(src, opts) {
   ensure();

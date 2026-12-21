@@ -1513,3 +1513,41 @@ fn m4_output_errors_name_the_line_of_the_figure() {
             .unwrap();
     assert!(pic.map.elements.iter().all(|e| e.value.is_none()));
 }
+
+const DRAW_RC: &str = "rc\nV1 in 0 DC 5\nR1 in out 1k\nC1 out 0 1u\n.tran 10u 5m\n.end\n";
+
+#[test]
+fn draw_deck_gives_a_figure_that_extracts_to_the_deck() {
+    let out: DrawJson = serde_json::from_str(&draw_deck_json(DRAW_RC, None).unwrap()).unwrap();
+    assert_eq!(out.layout, "wired");
+    assert_eq!(out.subckts, None);
+    let pic: PicJson = serde_json::from_str(&extract_pic_json(&out.pic, None).unwrap()).unwrap();
+    assert!(pic.netlist.contains("R1 "), "{}", pic.netlist);
+    assert!(pic.netlist.contains(".tran 10u 5m"), "{}", pic.netlist);
+
+    let grid: DrawJson =
+        serde_json::from_str(&draw_deck_json(DRAW_RC, Some(r#"{"layout":"grid"}"#)).unwrap())
+            .unwrap();
+    assert_eq!(grid.layout, "grid");
+}
+
+#[test]
+fn draw_deck_names_the_cards_it_cannot_draw() {
+    let err = draw_deck_json("t\nB1 a 0 V=v(a)\nR1 a 0 1k\n.end\n", None).unwrap_err();
+    assert_eq!(err.kind, "draw");
+    assert_eq!(err.diagnostics.len(), 1);
+    assert_eq!(err.diagnostics[0].line, Some(2));
+
+    let err = draw_deck_json(DRAW_RC, Some(r#"{"layout":"round"}"#)).unwrap_err();
+    assert_eq!(err.kind, "options");
+}
+
+#[test]
+fn draw_deck_reads_an_included_file_from_the_options() {
+    let deck = "t\n.include m.lib\nV1 a 0 1\nD1 a 0 dm\n.op\n.end\n";
+    let err = draw_deck_json(deck, None).unwrap_err();
+    assert_eq!(err.kind, "draw", "{err:?}");
+    let opts = r#"{"includes":{"m.lib":".model dm d\n"}}"#;
+    let out: DrawJson = serde_json::from_str(&draw_deck_json(deck, Some(opts)).unwrap()).unwrap();
+    assert!(out.pic.contains(".include m.lib"), "{}", out.pic);
+}
