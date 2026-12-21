@@ -1,7 +1,8 @@
 # Changelog — spice3 (Python)
 
-## Unreleased
+## 0.11.0
 
+- Built on dune 0.11.0.
 - **`spice.pic.draw`: a deck written as a figure.** The way back from
   `spice.pic.extract`: the deck's elements, values, nodes, models and
   cards as a pic figure marked `spice = 1`, in a layout with wires
