@@ -137,6 +137,33 @@ células conhecidas (par diferencial, espelho, ponte), dicas na
 netlist para fixar o que o layout escolheu, e as interfaces (WebAssembly
 para o Studio, Python, R).
 
+## Dicas na netlist
+
+O layout é escolhido sozinho; quando a escolha não serve, um comentário
+`*pic: …` na netlist fixa uma parte dela. Para o SPICE é um comentário
+qualquer: o deck continua o mesmo em todo simulador.
+
+| Dica | O que fixa |
+| --- | --- |
+| `*pic: layout wired` ou `grid` | o layout (o que quem chama pede, `--layout`, vem antes) |
+| `*pic: order V1 R1 Q1` | as primeiras colunas, da esquerda para a direita; os outros elementos vêm depois, onde a busca os puser |
+| `*pic: level out 2` | o nível do nó (1 é a primeira linha acima do terra) |
+| `*pic: supply vcc` | o nó vai acima de tudo, como alimentação |
+| `*pic: pose R1 up`, `down` ou `flat` | como fica um elemento de dois terminais: em pé com o primeiro nó em cima, em pé com ele embaixo, ou deitado |
+
+```spice
+astable
+*pic: order v1 r1 d3 q3 c1 r4 r3 c2 q4 d4 r2
+v1 rail 0 dc 5
+…
+```
+
+Maiúsculas e minúsculas não contam. Uma dica que não se entende, ou que
+nomeia um elemento ou nó que o deck não tem, vira aviso e não muda nada.
+A conferência vale do mesmo jeito: uma dica muda onde as coisas ficam,
+nunca o que está ligado a quê; se com as dicas a figura com fios não
+sai, o aviso diz por quê e sai a grade.
+
 ## Biblioteca
 
 ```rust

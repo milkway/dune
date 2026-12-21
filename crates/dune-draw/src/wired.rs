@@ -82,9 +82,42 @@ fn around(shape: Shape) -> Dir {
     }
 }
 
+/// How a hint makes a two-terminal element stand.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Stand {
+    /// Upright, first node on top.
+    Up,
+    /// Upright, first node below.
+    Down,
+    /// Lying.
+    Flat,
+}
+
+/// What the deck's `*pic:` comments fix of the layout.
+#[derive(Debug, Default)]
+pub(crate) struct Hints {
+    /// Elements (indices) of the first columns, left to right.
+    pub order: Vec<usize>,
+    /// Node (lower case) -> its level.
+    pub level: HashMap<String, usize>,
+    /// Nodes (lower case) that go on top, as supplies.
+    pub supply: Vec<String>,
+    /// Element (index) -> how it stands.
+    pub pose: HashMap<usize, Stand>,
+}
+
+impl Hints {
+    pub fn is_empty(&self) -> bool {
+        self.order.is_empty()
+            && self.level.is_empty()
+            && self.supply.is_empty()
+            && self.pose.is_empty()
+    }
+}
+
 /// Level of every node (lower-case name), ground included, and the
 /// supplies among them.
-fn levels(elems: &[Elem]) -> (HashMap<String, usize>, Vec<String>) {
+fn levels(elems: &[Elem], hints: &Hints) -> (HashMap<String, usize>, Vec<String>) {
     let mut count: HashMap<String, usize> = HashMap::new();
     for e in elems {
         for p in &e.pins {
@@ -124,6 +157,11 @@ fn levels(elems: &[Elem]) -> (HashMap<String, usize>, Vec<String>) {
             }
         }
     }
+    for k in &hints.supply {
+        if !supply.contains(k) {
+            supply.push(k.clone());
+        }
+    }
     let mut next: HashMap<String, Vec<String>> = HashMap::new();
     for e in elems {
         for (a, b) in links(e) {
@@ -149,6 +187,11 @@ fn levels(elems: &[Elem]) -> (HashMap<String, usize>, Vec<String>) {
             level.entry(k.clone()).or_insert(1);
         }
     }
+    for (k, l) in &hints.level {
+        if !supply.contains(k) {
+            level.insert(k.clone(), *l);
+        }
+    }
     // A node between two two-terminal elements, and nothing else, is
     // the middle of a series: it is no higher than its two ends, so the
     // series lies in a line and does not arch.
@@ -163,7 +206,12 @@ fn levels(elems: &[Elem]) -> (HashMap<String, usize>, Vec<String>) {
     loop {
         let mut changed = false;
         for (n, ends) in &far {
-            if count[n] != 2 || ends.len() != 2 || supply.contains(n) || n == "0" {
+            if count[n] != 2
+                || ends.len() != 2
+                || supply.contains(n)
+                || n == "0"
+                || hints.level.contains_key(n)
+            {
                 continue;
             }
             let low = ends
@@ -258,14 +306,14 @@ struct Placed {
     cy: f64,
 }
 
-pub(crate) fn body(elems: &[Elem], nets: &Nets) -> Result<String, String> {
+pub(crate) fn body(elems: &[Elem], nets: &Nets, hints: &Hints) -> Result<String, String> {
     if elems.is_empty() {
         return Ok(String::new());
     }
     if elems.len() > MAX_ELEMENTS {
         return Err(format!("more than {MAX_ELEMENTS} elements"));
     }
-    let (level, supply) = levels(elems);
+    let (level, supply) = levels(elems, hints);
     let lv = |node: &str| level[&key(node)];
     let mut count: HashMap<String, usize> = HashMap::new();
     for e in elems {
@@ -308,18 +356,23 @@ pub(crate) fn body(elems: &[Elem], nets: &Nets) -> Result<String, String> {
                     .map(|k| lv(&e.pins[k].node))
                     .min()
                     .unwrap_or(0);
-                let pose = if e.shape == Shape::TwoTerm {
+                let lying = || match (side(i, &e.pins[0].node), side(i, &e.pins[1].node)) {
+                    (Some(a), Some(b)) if a > b => Pose::FlatRev,
+                    _ => Pose::Flat,
+                };
+                let pose = if let Some(stand) = hints.pose.get(&i) {
+                    match stand {
+                        Stand::Up => Pose::Up,
+                        Stand::Down => Pose::Down,
+                        Stand::Flat => lying(),
+                    }
+                } else if e.shape == Shape::TwoTerm {
                     let (a, b) = (lv(&e.pins[0].node), lv(&e.pins[1].node));
                     match a.cmp(&b) {
                         std::cmp::Ordering::Greater => Pose::Up,
                         std::cmp::Ordering::Less => Pose::Down,
                         std::cmp::Ordering::Equal if a == 0 => Pose::Up,
-                        std::cmp::Ordering::Equal => {
-                            match (side(i, &e.pins[0].node), side(i, &e.pins[1].node)) {
-                                (Some(a), Some(b)) if a > b => Pose::FlatRev,
-                                _ => Pose::Flat,
-                            }
-                        }
+                        std::cmp::Ordering::Equal => lying(),
                     }
                 } else if e.shape == Shape::Dep4 && lv(&e.pins[0].node) < lv(&e.pins[1].node) {
                     // A controlled source with its first node below.
@@ -562,14 +615,21 @@ pub(crate) fn body(elems: &[Elem], nets: &Nets) -> Result<String, String> {
     // The columns as the circuit is walked, then one element at a time
     // moved wherever fewer wires cross or, with as many, less wire is
     // drawn. The first column stays.
-    let base = columns(elems, &supply);
+    // The columns a hint names come first, as written, and stay.
+    let mut base = hints.order.clone();
+    base.extend(
+        columns(elems, &supply)
+            .into_iter()
+            .filter(|i| !hints.order.contains(i)),
+    );
+    let fixed = hints.order.len().max(1);
     let first = plan(&base);
     let (mut order, mut best) = (base.clone(), plan(&base));
     let mut budget = SEARCH;
     'search: loop {
         let mut improved = false;
-        for i in 1..order.len() {
-            for j in 1..order.len() {
+        for i in fixed..order.len() {
+            for j in fixed..order.len() {
                 if i == j {
                     continue;
                 }

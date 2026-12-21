@@ -25,6 +25,11 @@
 //! for places that share a label. The grid can always be drawn, and is
 //! what [`Layout::Auto`] falls back on.
 //!
+//! A `*pic: …` comment in the deck fixes part of the layout: `layout
+//! wired|grid`, `order V1 R1 …` (the first columns), `level NODE N`,
+//! `supply NODE`, `pose R1 up|down|flat`. A hint moves things; what is
+//! connected to what stays the deck's, and [`verify`] holds as ever.
+//!
 //! What a figure can hold is what the extractor reads: the elements
 //! `R C L V I D Q M J Z S W X T O E F G H K`. A deck with another
 //! element (`B`, `U`, …), or a form the prelude has no macro for, is
@@ -1057,11 +1062,83 @@ pub fn draw(deck: &str, opts: &Options) -> Result<Drawn, DrawError> {
         labels: &labels,
         renames: &renames,
     };
-    let (body, layout) = match opts.layout {
+    // The deck's own word on the layout: `*pic: …` comments.
+    let mut hints = wired::Hints::default();
+    let mut hinted = None;
+    for h in &read.hints {
+        let words: Vec<&str> = h.text.split_whitespace().collect();
+        let head = words.first().map(|w| w.to_ascii_lowercase());
+        let elem = |w: &str| elems.iter().position(|e| e.label.eq_ignore_ascii_case(w));
+        let node = |w: &str| {
+            (!is_ground(w) && all_nodes.iter().any(|n| n.eq_ignore_ascii_case(w)))
+                .then(|| w.to_ascii_lowercase())
+        };
+        match (head.as_deref(), &words[words.len().min(1)..]) {
+            (Some("layout"), [l]) => match l.to_ascii_lowercase().as_str() {
+                "wired" => hinted = Some(Layout::Wired),
+                "grid" => hinted = Some(Layout::Grid),
+                _ => b.warn(h.line, format!("`*pic: layout {l}`: wired or grid")),
+            },
+            (Some("order"), names) if !names.is_empty() => {
+                for name in names {
+                    match elem(name) {
+                        Some(i) if !hints.order.contains(&i) => hints.order.push(i),
+                        Some(_) => {}
+                        None => b.warn(h.line, format!("`*pic: order`: no element {name}")),
+                    }
+                }
+            }
+            (Some("level"), [n, l]) => match (node(n), l.parse::<usize>()) {
+                (Some(k), Ok(l)) if (1..=99).contains(&l) => {
+                    hints.level.insert(k, l);
+                }
+                (None, _) => b.warn(h.line, format!("`*pic: level`: no node {n}")),
+                _ => b.warn(h.line, format!("`*pic: level {n} {l}`: a level from 1 up")),
+            },
+            (Some("supply"), [n]) => match node(n) {
+                Some(k) => hints.supply.push(k),
+                None => b.warn(h.line, format!("`*pic: supply`: no node {n}")),
+            },
+            (Some("pose"), [name, p]) => {
+                let stand = match p.to_ascii_lowercase().as_str() {
+                    "up" => Some(wired::Stand::Up),
+                    "down" => Some(wired::Stand::Down),
+                    "flat" => Some(wired::Stand::Flat),
+                    _ => None,
+                };
+                match (elem(name), stand) {
+                    (Some(i), Some(stand)) if elems[i].shape == Shape::TwoTerm => {
+                        hints.pose.insert(i, stand);
+                    }
+                    (Some(_), Some(_)) => b.warn(
+                        h.line,
+                        format!("`*pic: pose`: {name} is not a two-terminal element"),
+                    ),
+                    (None, _) => b.warn(h.line, format!("`*pic: pose`: no element {name}")),
+                    (_, None) => {
+                        b.warn(h.line, format!("`*pic: pose {name} {p}`: up, down or flat"))
+                    }
+                }
+            }
+            _ => b.warn(
+                h.line,
+                format!(
+                    "`*pic: {}` is not a hint (layout, order, level, supply, pose)",
+                    h.text
+                ),
+            ),
+        }
+    }
+    // What the caller asks for comes before what the deck says.
+    let want = match opts.layout {
+        Layout::Auto => hinted.unwrap_or(Layout::Auto),
+        asked => asked,
+    };
+    let (body, layout) = match want {
         Layout::Grid => (grid::body(&elems, &net, opts.columns), Layout::Grid),
-        Layout::Wired | Layout::Auto => match wired::body(&elems, &net) {
+        Layout::Wired | Layout::Auto => match wired::body(&elems, &net, &hints) {
             Ok(body) => (body, Layout::Wired),
-            Err(why) if opts.layout == Layout::Wired => {
+            Err(why) if want == Layout::Wired || !hints.is_empty() => {
                 b.warn(0, format!("no wired layout ({why}); drawn on the grid"));
                 (grid::body(&elems, &net, opts.columns), Layout::Grid)
             }
@@ -1163,6 +1240,60 @@ mod tests {
         assert!(!d.pic.contains("line from Rload."), "{}", d.pic);
         // The same deck, the same figure.
         assert_eq!(d.pic, draw(deck, &Options::default()).unwrap().pic);
+    }
+
+    const DIVIDER: &str =
+        "divider\nV1 in 0 DC 5\nR1 in out 1k\nR2 out 0 2k\nC1 out 0 1n\n.op\n.end\n";
+
+    #[test]
+    fn a_pic_comment_in_the_deck_fixes_the_layout() {
+        let plain = draw(DIVIDER, &Options::default()).unwrap();
+        assert_eq!(plain.layout, Layout::Wired);
+        // R1 lies between `in` and `out`, and R2 comes before C1.
+        let [a, b] = ends(&plain.pic, "R1");
+        assert_eq!(a.1, b.1);
+        assert!(ends(&plain.pic, "R2")[0].0 < ends(&plain.pic, "C1")[0].0);
+
+        let with = |hint: &str| {
+            let deck = DIVIDER.replacen('\n', &format!("\n*pic: {hint}\n"), 1);
+            let d = draw(&deck, &Options::default()).unwrap();
+            crate::verify(
+                &deck,
+                std::path::Path::new("d.cir"),
+                &d,
+                &Options::default(),
+            )
+            .unwrap();
+            d
+        };
+        let d = with("order V1 C1");
+        assert!(d.warnings.is_empty(), "{:?}", d.warnings);
+        assert!(ends(&d.pic, "C1")[0].0 < ends(&d.pic, "R2")[0].0);
+
+        let d = with("pose R1 up");
+        let [a, b] = ends(&d.pic, "R1");
+        assert!(a.0 == b.0 && a.1 > b.1, "{}", d.pic);
+
+        let d = with("level out 2");
+        assert_eq!(d.layout, Layout::Wired);
+        assert_ne!(d.pic, plain.pic);
+        let [a, b] = ends(&d.pic, "R1");
+        assert_eq!(a.0, b.0, "{}", d.pic);
+
+        assert_eq!(with("layout grid").layout, Layout::Grid);
+        // What the caller asks for wins.
+        let deck = DIVIDER.replacen('\n', "\n*pic: layout grid\n", 1);
+        let wired = Options {
+            layout: Layout::Wired,
+            ..Options::default()
+        };
+        assert_eq!(draw(&deck, &wired).unwrap().layout, Layout::Wired);
+
+        // A hint that names nothing is told, and changes nothing.
+        let d = with("order R9");
+        assert_eq!(d.warnings.len(), 1);
+        assert_eq!(d.pic, plain.pic);
+        assert_eq!(with("sideways").warnings.len(), 1);
     }
 
     #[test]

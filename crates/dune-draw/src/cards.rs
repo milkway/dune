@@ -23,6 +23,15 @@ pub(crate) struct Deck {
     /// Lines of `.control` … `.endc` blocks, which a figure cannot
     /// carry: the 1-based line of each `.control`.
     pub control_blocks: Vec<usize>,
+    /// The `*pic: …` comments: what follows the colon, and its line.
+    pub hints: Vec<Card>,
+}
+
+/// What a `*pic: …` comment says, when `line` is one.
+fn hint(line: &str) -> Option<&str> {
+    let rest = line.strip_prefix('*')?.trim_start();
+    let head = rest.get(..4)?;
+    head.eq_ignore_ascii_case("pic:").then(|| rest[4..].trim())
 }
 
 /// True when `card` starts with the dot keyword `kw` (lower case, with
@@ -41,6 +50,13 @@ pub(crate) fn read(text: &str) -> Deck {
     let mut in_control = false;
     for (i, raw) in lines {
         let line = raw.trim();
+        if let Some(text) = hint(line) {
+            deck.hints.push(Card {
+                text: text.to_string(),
+                line: i + 1,
+            });
+            continue;
+        }
         if line.is_empty() || line.starts_with('*') {
             continue;
         }
@@ -127,6 +143,15 @@ mod tests {
         let cards: Vec<&str> = d.cards.iter().map(|c| c.text.as_str()).collect();
         assert_eq!(cards, ["R1 a b 1k", ".tran 1u 1m"]);
         assert_eq!(d.cards[0].line, 3);
+    }
+
+    #[test]
+    fn a_pic_comment_is_a_hint() {
+        let d = read("t\n*pic: order R1 C1\n* PIC:  level out 2 \n* pic is a language\nR1 a b 1\n");
+        let hints: Vec<&str> = d.hints.iter().map(|c| c.text.as_str()).collect();
+        assert_eq!(hints, ["order R1 C1", "level out 2"]);
+        assert_eq!(d.hints[1].line, 3);
+        assert_eq!(d.cards.len(), 1);
     }
 
     #[test]
