@@ -10,6 +10,12 @@
   a card a figure cannot carry raises `spice.pic.DrawError` with its
   line. A deck's subcircuit definitions come in `Drawn.subckts`, and
   `Drawn.extract()` gives the extraction that `spice.simulate` runs.
+  A `*pic: …` comment in the deck fixes part of the layout: `layout
+  wired|grid`, `order V1 R1 …`, `level NODE N`, `supply NODE`, `pose R1
+  up|down|flat`.
+- **A MOSFET of three nodes in a figure.** The prelude gains `nmos3`
+  and `pmos3`, with no body pin: the block extracts as `M d g s model`,
+  the card of a power MOSFET (`vdmos`).
 
 ## 0.10.2
 
