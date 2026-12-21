@@ -91,7 +91,11 @@ elemento fica numa coluna só dele, entre os fios dos seus nós.
   ao terra, contada em elementos (num transistor, de coletor a emissor
   ou de dreno a fonte). Uma *alimentação* — nó que uma fonte de tensão
   segura contra o terra e que alimenta pelo menos dois outros pinos —
-  fica à parte, acima de tudo. Nó que comanda uma porta, uma base ou um
+  fica à parte, acima de tudo; se a alimentação é negativa (`vee 2 0
+  -10`), é um trilho embaixo, e o que pende dela conta-se a partir
+  dela. O nó do pino de cima de um transistor (coletor do NPN, fonte do
+  PMOS) fica pelo menos um nível acima do nó do pino de baixo: assim o
+  fio não chega ao pino por trás, dando a volta no símbolo. Nó que comanda uma porta, uma base ou um
   par de controle é sinal, não alimentação, seja qual for a fonte nele.
   O nó do meio de uma série (dois elementos de dois terminais e mais
   nada) não fica acima das pontas dela: a série sai em linha, não em
@@ -109,11 +113,20 @@ elemento fica numa coluna só dele, entre os fios dos seus nós.
   pelos que dividem um nó com ele (terra e alimentações à parte, que
   chegam a todo lugar): quem divide nó fica perto, e os fios saem
   curtos. Depois um elemento de cada vez é mudado para a coluna em que
-  menos fios se cruzam — ou, com os mesmos cruzamentos, menos fio é
-  desenhado — até nenhuma mudança ajudar (a primeira coluna não sai do
-  lugar; no máximo 4000 ordens são tentadas). No corpus isso leva os
-  cruzamentos de 1550 a 451 e tira um quarto do fio: a ponte de diodos
-  sai como ponte, com a carga no próprio fio entre as duas metades.
+  a figura custa menos — o fio desenhado, mais duas polegadas por fio
+  cruzado — até nenhuma mudança ajudar (no máximo 4000 ordens são
+  tentadas). Um cruzamento vale ser evitado, mas não ao preço de levar
+  um fio para o outro lado da figura. A ponte de diodos sai como ponte,
+  com a carga no próprio fio entre as duas metades.
+- **Pilhas.** Um pino que desce a um nó e um que sobe a ele não pedem
+  fio atravessado: os dois elementos dividem a coluna, pino sobre pino,
+  e a ligação é um traço reto (a carga sobre o coletor, o resistor sob
+  o emissor). Vale um par por nó, e só quando nada do elemento de cima
+  desce além do nó, nem do de baixo sobe além dele.
+- **Pares casados.** Dois transistores do mesmo tipo e do mesmo modelo
+  com os emissores (ou as fontes) num mesmo nó que segue adiante — um
+  par diferencial — ficam com o que pende desse nó no meio dos dois: a
+  fonte de cauda entre eles, as cargas uma sobre cada um.
 - **Fios.** O nó de nível `L` corre abaixo da linha `L`. Nós de um mesmo
   nível dividem a altura quando os fios não se encontram: uma série com
   derivações para o terra fica numa linha só. O pino chega a ele em linha reta quando aponta para aquele lado, e

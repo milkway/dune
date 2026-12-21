@@ -1286,6 +1286,110 @@ mod tests {
         assert_eq!(d.pic, draw(deck, &Options::default()).unwrap().pic);
     }
 
+    #[test]
+    fn a_collector_goes_up_to_its_wire() {
+        // Collector and emitter are both one element from ground: counted
+        // by distance alone their wires share a level, below the
+        // transistor, and the collector's goes around the symbol.
+        let deck = include_str!("../../../corpus/regress/offbjt.cir");
+        let d = draw(deck, &Options::default()).unwrap();
+        assert_eq!(d.layout, Layout::Wired);
+        let lead = d
+            .pic
+            .lines()
+            .find(|l| l.starts_with("line from Q1.C "))
+            .unwrap_or_else(|| panic!("{}", d.pic));
+        assert!(lead.starts_with("line from Q1.C to (Q1.C.x,"), "{lead}");
+        assert!(!lead.contains("then"), "{lead}");
+    }
+
+    #[test]
+    fn a_supply_below_ground_is_a_rail_at_the_bottom() {
+        // A differential pair on +10 V and -10 V: the loads on top, the
+        // pair under them, the tail and its resistor down to the
+        // negative rail.
+        let deck = include_str!("../../../corpus/regress/mixdisto_hd.cir");
+        let d = draw(deck, &Options::default()).unwrap();
+        assert_eq!(d.layout, Layout::Wired);
+        let low = |label: &str| {
+            ends(&d.pic, label)
+                .iter()
+                .map(|p| p.1)
+                .fold(f64::MAX, f64::min)
+        };
+        let high = |label: &str| {
+            ends(&d.pic, label)
+                .iter()
+                .map(|p| p.1)
+                .fold(f64::MIN, f64::max)
+        };
+        assert!(low("Rc1") > high("Re"), "{}", d.pic);
+        assert!(low("Rc2") > high("Re"), "{}", d.pic);
+        // A source the other way round holds the same rail.
+        let turned = deck.replace("vee 2 0 -10v", "vee 0 2 10v");
+        assert_ne!(turned, deck);
+        let t = draw(&turned, &Options::default()).unwrap();
+        let (low, high) = (
+            |label: &str| {
+                ends(&t.pic, label)
+                    .iter()
+                    .map(|p| p.1)
+                    .fold(f64::MAX, f64::min)
+            },
+            |label: &str| {
+                ends(&t.pic, label)
+                    .iter()
+                    .map(|p| p.1)
+                    .fold(f64::MIN, f64::max)
+            },
+        );
+        assert!(low("Rc1") > high("Re"), "{}", t.pic);
+    }
+
+    /// Where a transistor is.
+    fn at(pic: &str, label: &str) -> (f64, f64) {
+        let line = pic
+            .lines()
+            .find(|l| l.starts_with(&format!("{label}: ")))
+            .unwrap_or_else(|| panic!("no {label} in\n{pic}"));
+        let t = line.split("((").nth(1).unwrap().split(')').next().unwrap();
+        let (x, y) = t.split_once(',').unwrap();
+        (x.trim().parse().unwrap(), y.trim().parse().unwrap())
+    }
+
+    #[test]
+    fn a_load_stands_over_the_collector_it_feeds() {
+        // rc1 joins the supply and the collector of q1, and nothing else
+        // is on that node: the two share a column and the lead between
+        // them is one straight line, with no wire across.
+        let deck = include_str!("../../../corpus/regress/mixdisto_hd.cir");
+        let d = draw(deck, &Options::default()).unwrap();
+        assert_eq!(d.layout, Layout::Wired);
+        for (r, q) in [("Rc1", "Q1"), ("Rc2", "Q2")] {
+            assert!(
+                (ends(&d.pic, r)[0].0 - at(&d.pic, q).0).abs() < 0.2,
+                "{r} over {q}:\n{}",
+                d.pic
+            );
+        }
+        // Node 3, between rc1 and q1, is a point with its name.
+        let node = d
+            .pic
+            .lines()
+            .find(|l| l.contains("\"3\" ljust above"))
+            .unwrap_or_else(|| panic!("{}", d.pic));
+        assert!(!node.contains("line from"), "{node}");
+    }
+
+    #[test]
+    fn what_hangs_from_a_matched_pair_is_between_the_two() {
+        let deck = include_str!("../../../corpus/regress/mixdisto_hd.cir");
+        let d = draw(deck, &Options::default()).unwrap();
+        let (a, b, tail) = (at(&d.pic, "Q1").0, at(&d.pic, "Q2").0, at(&d.pic, "Qee").0);
+        assert!(a.min(b) < tail && tail < a.max(b), "{}", d.pic);
+        assert!((tail - (a + b) / 2.0).abs() < 0.3, "{}", d.pic);
+    }
+
     const DIVIDER: &str =
         "divider\nV1 in 0 DC 5\nR1 in out 1k\nR2 out 0 2k\nC1 out 0 1n\n.op\n.end\n";
 
