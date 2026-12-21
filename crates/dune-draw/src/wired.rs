@@ -89,6 +89,22 @@ fn levels(elems: &[Elem]) -> (HashMap<String, usize>, Vec<String>) {
     }
     // Supplies: held against ground by a voltage source, feeding two
     // pins or more.
+    // A node that drives a gate, a base or a controlling pair is a
+    // signal, whatever holds it.
+    let mut signal: Vec<String> = Vec::new();
+    for e in elems {
+        for p in &e.pins {
+            let control = match e.shape {
+                Shape::Centered if e.label.starts_with('Q') => p.name == "B",
+                Shape::Centered => p.name == "G",
+                Shape::Dep4 | Shape::Switch => p.name.starts_with('C'),
+                _ => false,
+            };
+            if control {
+                signal.push(key(&p.node));
+            }
+        }
+    }
     let mut supply: Vec<String> = Vec::new();
     for e in elems {
         if e.shape == Shape::TwoTerm && e.label.starts_with('V') {
@@ -99,7 +115,7 @@ fn levels(elems: &[Elem]) -> (HashMap<String, usize>, Vec<String>) {
                 _ => continue,
             };
             let k = key(other);
-            if count[&k] >= 3 && !supply.contains(&k) {
+            if count[&k] >= 3 && !supply.contains(&k) && !signal.contains(&k) {
                 supply.push(k);
             }
         }

@@ -89,7 +89,8 @@ elemento fica numa coluna só dele, entre os fios dos seus nós.
   ao terra, contada em elementos (num transistor, de coletor a emissor
   ou de dreno a fonte). Uma *alimentação* — nó que uma fonte de tensão
   segura contra o terra e que alimenta pelo menos dois outros pinos —
-  fica à parte, acima de tudo.
+  fica à parte, acima de tudo. Nó que comanda uma porta, uma base ou um
+  par de controle é sinal, não alimentação, seja qual for a fonte nele.
   O nó do meio de uma série (dois elementos de dois terminais e mais
   nada) não fica acima das pontas dela: a série sai em linha, não em
   arco.
