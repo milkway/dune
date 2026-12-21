@@ -84,6 +84,7 @@ reference:
       - spice_pic
       - spice_pic_svg
       - spice_pic_texlabels
+      - spice_draw
   - title: Rawfiles and knitr
     contents:
       - spice_read_raw

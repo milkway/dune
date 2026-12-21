@@ -1,3 +1,4 @@
+SEXP savvy_ffi_draw__ffi(SEXP c_arg__deck, SEXP c_arg__is_path, SEXP c_arg__include_names, SEXP c_arg__include_texts, SEXP c_arg__layout, SEXP c_arg__columns, SEXP c_arg__subckt_file, SEXP c_arg__verify);
 SEXP savvy_ffi_fourier__ffi(SEXP c_arg__plot, SEXP c_arg__scale, SEXP c_arg__freq, SEXP c_arg__vectors, SEXP c_arg__nfreqs, SEXP c_arg__nperiods, SEXP c_arg__polydegree, SEXP c_arg__gridsize);
 SEXP savvy_ffi_measure__ffi(SEXP c_arg__plot, SEXP c_arg__scale, SEXP c_arg__names, SEXP c_arg__specs);
 SEXP savvy_ffi_option_names__ffi(void);

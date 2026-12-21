@@ -150,6 +150,18 @@ inclui, pelo nome). Netlist que não dá para desenhar lança erro de tipo
 `renderPic`, `extractPic` e `simulatePic`; com subcircuitos, o texto de
 `subckts` entra nos `includes` com o nome `subcktFile`.
 
+## Python e R
+
+`spice.pic.draw(deck, layout=, columns=, subckt_file=, includes=,
+verify=)` devolve um `Drawn` (`pic`, `layout`, `subckts`, `subckt_file`,
+`warnings`; `includes` e `extract()` para rodar a figura) e lança
+`DrawError`, com `cards`, para o que a figura não leva. No R,
+`spice_draw()` tem os mesmos argumentos e devolve um `spice_drawn`
+(lista com os mesmos campos e `includes`, para o `spice_pic()`); o erro
+é a condição `spice_error_draw`, com `cards`. Nos dois a netlist é
+texto ou arquivo, como no `simulate`/`spice_run()`, e a conferência é
+feita antes de devolver.
+
 ## Entrada hostil
 
 `draw` não entra em pânico com texto qualquer: um cartão que ele não

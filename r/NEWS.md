@@ -1,5 +1,12 @@
 # spice 0.2.0
 
+* **`spice_draw()`: a netlist written as a figure.** The way back from
+  `spice_pic()`: the deck's elements, values, nodes, models and cards as
+  a pic figure marked `spice = 1`, in a layout with wires (ground below,
+  supplies on top) or in a grid with node names. The figure is read back
+  and compared with the deck before it is returned; a card a figure
+  cannot carry is a `spice_error_draw` that lists it with its line.
+
 * **A figure in a `{spice}` chunk.** The knitr engine takes a pic
   figure marked `spice = 1` as well as a deck: the chunk draws the
   figure in the document, extracts its netlist and runs it, and the

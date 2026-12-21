@@ -1249,6 +1249,132 @@ fn ffi_pic_svg(
     }
 }
 
+/// `.include` from a map (deck given as text).
+struct MapFiles<'a>(&'a BTreeMap<String, String>);
+
+impl dune_netlist::deck::IncludeLoader for MapFiles<'_> {
+    fn load(&mut self, path: &Path, limit: u64) -> Result<String, String> {
+        match self.0.get(path.to_string_lossy().as_ref()) {
+            Some(text) if text.len() as u64 <= limit => Ok(text.clone()),
+            Some(_) => Err(format!(
+                "larger than the deck's remaining {limit}-byte budget"
+            )),
+            None => Err("not among the supplied includes".to_string()),
+        }
+    }
+}
+
+/// `list(line, text)` columns of drawing messages.
+fn draw_notes(notes: &[(usize, String)]) -> savvy::Result<Sexp> {
+    let mut out = OwnedListSexp::new(2, true)?;
+    out.set_name_and_value(
+        0,
+        "line",
+        opt_ints(notes.iter().map(|n| i64::try_from(n.0).ok()))?,
+    )?;
+    out.set_name_and_value(1, "text", strings(notes.iter().map(|n| n.1.as_str()))?)?;
+    Ok(out.into())
+}
+
+/// Write a deck as a pic figure (`spice_draw()`): `deck` is a path
+/// (`is_path`) or the text, with its includes as parallel vectors;
+/// `columns` is 0 for the default. Returns `list(ok = TRUE, pic,
+/// layout, subckts, warnings)` (`subckts` is `NA` without subcircuits)
+/// or `list(ok = FALSE, kind, message, cards)`, kind `draw`, `io` or
+/// `options`.
+/// @noRd
+#[savvy]
+#[allow(clippy::too_many_arguments)]
+fn ffi_draw(
+    deck: &str,
+    is_path: bool,
+    include_names: StringSexp,
+    include_texts: StringSexp,
+    layout: &str,
+    columns: i32,
+    subckt_file: &str,
+    verify: bool,
+) -> savvy::Result<Sexp> {
+    let fail = |kind: &str, message: &str, cards: &[(usize, String)]| -> savvy::Result<Sexp> {
+        let mut out = OwnedListSexp::new(4, true)?;
+        out.set_name_and_value(0, "ok", logical(false)?)?;
+        out.set_name_and_value(1, "kind", string(kind)?)?;
+        out.set_name_and_value(2, "message", string(message)?)?;
+        out.set_name_and_value(3, "cards", draw_notes(cards)?)?;
+        Ok(out.into())
+    };
+    let layout = match layout {
+        "auto" => dune_draw::Layout::Auto,
+        "wired" => dune_draw::Layout::Wired,
+        "grid" => dune_draw::Layout::Grid,
+        _ => return fail("options", "layout is not auto, wired or grid", &[]),
+    };
+    let text = if is_path {
+        match std::fs::read_to_string(deck) {
+            Ok(t) => t,
+            Err(e) => return fail("io", &format!("{deck}: {e}"), &[]),
+        }
+    } else {
+        deck.to_string()
+    };
+    let opts = dune_draw::Options {
+        layout,
+        columns: usize::try_from(columns).ok().filter(|n| *n > 0),
+        subckt_file: subckt_file.to_string(),
+    };
+    let drawn = match dune_draw::draw(&text, &opts) {
+        Ok(d) => d,
+        Err(e) => {
+            let cards: Vec<(usize, String)> = e
+                .messages
+                .iter()
+                .map(|m| (m.line, m.text.clone()))
+                .collect();
+            return fail("draw", "the deck cannot be drawn", &cards);
+        }
+    };
+    if verify {
+        let includes = includes_map(&include_names, &include_texts);
+        let checked = if is_path {
+            dune_draw::verify(&text, Path::new(deck), &drawn, &opts)
+        } else {
+            dune_draw::verify_with(
+                &text,
+                Path::new("deck.cir"),
+                &drawn,
+                &opts,
+                &mut MapFiles(&includes),
+            )
+        };
+        if let Err(e) = checked {
+            return fail("draw", &e.to_string(), &[]);
+        }
+    }
+    let warnings: Vec<(usize, String)> = drawn
+        .warnings
+        .iter()
+        .map(|m| (m.line, m.text.clone()))
+        .collect();
+    let mut out = OwnedListSexp::new(5, true)?;
+    out.set_name_and_value(0, "ok", logical(true)?)?;
+    out.set_name_and_value(1, "pic", string(&drawn.pic)?)?;
+    out.set_name_and_value(
+        2,
+        "layout",
+        string(match drawn.layout {
+            dune_draw::Layout::Wired => "wired",
+            _ => "grid",
+        })?,
+    )?;
+    out.set_name_and_value(
+        3,
+        "subckts",
+        opt_strings(std::iter::once(drawn.subckts.as_deref()))?,
+    )?;
+    out.set_name_and_value(4, "warnings", draw_notes(&warnings)?)?;
+    Ok(out.into())
+}
+
 /// Whether this build typesets `$...$` figure labels (the `texlabels`
 /// feature).
 /// @noRd

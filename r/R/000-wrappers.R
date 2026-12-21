@@ -37,6 +37,17 @@ NULL
   stop(class, " cannot be modified", call. = FALSE)
 }
 
+#' Write a deck as a pic figure (`spice_draw()`): `deck` is a path
+#' (`is_path`) or the text, with its includes as parallel vectors;
+#' `columns` is 0 for the default. Returns `list(ok = TRUE, pic,
+#' layout, subckts, warnings)` (`subckts` is `NA` without subcircuits)
+#' or `list(ok = FALSE, kind, message, cards)`, kind `draw`, `io` or
+#' `options`.
+#' @noRd
+`ffi_draw` <- function(`deck`, `is_path`, `include_names`, `include_texts`, `layout`, `columns`, `subckt_file`, `verify`) {
+  .Call(savvy_ffi_draw__impl, `deck`, `is_path`, `include_names`, `include_texts`, `layout`, `columns`, `subckt_file`, `verify`)
+}
+
 #' Fourier analysis of one plot (a list as `plot_to_r` makes; `scale`
 #' 1-based, 0 for none) at fundamental `freq`, for the `.print`-style
 #' expressions `vectors`, with `nfreqs`, `nperiods`, `polydegree` and

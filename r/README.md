@@ -35,7 +35,8 @@ against ngspice.
   the document and simulated from the same text (an example report is
   in `inst/examples/rc-report.qmd`).
 - **Circuits from figures**: `spice_pic()` extracts the netlist of a
-  schematic drawn in the pic language.
+  schematic drawn in the pic language, and `spice_draw()` goes the
+  other way: a netlist written as a figure.
 - **Rawfiles** in SPICE3's own format, to exchange with other
   simulators (`spice_read_raw()`, `spice_write_raw()`).
 

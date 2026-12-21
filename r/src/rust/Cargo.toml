@@ -27,6 +27,8 @@ dune-raw = { path = "../../../crates/dune-raw" }
 # The figure path (`spice_pic()`, issue #21): only dune-pic's public
 # API, as the CLI uses it.
 dune-pic = { path = "../../../crates/dune-pic", features = ["m4"] }
+# `spice_draw()`: a deck written as a figure.
+dune-draw = { path = "../../../crates/dune-draw" }
 # rpic's `texlabels` math renderer (RaTeX, `rpic-render`'s `math`
 # feature only), registered before `spice_pic_svg()` renders, so a
 # `$...$` label of a `texlabels = 1` figure comes out typeset as in
