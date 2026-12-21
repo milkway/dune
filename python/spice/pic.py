@@ -58,6 +58,10 @@ from ._errors import SpiceError
 __all__ = [
     "TEXLABELS",
     "Canvas",
+    "DrawError",
+    "DrawLayout",
+    "DrawNote",
+    "Drawn",
     "Element",
     "Net",
     "OverlayMap",
@@ -69,6 +73,7 @@ __all__ = [
     "Pin",
     "SourceRange",
     "ValueSpan",
+    "draw",
     "extract",
     "render",
 ]
@@ -552,6 +557,154 @@ def render(
         return _spice._pic_render(text, path, _m4_arg(m4))
     except _spice.NativeError as e:
         raise _raise_native(e) from None
+
+
+DrawLayout = Literal["auto", "wired", "grid"]
+"""A layout of :func:`draw`: ``"wired"`` (every node a wire, ground below and
+supplies on top), ``"grid"`` (one element per cell, every pin ending in the
+name of its node) or ``"auto"`` (wired when it can be made, else grid)."""
+
+
+@dataclass(frozen=True, slots=True)
+class DrawNote:
+    """A message of :func:`draw` about one card: ``line`` is its line in the deck."""
+
+    line: int
+    text: str
+
+    def __str__(self) -> str:
+        return f"line {self.line}: {self.text}"
+
+
+class DrawError(SpiceError):
+    """A deck :func:`draw` cannot write as a figure.
+
+    A :class:`spice.SpiceError` with ``kind == "draw"``.
+
+    Attributes:
+        cards: The cards that stand in the way (a ``B`` source, a MOSFET of
+            three nodes, a value pic cannot carry, ...), each with its line.
+            Empty when the figure was drawn but did not read back as the
+            deck -- a bug of the drawing, to report with the deck.
+    """
+
+    cards: tuple[DrawNote, ...]
+
+    def __init__(self, message: str, *, cards: tuple[DrawNote, ...] = ()) -> None:
+        if cards:
+            message = "\n  ".join([message, *map(str, cards)])
+        super().__init__(message, kind="draw")
+        self.cards = cards
+
+
+@dataclass(frozen=True, slots=True)
+class Drawn:
+    """A deck written as a figure (:func:`draw`).
+
+    Attributes:
+        pic: The figure: pic source marked ``spice = 1``.
+        layout: The layout it has, ``"wired"`` or ``"grid"``.
+        subckts: The deck's ``.subckt`` definitions, or ``None`` when it has
+            none. A figure carries cards, not their bodies, so it reads the
+            definitions with ``.include`` under the name ``subckt_file``.
+        subckt_file: That name.
+        warnings: What the drawing leaves out or assumes.
+    """
+
+    pic: str
+    layout: Literal["wired", "grid"]
+    subckts: str | None
+    subckt_file: str
+    warnings: tuple[DrawNote, ...]
+
+    @property
+    def includes(self) -> dict[str, str]:
+        """The ``includes`` to give :func:`extract` with :attr:`pic`: the
+        subcircuit definitions under their name, or nothing."""
+        return {} if self.subckts is None else {self.subckt_file: self.subckts}
+
+    def extract(self, *, includes: Mapping[str, str] | None = None) -> PicExtraction:
+        """The figure's extraction, which :func:`spice.simulate` runs.
+
+        ``includes`` are the files the deck itself includes, when it was
+        given as text; the subcircuit definitions are added to them.
+        """
+        return extract(self.pic, includes={**(includes or {}), **self.includes} or None)
+
+
+def draw(
+    deck: str | os.PathLike[str],
+    *,
+    layout: DrawLayout = "auto",
+    columns: int | None = None,
+    subckt_file: str = "subckts.sub",
+    includes: Mapping[str, str] | None = None,
+    verify: bool = True,
+) -> Drawn:
+    """Write a SPICE deck as a pic figure that extracts back to the same circuit.
+
+    The figure has the deck's elements with their names, values and nodes (a
+    numeric node gains an ``N``: a pic label starts with a capital letter),
+    its models and its cards. With ``verify`` it is read back and compared
+    with the deck before it is returned.
+
+    >>> import spice
+    >>> d = spice.pic.draw("rc\\nV1 in 0 DC 5\\nR1 in out 1k\\nC1 out 0 1u\\n.op\\n.end\\n")
+    >>> d.layout
+    'wired'
+    >>> float(spice.simulate(d.extract())[0].column("v(out)")[0])
+    5.0
+
+    Args:
+        deck: The deck. A :class:`str` is the deck text itself; a
+            :class:`os.PathLike` is a deck file, whose ``.include`` files are
+            read next to it -- as :func:`spice.simulate` reads decks.
+        layout: See :data:`DrawLayout`.
+        columns: With the grid, the elements per row; ``None`` for a
+            near-square grid.
+        subckt_file: The name the figure gives, in its ``.include`` card, to
+            the file of the deck's subcircuit definitions.
+        includes: For deck text, the files its ``.include`` cards read, keyed
+            by the path the card names; they are read only to verify.
+        verify: Read the figure back and compare it with the deck.
+
+    Raises:
+        DrawError: the deck has cards a figure cannot carry
+            (:attr:`DrawError.cards`), or the figure does not read back as
+            the deck.
+        ValueError: a bad ``layout`` or ``columns``; ``includes`` with a
+            deck file.
+        OSError: the deck file cannot be read.
+    """
+    text, path = _figure_source(deck, includes)
+    if columns is not None and (isinstance(columns, bool) or columns < 1):
+        raise ValueError("columns must be a positive integer")
+    try:
+        native = _spice._pic_draw(
+            text,
+            path,
+            None if includes is None else dict(includes),
+            layout,
+            columns,
+            subckt_file,
+            bool(verify),
+        )
+    except _spice.NativeError as e:
+        kind, message, cards = e.args[:3]
+        if kind == "io":
+            raise OSError(message) from None
+        if kind == "options":
+            raise ValueError(message) from None
+        if kind == "draw":
+            raise DrawError(message, cards=tuple(DrawNote(n, t) for n, t in cards)) from None
+        raise SpiceError(message, kind="internal") from None
+    return Drawn(
+        pic=native["pic"],
+        layout=native["layout"],
+        subckts=native["subckts"],
+        subckt_file=native["subckt_file"],
+        warnings=tuple(DrawNote(n, t) for n, t in native["warnings"]),
+    )
 
 
 def _runnable(ex: PicExtraction) -> tuple[str, dict[str, str]]:

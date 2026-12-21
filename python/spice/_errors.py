@@ -11,7 +11,16 @@ Severity = Literal["error", "warning"]
 """Severity of a :class:`Diagnostic`."""
 
 ErrorKind = Literal[
-    "parse", "elaborate", "analysis", "pss", "measure", "fourier", "alter", "pic", "internal"
+    "parse",
+    "elaborate",
+    "analysis",
+    "pss",
+    "measure",
+    "fourier",
+    "alter",
+    "pic",
+    "draw",
+    "internal",
 ]
 """Stage at which a run failed (:attr:`SpiceError.kind`).
 
@@ -34,6 +43,9 @@ ErrorKind = Literal[
   or it is not marked ``spice = 1``), or an extraction with errors was
   run; the error is a :class:`spice.pic.PicError`, carrying the figure
   diagnostics and the ``line``/``column`` of the first error.
+* ``"draw"`` -- :func:`spice.pic.draw` cannot write the deck as a figure;
+  the error is a :class:`spice.pic.DrawError`, carrying the cards that
+  stand in the way.
 * ``"internal"`` -- a bug in the simulator; please report it with the deck.
 """
 

@@ -158,6 +158,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "dune-draw"
+version = "0.10.0"
+dependencies = [
+ "dune-netlist",
+ "dune-pic",
+]
+
+[[package]]
 name = "dune-netlist"
 version = "0.10.0"
 dependencies = [
@@ -1229,6 +1237,7 @@ name = "spice-py"
 version = "0.10.2"
 dependencies = [
  "dune-core",
+ "dune-draw",
  "dune-netlist",
  "dune-pic",
  "dune-raw",
