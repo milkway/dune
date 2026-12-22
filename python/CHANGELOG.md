@@ -1,6 +1,8 @@
 # Changelog — spice3 (Python)
 
-## Unreleased
+## 0.12.1
+
+- Built on dune 0.12.1.
 
 - **Distributed lines in a figure.** The prelude gains `urc` (a `U`
   card: the uniform RC line, its capacitance node as a third pin) and
