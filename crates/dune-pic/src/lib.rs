@@ -111,7 +111,15 @@ const COUPLING_MARKER: &str = "Mutual";
 const ELEMENT_MARKERS: &[&str] = &[
     "P", "N", "Cp", "Cn", "C", "B", "E", "D", "G", "S", "Inp", "Inm", "Out", "P1", "N1", "P2",
     "N2", "P3", "P4", "P5", "P6", "P7", "P8", "P9", "P10", "P11", "P12", "P13", "P14", "P15",
-    "P16", "At", "Mutual",
+    "P16", "At", "Mutual", "I1", "I2", "I3", "I4", "Ri", "O1", "O2", "O3", "O4", "Ro",
+];
+/// Pins of a `P` (coupled lines, `cpline`) of 1 to 4 conductors: the
+/// near ends, their reference, the far ends, their reference.
+const CPL_PINS: [&[&str]; 4] = [
+    &["I1", "Ri", "O1", "Ro"],
+    &["I1", "I2", "Ri", "O1", "O2", "Ro"],
+    &["I1", "I2", "I3", "Ri", "O1", "O2", "O3", "Ro"],
+    &["I1", "I2", "I3", "I4", "Ri", "O1", "O2", "O3", "O4", "Ro"],
 ];
 /// Pins of a `Q` drawn with its substrate (`npn4`/`pnp4`).
 const BJT4_PINS: &[&str] = &["C", "B", "E", "S"];
@@ -154,16 +162,24 @@ const DISPLAY_MACROS: &[&str] = &[
     "pnp_m",
     "npn4",
     "pnp4",
+    "npn4_m",
+    "pnp4_m",
     "nmos",
     "pmos",
     "nmos_m",
     "pmos_m",
     "nmos4",
     "pmos4",
+    "nmos4_m",
+    "pmos4_m",
     "nmos3",
     "pmos3",
+    "nmos3_m",
+    "pmos3_m",
     "njfet",
     "pjfet",
+    "njfet_m",
+    "pjfet_m",
     "nmes",
     "pmes",
     "opamp",
@@ -176,7 +192,7 @@ const DISPLAY_MACROS: &[&str] = &[
     "subckt7",
 ];
 /// The supported card letters, for messages.
-const LETTERS: &str = "R C L V I D Q M J Z S W X T O Y E F G H B K";
+const LETTERS: &str = "R C L V I D Q M J Z S W X T O Y U P E F G H B K";
 
 /// Options for [`extract`].
 #[derive(Debug, Clone, Copy)]
@@ -808,6 +824,8 @@ fn pins_for(letter: char) -> Option<&'static [&'static str]> {
         'J' | 'Z' => &["D", "G", "S"],
         'X' => &["Inp", "Inm", "Out"],
         'T' | 'O' | 'Y' => &["P1", "N1", "P2", "N2"],
+        'U' => &["P1", "P2", "N1"],
+        'P' => CPL_PINS[1],
         _ => return None,
     })
 }
@@ -1415,6 +1433,12 @@ impl<'a> Extractor<'a> {
         }
         if letter == 'M' && !ms.iter().any(|m| m.1 == "B") {
             pins = MOS3_PINS;
+        }
+        if letter == 'P' {
+            let n = (1..=4)
+                .take_while(|k| ms.iter().any(|m| m.1 == format!("I{k}")))
+                .count();
+            pins = CPL_PINS[n.clamp(1, 4) - 1];
         }
         if letter == 'X' {
             let n = subckt_arity(ms);

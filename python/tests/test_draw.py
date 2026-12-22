@@ -36,7 +36,7 @@ def test_layouts() -> None:
 
 def test_cards_a_figure_cannot_carry_are_named() -> None:
     with pytest.raises(DrawError) as info:
-        spice.pic.draw("t\nU1 a 0 V=1\nR1 a 0 1k\n.end\n")
+        spice.pic.draw("t\nA1 a 0 V=1\nR1 a 0 1k\n.end\n")
     err = info.value
     assert err.kind == "draw"
     assert [c.line for c in err.cards] == [2]

@@ -10,6 +10,18 @@
   wired|grid`, `order V1 R1 ...`, `level NODE N`, `supply NODE`, `pose
   R1 up|down|flat`.
 
+* **Distributed lines in a figure.** The prelude gains `urc` (a `U`
+  card: the uniform RC line, its capacitance node as a third pin) and
+  `cpline` (a `P` card: one to four coupled lines of a `cpl` model and
+  the reference at each end). `spice_draw()` draws both.
+
+* **Every transistor mirrored.** `npn4_m`, `pnp4_m`, `nmos3_m`,
+  `pmos3_m`, `nmos4_m`, `pmos4_m`, `njfet_m` and `pjfet_m` join `npn_m`,
+  `pnp_m`, `nmos_m` and `pmos_m`; `spice_draw()` uses them in a matched
+  pair and in a current mirror. A current mirror is now one with a
+  transistor wired as a diode: devices that only share a gate voltage
+  are drawn as before 0.12.0.
+
 * **A subcircuit written in the figure.** Between `.subckt` and `.ends`
   a line that is a dot, a blank and a card (`. R1 a b 1k`) is that
   card, so a figure can carry the body of a subcircuit and needs no

@@ -86,15 +86,23 @@ dobradas no `Drawing.passthrough` e argumentos crus em
   os retornos N1/N2 saem da blindagem perto de cada extremidade e
   terminam 0.4" à direita do sentido P1→P2 (abaixo, numa linha
   esquerda→direita) — o usuário liga fios a `T1.N1`/`T1.N2`.
+- `urc(P1, P2, model)` é a linha RC distribuída (`U1 P1 P2 N1 UMOD
+  L=1m`): a tira resistiva vai de P1 a P2 e o terminal da placa, N1,
+  fica 0.4" à direita do sentido P1→P2. `cpline(P1, P2, model, n)` são
+  n linhas acopladas (cartão `P`, modelo `cpl`; n de 1 a 4, 2 se
+  omitido): o primeiro condutor vai de P1 a P2, os outros ao lado, a
+  0.3" um do outro, e a última linha, tracejada, é a referência. Pinos
+  na ordem do cartão: I1…In, Ri, O1…On, Ro.
 - Labels pic exigem maiúscula (por isso não há `R1.a`);
   `Gnd`/`At` são reservados pelo prelude.
 - Macros do prelude: resistor, capacitor, inductor, diode, vsource,
   acsource, battery, isource, vcvs, vccs, cccs, ccvs, bvsource,
   bisource, coupling,
   switch, cswitch, npn, pnp, npn4, pnp4, nmos, pmos, nmos4, pmos4,
-  nmos3, pmos3, npn_m, pnp_m, nmos_m, pmos_m (os quatro espelhados:
-  base ou porta à direita, texto à esquerda; mesmos pinos e mesmo cartão),
-  njfet, pjfet, nmes, pmes, opamp, subckt1…subckt7, tline, ltraline,
+  nmos3, pmos3, e o espelhado de cada um desses doze transistores,
+  com o sufixo `_m` — npn_m, pnp4_m, nmos_m, pmos3_m, nmos4_m, njfet_m…
+  (base ou porta à direita, texto à esquerda; mesmos pinos e mesmo cartão),
+  njfet, pjfet, nmes, pmes, opamp, subckt1…subckt7, tline, ltraline, urc, cpline,
   ground. (O `node()`
   interino saiu — nomes de nó são places.)
 - Valor desenhado na figura (acima do elemento horizontal, à

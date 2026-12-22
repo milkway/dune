@@ -1,5 +1,19 @@
 # Changelog — spice3 (Python)
 
+## Unreleased
+
+- **Distributed lines in a figure.** The prelude gains `urc` (a `U`
+  card: the uniform RC line, its capacitance node as a third pin) and
+  `cpline` (a `P` card: one to four coupled lines of a `cpl` model and
+  the reference at each end). `spice.pic.draw` draws both.
+
+- **Every transistor mirrored.** `npn4_m`, `pnp4_m`, `nmos3_m`,
+  `pmos3_m`, `nmos4_m`, `pmos4_m`, `njfet_m` and `pjfet_m` join the
+  four of 0.12.0, and `spice.pic.draw` uses them in a matched pair and
+  in a current mirror. A current mirror is now one with a
+  transistor wired as a diode: devices that only share a gate voltage
+  are drawn as before 0.12.0.
+
 ## 0.12.0
 
 - Built on dune 0.12.0.

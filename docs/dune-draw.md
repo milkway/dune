@@ -23,7 +23,7 @@ figura que não passa é defeito do `dune draw`; `--no-verify` grava assim
 mesmo, para olhar.
 
 O teste `crates/dune-draw/tests/corpus.rs` faz isso com todas as
-netlists de `corpus/`: das 294, 285 são desenhadas e conferidas, 7 são
+netlists de `corpus/`: das 294, 290 são desenhadas e conferidas, 2 são
 recusadas (próxima seção) e 2 o próprio dune não lê.
 
 ## O que é desenhado
@@ -46,11 +46,13 @@ elemento; o valor é o texto do cartão, como foi escrito.
 | `J` `Z` | `njfet` `pjfet`, `nmes` `pmes` |
 | `X` | `subckt1` … `subckt7` |
 | `T` `O` `Y` | `tline` `ltraline` `ltraline` (a linha `Y`, TXL, tem os mesmos quatro nós) |
+| `U` | `urc`: a linha RC distribuída, com o terceiro nó (o da capacitância) para baixo |
+| `P` | `cpline`: de 1 a 4 linhas acopladas (modelo `cpl`) e a referência de cada lado |
 | `K` | `coupling` |
 
 Uma netlist é recusada, com a lista dos cartões que impedem, quando tem:
 
-- elemento de outra letra (`U`, `P`, …);
+- elemento de outra letra (`A`, `N`, …);
 - instância de subcircuito de mais de sete pinos;
 - elemento dentro de um bloco `.if` (a figura desenha todos os
   elementos que tem);
@@ -136,11 +138,13 @@ elemento fica numa coluna só dele, entre os fios dos seus nós.
   com os emissores (ou as fontes) num mesmo nó que segue adiante — um
   par diferencial — ficam com o que pende desse nó no meio dos dois: a
   fonte de cauda entre eles, as cargas uma sobre cada um. O da direita
-  é desenhado espelhado (`npn_m`, `pnp_m`, `nmos_m`, `pmos_m`), com a
+  é desenhado espelhado (a macro de sufixo `_m`: `npn_m`, `nmos4_m`,
+  `njfet_m`…; todo transistor tem a sua, menos o MESFET), com a
   base (ou a porta) para fora, e o par fica simétrico.
 - **Espelhos de corrente.** Transistores do mesmo tipo e do mesmo modelo
-  com as bases (ou as portas) num mesmo nó e os coletores em nós
-  diferentes ficam de frente um para o outro: o da esquerda é o
+  com as bases (ou as portas) num mesmo nó, um deles ligado como diodo
+  (coletor na base), e os coletores em nós diferentes ficam de frente
+  um para o outro: o da esquerda é o
   espelhado, e o fio entre as bases é curto.
 - **Fios.** O nó de nível `L` corre abaixo da linha `L`. Nós de um mesmo
   nível dividem a altura quando os fios não se encontram: uma série com
@@ -153,7 +157,7 @@ A posição dos pinos de um símbolo é assunto do prelúdio, então os
 elementos são primeiro desenhados sozinhos e medidos
 (`dune_pic::extract`), e a figura pronta é lida de volta antes de ser
 devolvida: se um fio encostou onde não devia, ou se há mais de 60
-elementos, não há layout com fios e sai a grade. No corpus, as 285
+elementos, não há layout com fios e sai a grade. No corpus, as 290
 figuras saem com fios.
 
 `--layout grid`: cada elemento na sua célula de uma grade, na ordem da

@@ -187,7 +187,7 @@ fn element_errors() {
     let e = ex("V1: vsource((0,1),(0,0))
 R1: resistor((0,1),(1,1))
 R1: resistor((0,1),(1,1),5)
-U1: resistor((0,1),(1,1),5)
+A1: resistor((0,1),(1,1),5)
 Q1: resistor((0,1),(1,1),5)
 resistor((0,1),(1,1),7k)
 line from (1,1) to (0,0); ground((0,0))");
@@ -1124,6 +1124,68 @@ fn a_card_outside_the_picture_is_reported() {
         ex.diagnostics
             .iter()
             .all(|d| d.kind != PicDiagKind::SkippedText)
+    );
+}
+
+#[test]
+fn every_transistor_has_its_mirrored_macro_with_the_same_card() {
+    for (label, mac, arg) in [
+        ("Q1", "npn", "QN"),
+        ("Q1", "pnp", "QN"),
+        ("Q1", "npn4", "QN"),
+        ("Q1", "pnp4", "QN"),
+        ("M1", "nmos", "NM"),
+        ("M1", "pmos", "NM"),
+        ("M1", "nmos3", "NM"),
+        ("M1", "pmos3", "NM"),
+        ("M1", "nmos4", "NM"),
+        ("M1", "pmos4", "NM"),
+        ("J1", "njfet", "JN"),
+        ("J1", "pjfet", "JN"),
+    ] {
+        // Every pin on a place of its own name: the card names them.
+        let pins: &[&str] = match (label, mac.ends_with('4'), mac.ends_with('3')) {
+            ("Q1", true, _) => &["C", "B", "E", "S"],
+            ("Q1", ..) => &["C", "B", "E"],
+            ("M1", _, true) | ("J1", ..) => &["D", "G", "S"],
+            _ => &["D", "G", "S", "B"],
+        };
+        let card = |m: &str| {
+            let mut src = format!(".PS\nspice = 1\n{label}: {m}((2,2), {arg})\n");
+            for p in pins {
+                src.push_str(&format!("N{p}: {label}.{p}\n"));
+            }
+            src.push_str(".PE\n");
+            let ex = dune_pic::extract(&src, &dune_pic::ExtractOptions::default()).unwrap();
+            ex.netlist
+                .lines()
+                .find(|l| l.starts_with(label))
+                .unwrap_or_else(|| panic!("{m}: {}", ex.netlist))
+                .to_string()
+        };
+        assert_eq!(card(mac), card(&format!("{mac}_m")), "{mac}");
+    }
+}
+
+#[test]
+fn a_distributed_rc_line_and_coupled_lines_are_cards() {
+    let src = ".PS\nspice = 1\n\
+               U1: urc((0,1), (1.4,1), UMOD l=1m)\n\
+               A: U1.P1; B: U1.P2; C: U1.N1\n\
+               P1: cpline((3,1), (4.2,1), PMOD)\n\
+               D: P1.I1; E: P1.I2; F: P1.Ri; G: P1.O1; H: P1.O2; I: P1.Ro\n\
+               P2: cpline((6,1), (7.2,1), PMOD length=2, 3)\n\
+               J: P2.I3; K: P2.O3\n\
+               .PE\n";
+    let ex = dune_pic::extract(src, &dune_pic::ExtractOptions::default()).unwrap();
+    let n = ex.netlist.to_ascii_lowercase();
+    assert!(n.contains("u1 a b c umod l=1m"), "{n}");
+    assert!(n.contains("p1 d e f g h i pmod"), "{n}");
+    let p2 = n.lines().find(|l| l.starts_with("p2 ")).unwrap();
+    assert_eq!(p2.split_whitespace().count(), 11, "{p2}");
+    assert!(
+        p2.contains(" j ") && p2.contains(" k ") && p2.ends_with("pmod length=2"),
+        "{p2}"
     );
 }
 
