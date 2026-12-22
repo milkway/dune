@@ -135,7 +135,13 @@ elemento fica numa coluna só dele, entre os fios dos seus nós.
 - **Pares casados.** Dois transistores do mesmo tipo e do mesmo modelo
   com os emissores (ou as fontes) num mesmo nó que segue adiante — um
   par diferencial — ficam com o que pende desse nó no meio dos dois: a
-  fonte de cauda entre eles, as cargas uma sobre cada um.
+  fonte de cauda entre eles, as cargas uma sobre cada um. O da direita
+  é desenhado espelhado (`npn_m`, `pnp_m`, `nmos_m`, `pmos_m`), com a
+  base (ou a porta) para fora, e o par fica simétrico.
+- **Espelhos de corrente.** Transistores do mesmo tipo e do mesmo modelo
+  com as bases (ou as portas) num mesmo nó e os coletores em nós
+  diferentes ficam de frente um para o outro: o da esquerda é o
+  espelhado, e o fio entre as bases é curto.
 - **Fios.** O nó de nível `L` corre abaixo da linha `L`. Nós de um mesmo
   nível dividem a altura quando os fios não se encontram: uma série com
   derivações para o terra fica numa linha só. O pino chega a ele em linha reta quando aponta para aquele lado, e

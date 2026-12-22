@@ -92,7 +92,8 @@ dobradas no `Drawing.passthrough` e argumentos crus em
   acsource, battery, isource, vcvs, vccs, cccs, ccvs, bvsource,
   bisource, coupling,
   switch, cswitch, npn, pnp, npn4, pnp4, nmos, pmos, nmos4, pmos4,
-  nmos3, pmos3,
+  nmos3, pmos3, npn_m, pnp_m, nmos_m, pmos_m (os quatro espelhados:
+  base ou porta à direita, texto à esquerda; mesmos pinos e mesmo cartão),
   njfet, pjfet, nmes, pmes, opamp, subckt1…subckt7, tline, ltraline,
   ground. (O `node()`
   interino saiu — nomes de nó são places.)
@@ -201,7 +202,7 @@ corpus, e o header da scene bate a 5e-7.
   "G₁"; o cartão continua com o PULSE completo. Aceitam display: os
   2-terminais com valor (R C L D, v/ac/i-source, battery, cccs,
   ccvs), vcvs/vccs (6º argumento) e os centrados em `At`
-  (npn/pnp/npn4/pnp4, nmos/pmos/nmos4/pmos4/nmos3/pmos3, njfet/pjfet,
+  (npn/pnp/npn4/pnp4 e os `_m`, nmos/pmos/nmos4/pmos4/nmos3/pmos3, njfet/pjfet,
   nmes/pmes,
   opamp) e as caixas `subckt1…7` (argumento depois do nome).
   coupling, chaves e linhas ficam de fora.

@@ -158,6 +158,8 @@ enum Pose {
     Flat,
     /// Lying, first node at the right.
     FlatRev,
+    /// A transistor mirrored, its base (or gate) at the right.
+    Mirror,
 }
 
 /// The family of symbol an element is drawn with: what a layout needs
@@ -195,6 +197,8 @@ struct Elem {
     pins: Vec<Pin>,
     /// The value of the card, as a macro argument.
     value: String,
+    /// The prelude has the symbol mirrored too ([`Pose::Mirror`]).
+    mirror: bool,
     call: Call,
 }
 
@@ -207,6 +211,8 @@ impl Elem {
             (Shape::TwoTerm, Pose::Down, _) | (Shape::Dep4, Pose::Down, 1) => Dir::Up,
             (Shape::TwoTerm, Pose::Flat, 0) | (Shape::TwoTerm, Pose::FlatRev, 1) => Dir::Left,
             (Shape::TwoTerm, Pose::Flat, _) | (Shape::TwoTerm, Pose::FlatRev, _) => Dir::Right,
+            (Shape::Centered, Pose::Mirror, _) if native == Dir::Left => Dir::Right,
+            (Shape::Centered, Pose::Mirror, _) if native == Dir::Right => Dir::Left,
             _ => native,
         }
     }
@@ -437,9 +443,10 @@ impl Builder {
                             node: n[1].clone(),
                         },
                     ],
+                    mirror: false,
                     call: Box::new(move |x, y, value, pose| {
                         let (p, n) = match pose {
-                            Pose::Up => (pt(x, y + 0.5), pt(x, y - 0.5)),
+                            Pose::Up | Pose::Mirror => (pt(x, y + 0.5), pt(x, y - 0.5)),
                             Pose::Down => (pt(x, y - 0.5), pt(x, y + 0.5)),
                             Pose::Flat => (pt(x - 0.5, y), pt(x + 0.5, y)),
                             Pose::FlatRev => (pt(x + 0.5, y), pt(x - 0.5, y)),
@@ -481,6 +488,7 @@ impl Builder {
                             node: n[3].clone(),
                         },
                     ],
+                    mirror: false,
                     call: Box::new(move |x, y, value, pose| {
                         let up = if pose == Pose::Down { -0.5 } else { 0.5 };
                         format!(
@@ -524,6 +532,7 @@ impl Builder {
                             node: n[3].clone(),
                         },
                     ],
+                    mirror: false,
                     call: Box::new(move |x, y, value, _pose| {
                         format!(
                             "{lab}: switch({}, {}, {value})",
@@ -565,6 +574,7 @@ impl Builder {
                             node: n[3].clone(),
                         },
                     ],
+                    mirror: false,
                     call: Box::new(move |x, y, value, _pose| {
                         format!(
                             "{lab}: {mac}({}, {}, {value})",
@@ -791,6 +801,7 @@ impl Builder {
                     shape: Shape::Sub,
                     text_len: text_len(&disp, &value),
                     pins,
+                    mirror: false,
                     call: Box::new(move |x, y, value, _pose| {
                         let points: Vec<String> = (0..n_pins)
                             .map(|i| {
@@ -845,8 +856,10 @@ fn centered(label: String, mac: &'static str, name: &str, value: String, pins: V
         shape: Shape::Centered,
         text_len: text_len(&disp, model),
         pins,
-        call: Box::new(move |x, y, value, _pose| {
-            format!("{lab}: {mac}({}, {value}{disp})", pt(x, y))
+        mirror: matches!(mac, "npn" | "pnp" | "nmos" | "pmos"),
+        call: Box::new(move |x, y, value, pose| {
+            let m = if pose == Pose::Mirror { "_m" } else { "" };
+            format!("{lab}: {mac}{m}({}, {value}{disp})", pt(x, y))
         }),
         value,
     }
@@ -1393,6 +1406,32 @@ mod tests {
         let (a, b, tail) = (at(&d.pic, "Q1").0, at(&d.pic, "Q2").0, at(&d.pic, "Qee").0);
         assert!(a.min(b) < tail && tail < a.max(b), "{}", d.pic);
         assert!((tail - (a + b) / 2.0).abs() < 0.3, "{}", d.pic);
+    }
+
+    #[test]
+    fn the_second_of_a_matched_pair_is_mirrored() {
+        let deck = include_str!("../../../corpus/pic/golden/diffpair.cir");
+        let d = draw(deck, &Options::default()).unwrap();
+        // The one at the right has its base at the right: `npn_m`.
+        let (left, right) = if at(&d.pic, "Q1").0 < at(&d.pic, "Q2").0 {
+            ("Q1: npn(", "Q2: npn_m(")
+        } else {
+            ("Q2: npn(", "Q1: npn_m(")
+        };
+        assert!(d.pic.contains(left) && d.pic.contains(right), "{}", d.pic);
+    }
+
+    #[test]
+    fn the_bases_of_a_current_mirror_face_each_other() {
+        let deck = include_str!("../../../corpus/pic/golden/diffpair.cir");
+        let d = draw(deck, &Options::default()).unwrap();
+        // Q3 and Q4 share their base node: the one at the left is
+        // mirrored, and the two stand side by side.
+        let (a, b) = (at(&d.pic, "Q3").0, at(&d.pic, "Q4").0);
+        let (left, right) = if a < b { ("Q3", "Q4") } else { ("Q4", "Q3") };
+        assert!(d.pic.contains(&format!("{left}: npn_m(")), "{}", d.pic);
+        assert!(d.pic.contains(&format!("{right}: npn(")), "{}", d.pic);
+        assert!((a - b).abs() < 2.5, "{}", d.pic);
     }
 
     const DIVIDER: &str =

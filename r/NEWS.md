@@ -17,6 +17,14 @@
   `subckts` is always `NA`, `includes` is empty and the `subckt_file`
   argument is not used.
 
+* **A transistor mirrored in a figure.** The prelude gains `npn_m`,
+  `pnp_m`, `nmos_m` and `pmos_m`: the symbols of `npn`, `pnp`, `nmos`
+  and `pmos` with the base (or gate) at the right and the text at the
+  left; same pins, same card. `spice_draw()` uses them for the second
+  transistor of a matched pair, so a differential pair is symmetric,
+  and for the left one of a current mirror, whose bases then face each
+  other.
+
 * **A MOSFET of three nodes in a figure.** The prelude gains `nmos3`
   and `pmos3`, with no body pin: the block extracts as `M d g s model`,
   the card of a power MOSFET (`vdmos`).
