@@ -22,7 +22,7 @@ body:
     attributes:
       label: Package and version
       description: Which package you ran and its version.
-      placeholder: "npm dune-sim 0.22.1, PyPI spice3 0.11.1, crate dune-core 0.11.1, the dune CLI, R spice…"
+      placeholder: "npm dune-sim 0.23.0, PyPI spice3 0.12.0, crate dune-core 0.12.0, the dune CLI, R spice…"
     validations:
       required: true
   - type: textarea
