@@ -302,6 +302,20 @@ define __dn_bjt {
 }
 define npn { __dn_bjt($1, 0, $2, $3) }
 define pnp { __dn_bjt($1, 1, $2, $3) }
+# npn_m(C, model) / pnp_m(C, model): the same two mirrored, base at
+# the right and the text at the left -- the second transistor of a pair.
+define __dn_bjt_m {
+  [ dncx=$1.x; dncy=$1.y
+    At: circle invis rad 0 at (dncx,dncy)
+    __dn_label($3,$4,dncx-0.36,dncy,rjust)
+    __bjt((dncx,dncy), -1, 1, $2)
+    B: circle invis rad 0 at (gBase_x,gBase_y)
+    C: circle invis rad 0 at (gColl_x,gColl_y)
+    E: circle invis rad 0 at (gEmit_x,gEmit_y)
+  ] with .At at $1
+}
+define npn_m { __dn_bjt_m($1, 0, $2, $3) }
+define pnp_m { __dn_bjt_m($1, 1, $2, $3) }
 # npn4(C, model) / pnp4(C, model): the same symbols plus the substrate
 # (S) as a stub leaving the envelope on the collector side, to the
 # right, above the model text. Card order `Q1 C B E S model`.
@@ -343,6 +357,47 @@ define pmos {
     __pmos((dncx,dncy))
     # std pmos ties the body to its TOP lead (named gDrain there): that
     # lead is the source of the drawn symbol, as in a CMOS pull-up.
+    S: circle invis rad 0 at (gDrain_x,gDrain_y)
+    G: circle invis rad 0 at (gGate_x,gGate_y)
+    D: circle invis rad 0 at (gSrc_x,gSrc_y)
+    B: circle invis rad 0 at (gDrain_x,gDrain_y)
+  ] with .At at $1
+}
+# nmos_m(C, model) / pmos_m(C, model): nmos and pmos mirrored, gate at
+# the right and the text at the left.
+define __dn_mos_m {
+  mx=$1.x; my=$1.y
+  line from (mx+0.4,my) to (mx+0.2,my)
+  line from (mx+0.2,my-0.18) to (mx+0.2,my+0.18)
+  line from (mx+0.08,my+0.07) to (mx+0.08,my+0.18)
+  line from (mx+0.08,my-0.055) to (mx+0.08,my+0.055)
+  line from (mx+0.08,my-0.18) to (mx+0.08,my-0.07)
+  line from (mx+0.08,my+0.125) to (mx-0.16,my+0.125)
+  line from (mx-0.16,my+0.125) to (mx-0.16,my+0.36)
+  line from (mx+0.08,my-0.125) to (mx-0.16,my-0.125)
+  line from (mx-0.16,my-0.125) to (mx-0.16,my-0.36)
+  if $2 == 1 then {
+    line from (mx-0.16,my+0.125) to (mx-0.16,my)
+    arrow from (mx+0.08,my) to (mx-0.16,my)
+  } else {
+    line from (mx-0.16,my-0.125) to (mx-0.16,my)
+    arrow from (mx-0.16,my) to (mx+0.08,my)
+  }
+  gGate_x=mx+0.4; gGate_y=my; gDrain_x=mx-0.16; gDrain_y=my+0.36; gSrc_x=mx-0.16; gSrc_y=my-0.36
+}
+define nmos_m {
+  [ dncx=$1.x; dncy=$1.y
+    At: circle invis rad 0 at (dncx,dncy)
+    __dn_label($2,$3,dncx-0.26,dncy,rjust)
+    __dn_mos_m((dncx,dncy), 0); __dn_mos_pins
+    B: circle invis rad 0 at (gSrc_x,gSrc_y)
+  ] with .At at $1
+}
+define pmos_m {
+  [ dncx=$1.x; dncy=$1.y
+    At: circle invis rad 0 at (dncx,dncy)
+    __dn_label($2,$3,dncx-0.26,dncy,rjust)
+    __dn_mos_m((dncx,dncy), 1)
     S: circle invis rad 0 at (gDrain_x,gDrain_y)
     G: circle invis rad 0 at (gGate_x,gGate_y)
     D: circle invis rad 0 at (gSrc_x,gSrc_y)

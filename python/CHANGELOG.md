@@ -9,6 +9,12 @@
   way: `Drawn.subckts` is always `None` now, `Drawn.includes` is empty
   and the `subckt_file` argument is not used.
 
+- **A transistor mirrored in a figure.** The prelude gains `npn_m`,
+  `pnp_m`, `nmos_m` and `pmos_m`: the symbols of `npn`, `pnp`, `nmos`
+  and `pmos` with the base (or gate) at the right and the text at the
+  left; same pins, same card. `spice.pic.draw` uses them for the second
+  transistor of a matched pair, so a differential pair is symmetric.
+
 ## 0.11.1
 
 - Built on dune 0.11.1.
