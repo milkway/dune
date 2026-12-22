@@ -12,7 +12,7 @@ repository-code: "https://github.com/milkway/dune"
 url: "https://milkway.github.io/dune/"
 license: BSD-3-Clause
 doi: 10.5281/zenodo.24052213
-version: 0.11.1
+version: 0.12.0
 date-released: 2026-12-22
 keywords:
   - SPICE

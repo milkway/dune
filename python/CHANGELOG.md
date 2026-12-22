@@ -1,6 +1,8 @@
 # Changelog — spice3 (Python)
 
-## Unreleased
+## 0.12.0
+
+- Built on dune 0.12.0.
 
 - **A subcircuit written in the figure.** Between `.subckt` and `.ends`
   a line that is a dot, a blank and a card (`. R1 a b 1k`) is that
