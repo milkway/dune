@@ -585,6 +585,96 @@ impl Builder {
                     value,
                 })
             }
+            'U' => {
+                // `U n1 n2 n3 model l=…`: the two ends and the node of
+                // the capacitance.
+                let n = nodes(self, 3)?;
+                let value = value_of(self, 4)?;
+                let lab = label.clone();
+                Some(Elem {
+                    label,
+                    shape: Shape::Line,
+                    text_len: value.len(),
+                    pins: vec![
+                        Pin {
+                            name: "P1",
+                            dir: Dir::Left,
+                            node: n[0].clone(),
+                        },
+                        Pin {
+                            name: "P2",
+                            dir: Dir::Right,
+                            node: n[1].clone(),
+                        },
+                        Pin {
+                            name: "N1",
+                            dir: Dir::Down,
+                            node: n[2].clone(),
+                        },
+                    ],
+                    mirror: false,
+                    call: Box::new(move |x, y, value, _pose| {
+                        format!(
+                            "{lab}: urc({}, {}, {value})",
+                            pt(x - 0.7, y),
+                            pt(x + 0.7, y)
+                        )
+                    }),
+                    value,
+                })
+            }
+            'P' => {
+                // `P i1 … iN ri o1 … oN ro model …`: the model is the
+                // first word the deck defines as one.
+                let at = (1..toks.len())
+                    .find(|&i| self.models.contains_key(&toks[i].text.to_ascii_lowercase()));
+                let Some(at) = at else {
+                    self.err(line, format!("{name}: no model"));
+                    return None;
+                };
+                let count = at - 1;
+                if count % 2 != 0 || !(4..=10).contains(&count) {
+                    self.err(
+                        line,
+                        format!("{name}: coupled lines of {count} nodes (the figure draws 1 to 4 conductors and their reference at each end)"),
+                    );
+                    return None;
+                }
+                let lines = count / 2 - 1;
+                let n = nodes(self, count)?;
+                let value = value_of(self, at)?;
+                let lab = label.clone();
+                const NAMES: [&str; 10] =
+                    ["I1", "I2", "I3", "I4", "Ri", "O1", "O2", "O3", "O4", "Ro"];
+                let pins = n
+                    .iter()
+                    .enumerate()
+                    .map(|(i, node)| {
+                        let (far, k) = (i > lines, i % (lines + 1));
+                        Pin {
+                            name: NAMES[if k == lines { 4 } else { k } + if far { 5 } else { 0 }],
+                            dir: if far { Dir::Right } else { Dir::Left },
+                            node: node.clone(),
+                        }
+                    })
+                    .collect();
+                Some(Elem {
+                    label,
+                    shape: Shape::Sub,
+                    text_len: 0,
+                    pins,
+                    mirror: false,
+                    call: Box::new(move |x, y, value, _pose| {
+                        let top = y + lines as f64 * 0.15;
+                        format!(
+                            "{lab}: cpline({}, {}, {value}, {lines})",
+                            pt(x - 0.6, top),
+                            pt(x + 0.6, top)
+                        )
+                    }),
+                    value,
+                })
+            }
             'Q' => {
                 // `Q c b e [s] model …`: the model is the first of the
                 // 4th and 5th words that the deck defines as one.
@@ -822,7 +912,7 @@ impl Builder {
                     line,
                     format!(
                         "{name}: a figure has no element for the letter {letter} \
-                         (it draws R C L V I D Q M J Z S W X T O Y E F G H B K)"
+                         (it draws R C L V I D Q M J Z S W X T O Y U P E F G H B K)"
                     ),
                 );
                 None
@@ -856,7 +946,21 @@ fn centered(label: String, mac: &'static str, name: &str, value: String, pins: V
         shape: Shape::Centered,
         text_len: text_len(&disp, model),
         pins,
-        mirror: matches!(mac, "npn" | "pnp" | "nmos" | "pmos"),
+        mirror: matches!(
+            mac,
+            "npn"
+                | "pnp"
+                | "npn4"
+                | "pnp4"
+                | "nmos"
+                | "pmos"
+                | "nmos3"
+                | "pmos3"
+                | "nmos4"
+                | "pmos4"
+                | "njfet"
+                | "pjfet"
+        ),
         call: Box::new(move |x, y, value, pose| {
             let m = if pose == Pose::Mirror { "_m" } else { "" };
             format!("{lab}: {mac}{m}({}, {value}{disp})", pt(x, y))
@@ -1405,7 +1509,9 @@ mod tests {
         let d = draw(deck, &Options::default()).unwrap();
         let (a, b, tail) = (at(&d.pic, "Q1").0, at(&d.pic, "Q2").0, at(&d.pic, "Qee").0);
         assert!(a.min(b) < tail && tail < a.max(b), "{}", d.pic);
-        assert!((tail - (a + b) / 2.0).abs() < 0.3, "{}", d.pic);
+        // Near the middle: the columns at each side are not of one
+        // width (the mirrored one has its text at the other side).
+        assert!((tail - (a + b) / 2.0).abs() < 0.7, "{}", d.pic);
     }
 
     #[test]
@@ -1419,6 +1525,44 @@ mod tests {
             ("Q2: npn(", "Q1: npn_m(")
         };
         assert!(d.pic.contains(left) && d.pic.contains(right), "{}", d.pic);
+    }
+
+    #[test]
+    fn a_pair_of_four_pin_transistors_or_jfets_is_mirrored_too() {
+        let deck = "t\nVCC vcc 0 10\nVEE vee 0 -10\nQ1 c1 in1 e sub QN\nQ2 c2 in2 e sub QN\n\
+                    R1 vcc c1 1k\nR2 vcc c2 1k\nI1 e vee 1m\nV1 in1 0 0\nV2 in2 0 0\nV3 sub 0 -10\n\
+                    J1 d1 g1 s JN\nJ2 d2 g2 s JN\nR3 vcc d1 1k\nR4 vcc d2 1k\nI2 s vee 1m\n\
+                    V4 g1 0 0\nV5 g2 0 0\n.model QN npn\n.model JN njf\n.op\n.end\n";
+        let d = draw(deck, &Options::default()).unwrap();
+        assert_eq!(d.pic.matches(": npn4_m(").count(), 1, "{}", d.pic);
+        assert_eq!(d.pic.matches(": njfet_m(").count(), 1, "{}", d.pic);
+    }
+
+    #[test]
+    fn transistors_under_one_gate_voltage_are_not_a_mirror() {
+        // No transistor is wired as a diode: nothing to face.
+        let deck = "t\nVG g 0 1\nV1 a 0 1\nV2 b 0 2\nM1 a g 0 0 NM\nM2 b g 0 0 NM\n\
+                    .model NM nmos\n.op\n.end\n";
+        let d = draw(deck, &Options::default()).unwrap();
+        assert!(!d.pic.contains("_m("), "{}", d.pic);
+    }
+
+    #[test]
+    fn distributed_lines_are_drawn() {
+        let deck = include_str!("../../../corpus/regress/urc_line.cir");
+        assert!(
+            draw(deck, &Options::default())
+                .unwrap()
+                .pic
+                .contains(": urc(")
+        );
+        let deck = include_str!("../../../corpus/regress/cpl_3line.cir");
+        let d = draw(deck, &Options::default()).unwrap();
+        assert!(
+            d.pic.contains(": cpline(") && d.pic.contains(", 3)"),
+            "{}",
+            d.pic
+        );
     }
 
     #[test]
@@ -1571,7 +1715,7 @@ mod tests {
 
     #[test]
     fn what_cannot_be_drawn_is_listed() {
-        let e = draw("t\nU1 a 0 V=v(b)\nR.x a 0 1\n.end\n", &grid()).unwrap_err();
+        let e = draw("t\nA1 a 0 V=v(b)\nR.x a 0 1\n.end\n", &grid()).unwrap_err();
         assert_eq!(e.messages.len(), 2);
         assert_eq!(e.messages[0].line, 2);
     }

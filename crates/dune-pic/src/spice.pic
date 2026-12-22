@@ -333,6 +333,22 @@ define __dn_bjt4 {
 }
 define npn4 { __dn_bjt4($1, 0, $2, $3) }
 define pnp4 { __dn_bjt4($1, 1, $2, $3) }
+# npn4_m(C, model) / pnp4_m(C, model): the same two mirrored, base and
+# substrate swapped of side, text at the left.
+define __dn_bjt4_m {
+  [ dncx=$1.x; dncy=$1.y
+    At: circle invis rad 0 at (dncx,dncy)
+    __dn_label($3,$4,dncx-0.36,dncy-0.04,rjust)
+    __bjt((dncx,dncy), -1, 1, $2)
+    line from (dncx-0.2236,dncy+0.2) to (dncx-0.5,dncy+0.2)
+    B: circle invis rad 0 at (gBase_x,gBase_y)
+    C: circle invis rad 0 at (gColl_x,gColl_y)
+    E: circle invis rad 0 at (gEmit_x,gEmit_y)
+    S: circle invis rad 0 at (dncx-0.5,dncy+0.2)
+  ] with .At at $1
+}
+define npn4_m { __dn_bjt4_m($1, 0, $2, $3) }
+define pnp4_m { __dn_bjt4_m($1, 1, $2, $3) }
 
 # nmos(C, model): gate left, drain up, source down; pmos(C, model):
 # gate left, source up, drain down. The body (B) is drawn tied to the
@@ -424,6 +440,24 @@ define pmos3 {
     D: circle invis rad 0 at (gSrc_x,gSrc_y)
   ] with .At at $1
 }
+# nmos3_m(C, model) / pmos3_m(C, model): the same two mirrored.
+define nmos3_m {
+  [ dncx=$1.x; dncy=$1.y
+    At: circle invis rad 0 at (dncx,dncy)
+    __dn_label($2,$3,dncx-0.26,dncy,rjust)
+    __dn_mos_m((dncx,dncy), 0); __dn_mos_pins
+  ] with .At at $1
+}
+define pmos3_m {
+  [ dncx=$1.x; dncy=$1.y
+    At: circle invis rad 0 at (dncx,dncy)
+    __dn_label($2,$3,dncx-0.26,dncy,rjust)
+    __dn_mos_m((dncx,dncy), 1)
+    S: circle invis rad 0 at (gDrain_x,gDrain_y)
+    G: circle invis rad 0 at (gGate_x,gGate_y)
+    D: circle invis rad 0 at (gSrc_x,gSrc_y)
+  ] with .At at $1
+}
 # nmos4(C, model) / pmos4(C, model): the same symbols with the body as
 # its own pin, a stub 0.24 in right of the D/S leads (B); nothing ties
 # it to the source. The model text moves up, clear of the stub.
@@ -465,6 +499,44 @@ define __dn_mos4_geom {
   line from (mx+0.16,my) to (mx+0.4,my)
   gGate_x=mx-0.4; gGate_y=my; gDrain_x=mx+0.16; gDrain_y=my+0.36; gSrc_x=mx+0.16; gSrc_y=my-0.36
 }
+# nmos4_m(C, model) / pmos4_m(C, model): nmos4 and pmos4 mirrored, gate
+# at the right, the body stub and the text at the left.
+define nmos4_m {
+  [ dncx=$1.x; dncy=$1.y
+    At: circle invis rad 0 at (dncx,dncy)
+    __dn_label($2,$3,dncx-0.26,dncy+0.24,rjust)
+    __dn_mos4_geom_m((dncx,dncy))
+    arrow from (dncx-0.16,dncy) to (dncx+0.08,dncy)
+    __dn_mos_pins
+    B: circle invis rad 0 at (dncx-0.4,dncy)
+  ] with .At at $1
+}
+define pmos4_m {
+  [ dncx=$1.x; dncy=$1.y
+    At: circle invis rad 0 at (dncx,dncy)
+    __dn_label($2,$3,dncx-0.26,dncy+0.24,rjust)
+    __dn_mos4_geom_m((dncx,dncy))
+    arrow from (dncx+0.08,dncy) to (dncx-0.16,dncy)
+    S: circle invis rad 0 at (gDrain_x,gDrain_y)
+    G: circle invis rad 0 at (gGate_x,gGate_y)
+    D: circle invis rad 0 at (gSrc_x,gSrc_y)
+    B: circle invis rad 0 at (dncx-0.4,dncy)
+  ] with .At at $1
+}
+define __dn_mos4_geom_m {
+  mx=$1.x; my=$1.y
+  line from (mx+0.4,my) to (mx+0.2,my)
+  line from (mx+0.2,my-0.18) to (mx+0.2,my+0.18)
+  line from (mx+0.08,my+0.07) to (mx+0.08,my+0.18)
+  line from (mx+0.08,my-0.055) to (mx+0.08,my+0.055)
+  line from (mx+0.08,my-0.18) to (mx+0.08,my-0.07)
+  line from (mx+0.08,my+0.125) to (mx-0.16,my+0.125)
+  line from (mx-0.16,my+0.125) to (mx-0.16,my+0.36)
+  line from (mx+0.08,my-0.125) to (mx-0.16,my-0.125)
+  line from (mx-0.16,my-0.125) to (mx-0.16,my-0.36)
+  line from (mx-0.16,my) to (mx-0.4,my)
+  gGate_x=mx+0.4; gGate_y=my; gDrain_x=mx-0.16; gDrain_y=my+0.36; gSrc_x=mx-0.16; gSrc_y=my-0.36
+}
 
 # njfet(C, model) / pjfet(C, model): gate left, drain up.
 define njfet {
@@ -479,6 +551,38 @@ define pjfet {
     At: circle invis rad 0 at (dncx,dncy)
     __dn_label($2,$3,dncx+0.26,dncy,ljust)
     __pjfet((dncx,dncy)); __dn_mos_pins
+  ] with .At at $1
+}
+# njfet_m(C, model) / pjfet_m(C, model): the same two mirrored, gate at
+# the right and the text at the left.
+define __dn_jfet_m {
+  mx=$1.x; my=$1.y
+  line from (mx+0.12,my-0.2) to (mx+0.12,my+0.2)
+  if $2 == 0 then {
+    line from (mx+0.4,my) to (mx+0.24,my)
+    arrow from (mx+0.24,my) to (mx+0.12,my)
+  } else {
+    line from (mx+0.4,my) to (mx+0.28,my)
+    arrow from (mx+0.12,my) to (mx+0.28,my)
+  }
+  line from (mx+0.12,my+0.13) to (mx-0.16,my+0.13)
+  line from (mx-0.16,my+0.13) to (mx-0.16,my+0.36)
+  line from (mx+0.12,my-0.13) to (mx-0.16,my-0.13)
+  line from (mx-0.16,my-0.13) to (mx-0.16,my-0.36)
+  gGate_x=mx+0.4; gGate_y=my; gDrain_x=mx-0.16; gDrain_y=my+0.36; gSrc_x=mx-0.16; gSrc_y=my-0.36
+}
+define njfet_m {
+  [ dncx=$1.x; dncy=$1.y
+    At: circle invis rad 0 at (dncx,dncy)
+    __dn_label($2,$3,dncx-0.26,dncy,rjust)
+    __dn_jfet_m((dncx,dncy), 0); __dn_mos_pins
+  ] with .At at $1
+}
+define pjfet_m {
+  [ dncx=$1.x; dncy=$1.y
+    At: circle invis rad 0 at (dncx,dncy)
+    __dn_label($2,$3,dncx-0.26,dncy,rjust)
+    __dn_jfet_m((dncx,dncy), 1); __dn_mos_pins
   ] with .At at $1
 }
 
@@ -651,6 +755,71 @@ define __dn_tline {
 }
 define tline    { [ __dn_val($1,$2,0.3,$3); __dn_tline($1,$2) ] with .P1 at $1 }
 define ltraline { [ __dn_val($1,$2,0.3,$3); __dn_tline($1,$2) ] with .P1 at $1 }
+
+# --- distributed lines (U, P) ----------------------------------------------
+# A point `$1` along P1 -> P2 and `$2` to its left, from the variables
+# the caller set (dnax … dnpy).
+define __dn_at { (dnax+dnux*($1)+dnpx*($2),dnay+dnuy*($1)+dnpy*($2)) }
+define __dn_axis {
+  dnax=$1.x; dnay=$1.y; dnbx=$2.x; dnby=$2.y
+  dndx=dnbx-dnax; dndy=dnby-dnay; dnl=sqrt(dndx*dndx+dndy*dndy)
+  dnux=dndx/dnl; dnuy=dndy/dnl; dnpx=0-dnuy; dnpy=dnux
+}
+# urc(P1, P2, model): a uniform distributed RC line (`U1 P1 P2 N1 UMOD
+# L=1m`). The resistive strip runs from P1 to P2; the plate beside it
+# is the other side of its capacitance, and its lead ends at N1, 0.4 in
+# to the right of the P1 -> P2 direction (below a left-to-right line).
+define __dn_urc {
+  __dn_axis($1,$2)
+  dntb=0.6; if dnl < 1.0 then { dntb=dnl-0.4 }
+  dnt0=(dnl-dntb)/2; dnt1=dnt0+dntb; dntm=dnl/2
+  line from __dn_at(0,0) to __dn_at(dnt0,0)
+  line from __dn_at(dnt0,0.08) to __dn_at(dnt1,0.08) then to __dn_at(dnt1,-0.08) \
+    then to __dn_at(dnt0,-0.08) then to __dn_at(dnt0,0.08)
+  line from __dn_at(dnt1,0) to __dn_at(dnl,0)
+  line from __dn_at(dnt0,-0.16) to __dn_at(dnt1,-0.16)
+  line from __dn_at(dntm,-0.16) to __dn_at(dntm,-0.4)
+  P1: circle invis rad 0 at __dn_at(0,0)
+  P2: circle invis rad 0 at __dn_at(dnl,0)
+  N1: circle invis rad 0 at __dn_at(dntm,-0.4)
+}
+define urc { [ __dn_val($1,$2,0.3,$3); __dn_urc($1,$2) ] with .P1 at $1 }
+# cpline(P1, P2, model, n): n coupled lines over a common reference (a
+# `P` card of the `cpl` model; n is 1 to 4, 2 when left out). The first
+# conductor runs from P1 to P2 and the others beside it, 0.3 in apart,
+# to the right of the P1 -> P2 direction; the last line, dashed, is
+# the reference. Pins in card order: I1 … In, Ri, O1 … On, Ro
+# (`P1 I1 I2 Ri O1 O2 Ro PMOD`).
+define __dn_cpline {
+  __dn_axis($1,$2)
+  if "$3" == "" then { dncn=2 } else { dncn=$3 }
+  dnt0=0.2; dnt1=dnl-0.2
+  for dnck=0 to dncn-1 do {
+    line from __dn_at(0,0-0.3*dnck) to __dn_at(dnl,0-0.3*dnck)
+  }
+  line from __dn_at(0,0-0.3*dncn) to __dn_at(dnt0,0-0.3*dncn)
+  line dashed 0.04 from __dn_at(dnt0,0-0.3*dncn) to __dn_at(dnt1,0-0.3*dncn)
+  line from __dn_at(dnt1,0-0.3*dncn) to __dn_at(dnl,0-0.3*dncn)
+  line from __dn_at(dnt0,0.15) to __dn_at(dnt1,0.15) then to __dn_at(dnt1,0-0.3*dncn-0.15) \
+    then to __dn_at(dnt0,0-0.3*dncn-0.15) then to __dn_at(dnt0,0.15)
+  I1: circle invis rad 0 at __dn_at(0,0)
+  O1: circle invis rad 0 at __dn_at(dnl,0)
+  if dncn >= 2 then {
+    I2: circle invis rad 0 at __dn_at(0,-0.3)
+    O2: circle invis rad 0 at __dn_at(dnl,-0.3)
+  }
+  if dncn >= 3 then {
+    I3: circle invis rad 0 at __dn_at(0,-0.6)
+    O3: circle invis rad 0 at __dn_at(dnl,-0.6)
+  }
+  if dncn >= 4 then {
+    I4: circle invis rad 0 at __dn_at(0,-0.9)
+    O4: circle invis rad 0 at __dn_at(dnl,-0.9)
+  }
+  Ri: circle invis rad 0 at __dn_at(0,0-0.3*dncn)
+  Ro: circle invis rad 0 at __dn_at(dnl,0-0.3*dncn)
+}
+define cpline { [ __dn_val($1,$2,0.3,$3); __dn_cpline($1,$2,$4) ] with .I1 at $1 }
 
 # --- ground -------------------------------------------------------------------
 # ground(P): node 0 at P (symbol hangs below P).

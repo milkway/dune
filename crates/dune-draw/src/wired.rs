@@ -23,7 +23,8 @@
 //!   What hangs from the common node of a matched pair of transistors
 //!   (a differential pair) is drawn midway between the two, and the one
 //!   at the right is drawn mirrored, its base outwards. Transistors
-//!   that share their base node (a current mirror) face each other:
+//!   that share their base node, one of them wired as a diode (a
+//!   current mirror), face each other:
 //!   the one at the left is the mirrored one.
 //! * **Wires.** A node of level `L` runs below row `L`; the nodes of a
 //!   level share a height when their wires do not meet. A pin reaches it straight when it points that way, and
@@ -79,7 +80,8 @@ fn links(e: &Elem) -> Vec<(usize, usize)> {
         Shape::TwoTerm | Shape::Dep4 | Shape::Switch => vec![(0, 1)],
         Shape::Centered => vec![(0, 2)],
         Shape::Sub => (1..e.pins.len()).map(|k| (0, k)).collect(),
-        Shape::Line => vec![(0, 2), (0, 1), (2, 3)],
+        Shape::Line if e.pins.len() == 4 => vec![(0, 2), (0, 1), (2, 3)],
+        Shape::Line => (1..e.pins.len()).map(|k| (0, k)).collect(),
     }
 }
 
@@ -488,6 +490,17 @@ pub(crate) fn body(elems: &[Elem], nets: &Nets, hints: &Hints) -> Result<String,
                 && wired(&ea.pins[k].node)
                 // Two in parallel are not a mirror.
                 && key(&ea.pins[0].node) != key(&eb.pins[0].node)
+                // A mirror has a transistor wired as a diode on that
+                // node; without one the shared node is only an input
+                // (devices of a test bench under one gate voltage).
+                && elems.iter().any(|d| {
+                    d.mirror
+                        && d.pins.get(k).is_some_and(|p| {
+                            (p.name == "B" || p.name == "G")
+                                && key(&p.node) == key(&ea.pins[k].node)
+                                && key(&d.pins[0].node) == key(&p.node)
+                        })
+                })
             {
                 facing[a].push(b);
                 facing[b].push(a);

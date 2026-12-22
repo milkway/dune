@@ -78,9 +78,9 @@ fn a_deck_with_subcircuits_goes_to_standard_output() {
 fn what_cannot_be_drawn_is_said() {
     let dir = tempfile::tempdir().unwrap();
     let deck = dir.path().join("b.cir");
-    std::fs::write(&deck, "t\nU1 a 0 V=1\nR1 a 0 1k\n.op\n.end\n").unwrap();
+    std::fs::write(&deck, "t\nA1 a 0 V=1\nR1 a 0 1k\n.op\n.end\n").unwrap();
     let out = dune().args(["draw"]).arg(&deck).output().unwrap();
     assert!(!out.status.success());
     let err = String::from_utf8_lossy(&out.stderr);
-    assert!(err.contains("line 2") && err.contains("letter U"), "{err}");
+    assert!(err.contains("line 2") && err.contains("letter A"), "{err}");
 }

@@ -125,7 +125,7 @@ assert.throws(() => renderPic(rc, { snap: 1 }), (e) => e.kind === 'options');
   assert.match(sub.pic, /\.subckt half a b\n\. R1 a b 1k\n\.ends/, 'drawDeck: subcircuits are in the figure');
   assert.ok(simulatePic(sub.pic), 'and the figure runs with them');
   assert.throws(
-    () => drawDeck('t\nU1 a 0 V=1\nR1 a 0 1k\n.end\n'),
+    () => drawDeck('t\nA1 a 0 V=1\nR1 a 0 1k\n.end\n'),
     (e) => e.kind === 'draw' && e.diagnostics.length === 1 && e.diagnostics[0].line === 2,
     'drawDeck: a card a figure cannot carry is named',
   );
