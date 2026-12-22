@@ -1126,3 +1126,20 @@ fn a_card_outside_the_picture_is_reported() {
             .all(|d| d.kind != PicDiagKind::SkippedText)
     );
 }
+
+#[test]
+fn a_subcircuit_body_is_written_with_a_dot_before_each_card() {
+    let src = ".PS\nspice = 1\nV1: vsource((0,1), (0,0), 2)\nground(V1.N)\n\
+               X1: subckt2((1,1), (2,1), half)\nline from V1.P to X1.P1\n\
+               R2: resistor((2,1), (2,0), 1k)\nground(R2.N)\n\
+               .subckt half a b\n. R1 a b 1k\n.\tC1 b 0 1n\n+ ic=0\n.ends\n\
+               . R9 x y 1\n.op\n.PE\n";
+    let ex = dune_pic::extract(src, &dune_pic::ExtractOptions::default()).unwrap();
+    let n = &ex.netlist;
+    assert!(
+        n.contains(".subckt half a b\nR1 a b 1k\nC1 b 0 1n\n+ ic=0\n.ends\n"),
+        "{n}"
+    );
+    // Outside a subcircuit the line is not a card.
+    assert!(n.contains("\n. R9 x y 1\n"), "{n}");
+}

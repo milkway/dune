@@ -604,10 +604,10 @@ class Drawn:
     Attributes:
         pic: The figure: pic source marked ``spice = 1``.
         layout: The layout it has, ``"wired"`` or ``"grid"``.
-        subckts: The deck's ``.subckt`` definitions, or ``None`` when it has
-            none. A figure carries cards, not their bodies, so it reads the
-            definitions with ``.include`` under the name ``subckt_file``.
-        subckt_file: That name.
+        subckts: Always ``None``: the deck's ``.subckt`` definitions are in
+            the figure, each card of a body as a line ``. card``. (Up to
+            0.11 they came here, for a file the figure included.)
+        subckt_file: Not used.
         warnings: What the drawing leaves out or assumes.
     """
 
@@ -662,8 +662,8 @@ def draw(
         layout: See :data:`DrawLayout`.
         columns: With the grid, the elements per row; ``None`` for a
             near-square grid.
-        subckt_file: The name the figure gives, in its ``.include`` card, to
-            the file of the deck's subcircuit definitions.
+        subckt_file: Not used; the figure carries the deck's subcircuit
+            definitions itself.
         includes: For deck text, the files its ``.include`` cards read, keyed
             by the path the card names; they are read only to verify.
         verify: Read the figure back and compare it with the deck.

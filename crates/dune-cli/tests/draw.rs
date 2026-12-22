@@ -43,10 +43,10 @@ fn a_deck_becomes_a_figure_that_extracts_and_runs() {
 
     let pic = std::fs::read_to_string(&fig).unwrap();
     assert!(pic.contains("X1: subckt2("));
-    assert!(pic.contains(".include div.sub"));
+    // The subcircuit is in the figure, its body as `. card` lines.
+    assert!(pic.contains(".subckt load a b\n. R1 a b 2k\n.ends\n"));
     assert!(pic.contains(".print dc v(N2)"));
-    let sub = std::fs::read_to_string(dir.path().join("div.sub")).unwrap();
-    assert_eq!(sub, ".subckt load a b\nR1 a b 2k\n.ends\n");
+    assert!(!dir.path().join("div.sub").exists());
     assert!(
         std::fs::read_to_string(dir.path().join("div.svg"))
             .unwrap()
@@ -65,13 +65,13 @@ fn a_deck_becomes_a_figure_that_extracts_and_runs() {
 }
 
 #[test]
-fn subcircuits_need_a_named_figure() {
+fn a_deck_with_subcircuits_goes_to_standard_output() {
     let dir = tempfile::tempdir().unwrap();
     let deck = dir.path().join("div.cir");
     std::fs::write(&deck, DECK).unwrap();
     let out = dune().args(["draw"]).arg(&deck).output().unwrap();
-    assert!(!out.status.success());
-    assert!(String::from_utf8_lossy(&out.stderr).contains("-o"));
+    assert!(out.status.success());
+    assert!(String::from_utf8_lossy(&out.stdout).contains(". R1 a b 2k"));
 }
 
 #[test]

@@ -23,8 +23,8 @@
 #'   made, else grid.
 #' @param columns With the grid, the elements per row; `NULL` for a
 #'   near-square grid.
-#' @param subckt_file The name the figure gives, in its `.include` card,
-#'   to the file of the deck's subcircuit definitions.
+#' @param subckt_file Not used: the figure carries the deck's subcircuit
+#'   definitions itself, each card of a body as a line `. card`.
 #' @param includes For a netlist given as text only: the files its
 #'   `.include` cards read, as in [spice_run()]. They are read only to
 #'   verify.
@@ -33,12 +33,10 @@
 #' @return A `spice_drawn`: a list with
 #'   * `pic`: the figure, one string;
 #'   * `layout`: the layout it has, `"wired"` or `"grid"`;
-#'   * `subckts`: the deck's `.subckt` definitions, or `NA` when it has
-#'     none. A figure carries cards, not their bodies, so it reads the
-#'     definitions with `.include` under the name `subckt_file`;
-#'   * `subckt_file`: that name;
-#'   * `includes`: what to give [spice_pic()] as `includes` with `pic`: a
-#'     named character vector with the subcircuit definitions, or empty;
+#'   * `subckts`: always `NA`; the deck's `.subckt` definitions are in
+#'     the figure;
+#'   * `subckt_file`: not used;
+#'   * `includes`: an empty character vector;
 #'   * `warnings`: a tibble (`line`, the card's line in the deck, and
 #'     `text`) of what the drawing leaves out or assumes.
 #'

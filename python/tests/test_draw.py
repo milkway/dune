@@ -43,15 +43,14 @@ def test_cards_a_figure_cannot_carry_are_named() -> None:
     assert "line 2" in str(err)
 
 
-def test_subcircuits_come_apart_and_the_figure_still_runs() -> None:
+def test_subcircuits_go_in_the_figure_and_it_still_runs() -> None:
     deck = (
         "t\n.subckt half a b\nR1 a b 1k\n.ends\n"
         "V1 1 0 2\nX1 1 2 half\nR2 2 0 1k\n.op\n.end\n"
     )
-    d = spice.pic.draw(deck, subckt_file="parts.sub")
-    assert d.subckts is not None and ".subckt half" in d.subckts
-    assert d.includes == {"parts.sub": d.subckts}
-    assert ".include parts.sub" in d.pic
+    d = spice.pic.draw(deck)
+    assert d.subckts is None and d.includes == {}
+    assert ".subckt half a b\n. R1 a b 1k\n.ends" in d.pic
     assert float(spice.simulate(d.extract())[0].column("v(n2)")[0]) == pytest.approx(1.0)
 
 

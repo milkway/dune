@@ -27,8 +27,8 @@ made, else grid.}
 \item{columns}{With the grid, the elements per row; \code{NULL} for a
 near-square grid.}
 
-\item{subckt_file}{The name the figure gives, in its \code{.include} card,
-to the file of the deck's subcircuit definitions.}
+\item{subckt_file}{Not used: the figure carries the deck's subcircuit
+definitions itself, each card of a body as a line \code{. card}.}
 
 \item{includes}{For a netlist given as text only: the files its
 \code{.include} cards read, as in \code{\link[=spice_run]{spice_run()}}. They are read only to
@@ -41,12 +41,10 @@ A \code{spice_drawn}: a list with
 \itemize{
 \item \code{pic}: the figure, one string;
 \item \code{layout}: the layout it has, \code{"wired"} or \code{"grid"};
-\item \code{subckts}: the deck's \code{.subckt} definitions, or \code{NA} when it has
-none. A figure carries cards, not their bodies, so it reads the
-definitions with \code{.include} under the name \code{subckt_file};
-\item \code{subckt_file}: that name;
-\item \code{includes}: what to give \code{\link[=spice_pic]{spice_pic()}} as \code{includes} with \code{pic}: a
-named character vector with the subcircuit definitions, or empty;
+\item \code{subckts}: always \code{NA}; the deck's \code{.subckt} definitions are in
+the figure;
+\item \code{subckt_file}: not used;
+\item \code{includes}: an empty character vector;
 \item \code{warnings}: a tibble (\code{line}, the card's line in the deck, and
 \code{text}) of what the drawing leaves out or assumes.
 }

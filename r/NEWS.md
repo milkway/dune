@@ -10,6 +10,13 @@
   wired|grid`, `order V1 R1 ...`, `level NODE N`, `supply NODE`, `pose
   R1 up|down|flat`.
 
+* **A subcircuit written in the figure.** Between `.subckt` and `.ends`
+  a line that is a dot, a blank and a card (`. R1 a b 1k`) is that
+  card, so a figure can carry the body of a subcircuit and needs no
+  file beside it. `spice_draw()` writes a deck's definitions that way:
+  `subckts` is always `NA`, `includes` is empty and the `subckt_file`
+  argument is not used.
+
 * **A MOSFET of three nodes in a figure.** The prelude gains `nmos3`
   and `pmos3`, with no body pin: the block extracts as `M d g s model`,
   the card of a power MOSFET (`vdmos`).
