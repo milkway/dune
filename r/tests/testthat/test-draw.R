@@ -37,16 +37,16 @@ test_that("cards a figure cannot carry are named", {
   expect_match(conditionMessage(err), "line 2", fixed = TRUE)
 })
 
-test_that("subcircuits come apart and the figure still runs", {
+test_that("subcircuits go in the figure and it still runs", {
   deck <- c(
     "t", ".subckt half a b", "R1 a b 1k", ".ends",
     "V1 1 0 2", "X1 1 2 half", "R2 2 0 1k", ".op", ".end"
   )
-  d <- spice_draw(deck, subckt_file = "parts.sub")
-  expect_match(d$subckts, ".subckt half", fixed = TRUE)
-  expect_named(d$includes, "parts.sub")
-  expect_match(d$pic, ".include parts.sub", fixed = TRUE)
-  res <- spice_run(spice_pic(d$pic, includes = d$includes))
+  d <- spice_draw(deck)
+  expect_true(is.na(d$subckts))
+  expect_length(d$includes, 0)
+  expect_match(d$pic, ".subckt half a b\n. R1 a b 1k\n.ends", fixed = TRUE)
+  res <- spice_run(spice_pic(d$pic))
   expect_equal(spice_plots(res)[[1]]$values[["v(n2)"]], 1, tolerance = 1e-9)
 })
 

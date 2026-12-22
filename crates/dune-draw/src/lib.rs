@@ -69,8 +69,8 @@ pub struct Options {
     pub layout: Layout,
     /// Elements per row of the grid; `None` picks a near-square grid.
     pub columns: Option<usize>,
-    /// The name the figure gives the file of subcircuit definitions in
-    /// its `.include` card ([`Drawn::subckts`]).
+    /// Not used: the figure carries the deck's subcircuit definitions
+    /// itself since 0.12, and names no file for them.
     pub subckt_file: String,
 }
 
@@ -124,11 +124,9 @@ pub struct Drawn {
     /// The layout the figure has: [`Layout::Wired`] or
     /// [`Layout::Grid`].
     pub layout: Layout,
-    /// The deck's `.subckt` definitions, when it has any. A figure
-    /// carries dot cards only, so the bodies go in a file of their own,
-    /// which the figure reads with `.include` under the name
-    /// [`Options::subckt_file`]: write this text there, beside the
-    /// figure.
+    /// Always `None` since 0.12: the deck's `.subckt` definitions are
+    /// in the figure, each card of a body as a line `. card` between
+    /// `.subckt` and `.ends`.
     pub subckts: Option<String>,
     /// What the drawing leaves out or assumes.
     pub warnings: Vec<Message>,
@@ -1210,12 +1208,19 @@ pub fn draw(deck: &str, opts: &Options) -> Result<Drawn, DrawError> {
     }
 
     pic.push('\n');
-    let subckts = if subckt_lines.is_empty() {
-        None
-    } else {
-        pic.push_str(&format!(".include {}\n", opts.subckt_file));
-        Some(subckt_lines.join("\n") + "\n")
-    };
+    // A figure passes on only the lines that begin with a dot: a card
+    // of a subcircuit's body is written `. card`, which `dune pic`
+    // reads back as the card.
+    for line in &subckt_lines {
+        if !line.starts_with('.') {
+            pic.push_str(". ");
+        }
+        pic.push_str(line);
+        pic.push('\n');
+    }
+    if !subckt_lines.is_empty() {
+        pic.push('\n');
+    }
     for card in directives {
         pic.push_str(&rename_in_directive(&card.text, &renames));
         pic.push('\n');
@@ -1225,7 +1230,7 @@ pub fn draw(deck: &str, opts: &Options) -> Result<Drawn, DrawError> {
     Ok(Drawn {
         pic,
         layout,
-        subckts,
+        subckts: None,
         warnings: b.warnings,
     })
 }
@@ -1516,7 +1521,13 @@ mod tests {
         let deck = "t\n.subckt load a\nR1 a 0 1k\n.ends\nV1 in 0 1\nR2 in out 1k\nX1 out load\n.op\n.end\n";
         let d = draw(deck, &Options::default()).unwrap();
         assert!(d.pic.contains("X1: subckt1("), "{}", d.pic);
-        assert!(d.subckts.is_some());
+        // The definition is in the figure, its body as `. card` lines.
+        assert!(
+            d.pic.contains(".subckt load a\n. R1 a 0 1k\n.ends\n"),
+            "{}",
+            d.pic
+        );
+        assert!(d.subckts.is_none());
     }
 
     #[test]

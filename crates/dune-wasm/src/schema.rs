@@ -1069,9 +1069,8 @@ impl PlotJson {
 /// * `layout` — `"auto"` (default: wired when it can be made), `"wired"`
 ///   or `"grid"`;
 /// * `columns` — with the grid, elements per row;
-/// * `subcktFile` — the name the figure gives, in its `.include` card,
-///   to the file of the deck's subcircuit definitions (default
-///   `subckts.sub`);
+/// * `subcktFile` — not used: the figure carries the deck's subcircuit
+///   definitions;
 /// * `includes` — the files the deck includes, by the name it gives
 ///   them (as in `simulate`);
 /// * `verify` — read the figure back and compare it with the deck
@@ -1106,9 +1105,8 @@ pub struct DrawJson {
     pub pic: String,
     /// The layout it has: `"wired"` or `"grid"`.
     pub layout: String,
-    /// The deck's `.subckt` definitions, which the figure reads with
-    /// `.include` under the name `subcktFile`: give this text under
-    /// that name among the `includes` of `extract_pic`/`simulate_pic`.
+    /// Always `None`: the deck's `.subckt` definitions are in the
+    /// figure.
     pub subckts: Option<String>,
     #[serde(rename = "subcktFile")]
     pub subckt_file: String,

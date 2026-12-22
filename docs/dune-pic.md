@@ -252,8 +252,10 @@ flat (E3) não são usadas — os elementos continuam blocos rotulados.
   (`crates/dune-pic/src/spice.pic`; morava em `corpus/pic/` até a
   0.1.0). Fora do crate, `cargo package` — e com ele o sdist do
   Python e o tarball vendorizado do R — não levava o arquivo.
-- `X` (opamp ou `subcktN`) emite o cartão, mas o corpo `.subckt` não cabe em linhas `.`
-  (linhas de corpo não começam com `.`) — precisa de `.include`,
+- `X` (opamp ou `subcktN`) emite o cartão. O corpo do `.subckt` vai
+  na figura com um ponto e um espaço na frente de cada cartão
+  (`. R1 a b 1k`, só entre `.subckt` e `.ends`; fora dali a linha passa
+  como está), ou num arquivo lido com `.include`,
   resolvido relativo à figura. Testado em `opamp.pic` +
   `opamp_ideal.sub` (ganho fechado com A finito a 1e-5).
 - O `define tline` do prelude **sombreia** o `tline` do std

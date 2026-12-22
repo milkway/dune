@@ -42,9 +42,8 @@ const USAGE: &str = "usage: dune -b INPUT.cir [-r OUTPUT.raw]\n       \
                      dune pic --libspice-sub > libspice.sub\n       \
                      dune draw DECK.cir [-o FIGURE.pic] [--svg FIGURE.svg] [--layout NAME]\n\n\
                      draw: write the netlist as a pic figure that `dune pic` reads back\n  \
-                     -o FILE           the figure (default: standard output). The\n                    \
-                     deck's `.subckt` definitions go beside it, in FILE with\n                    \
-                     the extension `sub`, which the figure includes\n  \
+                     -o FILE           the figure (default: standard output); a\n                    \
+                     `.subckt` of the deck is written in it\n  \
                      --svg FILE        also write the figure's SVG\n  \
                      --layout NAME     wired: nodes as wires, ground below and supplies\n                    \
                      on top; grid: one element per cell, pins end in the\n                    \
@@ -172,11 +171,6 @@ fn draw_main(args: impl Iterator<Item = String>) -> Result<()> {
     };
     let deck = std::fs::read_to_string(&input)
         .with_context(|| format!("cannot read {}", input.display()))?;
-    let sub_path = output.as_ref().map(|o| o.with_extension("sub"));
-    if let Some(name) = sub_path.as_ref().and_then(|p| p.file_name()) {
-        opts.subckt_file = name.to_string_lossy().into_owned();
-    }
-
     let drawn = dune_draw::draw(&deck, &opts).map_err(|e| anyhow::anyhow!("{e}"))?;
     for w in &drawn.warnings {
         eprintln!("warning: {}:{}: {}", input.display(), w.line, w.text);
@@ -185,15 +179,6 @@ fn draw_main(args: impl Iterator<Item = String>) -> Result<()> {
         dune_draw::verify(&deck, &input, &drawn, &opts).map_err(|e| {
             anyhow::anyhow!("{e}\n(a fault of `dune draw`; --no-verify writes the figure anyway)")
         })?;
-    }
-    if let Some(subckts) = &drawn.subckts {
-        let Some(path) = &sub_path else {
-            bail!(
-                "the deck defines subcircuits, which go in a file beside the figure: name the figure with -o"
-            );
-        };
-        std::fs::write(path, subckts)
-            .with_context(|| format!("cannot write {}", path.display()))?;
     }
     if let Some(path) = &svg {
         let image = dune_pic::render_svg(&drawn.pic, &dune_pic::ExtractOptions::default())

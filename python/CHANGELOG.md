@@ -1,5 +1,14 @@
 # Changelog — spice3 (Python)
 
+## Unreleased
+
+- **A subcircuit written in the figure.** Between `.subckt` and `.ends`
+  a line that is a dot, a blank and a card (`. R1 a b 1k`) is that
+  card, so a figure can carry the body of a subcircuit and needs no
+  file beside it. `spice.pic.draw` writes a deck's definitions that
+  way: `Drawn.subckts` is always `None` now, `Drawn.includes` is empty
+  and the `subckt_file` argument is not used.
+
 ## 0.11.1
 
 - Built on dune 0.11.1.

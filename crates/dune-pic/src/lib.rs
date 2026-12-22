@@ -55,7 +55,9 @@
 //! * **directives** (D-0004 §4): column-1 `.` lines (rpic's
 //!   `Drawing.passthrough`, the troff rule), with their column-1 `+`
 //!   continuations, pass through to the netlist in source order; a user
-//!   `.end` is dropped and one is appended.
+//!   `.end` is dropped and one is appended. Between `.subckt` and
+//!   `.ends` a line `. R1 a b 1k` (dot, blank, card) is the card: the
+//!   body of a subcircuit written in the figure;
 //!
 //! The figure must set `spice = 1` (D-0004 §5) or extraction refuses.
 
@@ -700,12 +702,13 @@ fn compile(src: &str, opts: &ExtractOptions) -> Result<Compiled, PicError> {
     // Directives: the user's passthrough entries (a prelude has none of
     // its own to contribute). rpic folds the column-1 `+` continuations
     // of a request into its entry, one line per `\n`.
-    let directives = drawing
+    let mut directives: Vec<String> = drawing
         .passthrough
         .iter()
         .filter(|l| l.span.file.is_none() && l.span.line > prelude_lines)
         .map(|l| directive_text(&l.text))
         .collect();
+    subckt_bodies(&mut directives);
     let element_macros = prelude
         .lines()
         .filter_map(|l| l.trim_start().strip_prefix("define"))
@@ -735,6 +738,32 @@ fn directive_text(text: &str) -> String {
         out.push_str(cont.trim());
     }
     out
+}
+
+/// The body of a subcircuit written in the figure. Between `.subckt`
+/// and its `.ends` a line that is a dot, a blank and a card --
+/// `. R1 a b 1k` -- is that card: an element card does not begin with
+/// a dot, and only a line that does passes through a figure. Anywhere
+/// else such a line is left as it is.
+fn subckt_bodies(directives: &mut [String]) {
+    let is = |line: &str, word: &str| {
+        line.split_whitespace()
+            .next()
+            .is_some_and(|w| w.eq_ignore_ascii_case(word))
+    };
+    let mut depth = 0usize;
+    for dir in directives {
+        if is(dir, ".subckt") {
+            depth += 1;
+        } else if is(dir, ".ends") {
+            depth = depth.saturating_sub(1);
+        } else if let Some(card) = dir
+            .strip_prefix('.')
+            .filter(|c| depth > 0 && c.starts_with([' ', '\t']))
+        {
+            *dir = card.trim_start().to_string();
+        }
+    }
 }
 
 /// Map a position in the prelude+user stream back to its source.

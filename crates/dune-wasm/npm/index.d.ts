@@ -27,8 +27,7 @@ export interface DrawOptions {
   /** With the grid: elements per row. */
   columns?: number | null;
   /**
-   * The name the figure gives, in its `.include` card, to the file of the
-   * deck's subcircuit definitions; default `subckts.sub`.
+   * Not used: the figure carries the deck's subcircuit definitions.
    */
   subcktFile?: string | null;
   /** The files the deck includes, by the name it gives them. */
@@ -46,9 +45,8 @@ export interface DrawnDeck {
   /** The layout the figure has. */
   layout: 'wired' | 'grid';
   /**
-   * The deck's `.subckt` definitions, or `null` when it has none. The
-   * figure reads them with `.include <subcktFile>`: give this text under
-   * that name among the `includes` of `simulatePic`.
+   * Always `null`: the deck's `.subckt` definitions are in the figure,
+   * each card of a body as a line `. card`.
    */
   subckts: string | null;
   subcktFile: string;

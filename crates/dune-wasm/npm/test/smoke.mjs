@@ -121,8 +121,9 @@ assert.throws(() => renderPic(rc, { snap: 1 }), (e) => e.kind === 'options');
   assert.equal(extractPic(drawn.pic).diagnostics.length, 0, 'drawDeck: the figure extracts clean');
   assert.equal(drawDeck(deck, { layout: 'grid' }).layout, 'grid');
   const sub = drawDeck('t\n.subckt half a b\nR1 a b 1k\n.ends\nV1 1 0 2\nX1 1 2 half\nR2 2 0 1k\n.op\n.end\n');
-  assert.match(sub.subckts, /\.subckt half/, 'drawDeck: subcircuits come apart');
-  assert.ok(simulatePic(sub.pic, { includes: { [sub.subcktFile]: sub.subckts } }), 'and the figure runs with them');
+  assert.equal(sub.subckts, null);
+  assert.match(sub.pic, /\.subckt half a b\n\. R1 a b 1k\n\.ends/, 'drawDeck: subcircuits are in the figure');
+  assert.ok(simulatePic(sub.pic), 'and the figure runs with them');
   assert.throws(
     () => drawDeck('t\nU1 a 0 V=1\nR1 a 0 1k\n.end\n'),
     (e) => e.kind === 'draw' && e.diagnostics.length === 1 && e.diagnostics[0].line === 2,

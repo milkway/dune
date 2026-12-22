@@ -75,11 +75,20 @@ valor. A figura continua mostrando o nó pelo nome que a netlist deu.
 
 ## Subcircuitos
 
-Uma figura só carrega cartões de ponto, então o corpo de um `.subckt`
-não cabe nela. As definições vão para um arquivo ao lado da figura —
-`figura.sub` para `-o figura.pic` — e a figura o lê com `.include`. Na
-biblioteca, `Drawn::subckts` é esse texto e `Options::subckt_file` o
-nome que a figura usa.
+As definições `.subckt` da netlist vão na própria figura. Uma figura só
+passa adiante as linhas que começam com ponto, então cada cartão do
+corpo é escrito com um ponto e um espaço na frente, entre `.subckt` e
+`.ends`, e o `dune pic` devolve o cartão:
+
+```
+.subckt load a b
+. R1 a b 2k
+.ends
+```
+
+Até a 0.11 as definições iam para um arquivo ao lado (`figura.sub`) que
+a figura lia com `.include`; `Drawn::subckts` e `Options::subckt_file`
+continuam na biblioteca, sem uso (`subckts` é sempre vazio).
 
 ## Os layouts
 
@@ -198,8 +207,8 @@ devolve `{ pic, layout, subckts, subcktFile, warnings }` já conferido
 `grid`), `columns`, `subcktFile` e `includes` (os arquivos que a netlist
 inclui, pelo nome). Netlist que não dá para desenhar lança erro de tipo
 `draw`, com um diagnóstico por cartão. A figura vai direto para
-`renderPic`, `extractPic` e `simulatePic`; com subcircuitos, o texto de
-`subckts` entra nos `includes` com o nome `subcktFile`.
+`renderPic`, `extractPic` e `simulatePic`, subcircuitos incluídos
+(`subckts` é sempre `null` e `subcktFile` não é usado desde a 0.23).
 
 ## Python e R
 
