@@ -284,7 +284,7 @@ checksum = "930c7171c8df9fb1782bdf9b918ed9ed2d33d1d22300abb754f9085bc48bf8e8"
 
 [[package]]
 name = "dune-cli"
-version = "0.11.0"
+version = "0.11.1"
 dependencies = [
  "anyhow",
  "dune-core",
@@ -299,7 +299,7 @@ dependencies = [
 
 [[package]]
 name = "dune-core"
-version = "0.11.0"
+version = "0.11.1"
 dependencies = [
  "criterion",
  "dune-netlist",
@@ -314,7 +314,7 @@ dependencies = [
 
 [[package]]
 name = "dune-draw"
-version = "0.11.0"
+version = "0.11.1"
 dependencies = [
  "dune-netlist",
  "dune-pic",
@@ -322,7 +322,7 @@ dependencies = [
 
 [[package]]
 name = "dune-ffi"
-version = "0.11.0"
+version = "0.11.1"
 dependencies = [
  "cbindgen",
  "dune-core",
@@ -333,7 +333,7 @@ dependencies = [
 
 [[package]]
 name = "dune-netlist"
-version = "0.11.0"
+version = "0.11.1"
 dependencies = [
  "libm",
  "thiserror 2.0.21",
@@ -341,7 +341,7 @@ dependencies = [
 
 [[package]]
 name = "dune-oracle"
-version = "0.11.0"
+version = "0.11.1"
 dependencies = [
  "anyhow",
  "dune-core",
@@ -353,7 +353,7 @@ dependencies = [
 
 [[package]]
 name = "dune-pic"
-version = "0.11.0"
+version = "0.11.1"
 dependencies = [
  "dune-core",
  "dune-netlist",
@@ -365,7 +365,7 @@ dependencies = [
 
 [[package]]
 name = "dune-raw"
-version = "0.11.0"
+version = "0.11.1"
 dependencies = [
  "num-complex",
  "thiserror 2.0.21",
@@ -373,7 +373,7 @@ dependencies = [
 
 [[package]]
 name = "dune-wasm"
-version = "0.22.0"
+version = "0.22.1"
 dependencies = [
  "console_error_panic_hook",
  "dune-core",
