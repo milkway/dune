@@ -13,7 +13,9 @@
   `pnp_m`, `nmos_m` and `pmos_m`: the symbols of `npn`, `pnp`, `nmos`
   and `pmos` with the base (or gate) at the right and the text at the
   left; same pins, same card. `spice.pic.draw` uses them for the second
-  transistor of a matched pair, so a differential pair is symmetric.
+  transistor of a matched pair, so a differential pair is symmetric,
+  and for the left one of a current mirror, whose bases then face each
+  other.
 
 ## 0.11.1
 

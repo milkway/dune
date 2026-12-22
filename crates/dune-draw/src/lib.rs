@@ -1421,6 +1421,19 @@ mod tests {
         assert!(d.pic.contains(left) && d.pic.contains(right), "{}", d.pic);
     }
 
+    #[test]
+    fn the_bases_of_a_current_mirror_face_each_other() {
+        let deck = include_str!("../../../corpus/pic/golden/diffpair.cir");
+        let d = draw(deck, &Options::default()).unwrap();
+        // Q3 and Q4 share their base node: the one at the left is
+        // mirrored, and the two stand side by side.
+        let (a, b) = (at(&d.pic, "Q3").0, at(&d.pic, "Q4").0);
+        let (left, right) = if a < b { ("Q3", "Q4") } else { ("Q4", "Q3") };
+        assert!(d.pic.contains(&format!("{left}: npn_m(")), "{}", d.pic);
+        assert!(d.pic.contains(&format!("{right}: npn(")), "{}", d.pic);
+        assert!((a - b).abs() < 2.5, "{}", d.pic);
+    }
+
     const DIVIDER: &str =
         "divider\nV1 in 0 DC 5\nR1 in out 1k\nR2 out 0 2k\nC1 out 0 1n\n.op\n.end\n";
 

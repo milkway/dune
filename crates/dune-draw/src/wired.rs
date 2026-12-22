@@ -22,7 +22,9 @@
 //!   one straight line.
 //!   What hangs from the common node of a matched pair of transistors
 //!   (a differential pair) is drawn midway between the two, and the one
-//!   at the right is drawn mirrored, its base outwards.
+//!   at the right is drawn mirrored, its base outwards. Transistors
+//!   that share their base node (a current mirror) face each other:
+//!   the one at the left is the mirrored one.
 //! * **Wires.** A node of level `L` runs below row `L`; the nodes of a
 //!   level share a height when their wires do not meet. A pin reaches it straight when it points that way, and
 //!   around the element, along a track beside it, when it does not.
@@ -465,6 +467,34 @@ pub(crate) fn body(elems: &[Elem], nets: &Nets, hints: &Hints) -> Result<String,
         }
     }
 
+    // Current mirrors: transistors of one kind and one model with their
+    // bases (or gates) on one node. The one at the left of the others
+    // is drawn mirrored, so the bases face each other and the wire
+    // between them is short. `facing[i]` is who `i` shares its base
+    // node with.
+    let mut facing: Vec<Vec<usize>> = vec![Vec::new(); elems.len()];
+    for (a, ea) in elems.iter().enumerate() {
+        for (b, eb) in elems.iter().enumerate().skip(a + 1) {
+            let Some(k) = ea.pins.iter().position(|p| p.name == "B" || p.name == "G") else {
+                continue;
+            };
+            if ea.mirror
+                && eb.mirror
+                && ea.label.chars().next() == eb.label.chars().next()
+                && model(ea) == model(eb)
+                && ea.pins.len() == eb.pins.len()
+                && ea.pins.iter().zip(&eb.pins).all(|(p, q)| p.dir == q.dir)
+                && key(&ea.pins[k].node) == key(&eb.pins[k].node)
+                && wired(&ea.pins[k].node)
+                // Two in parallel are not a mirror.
+                && key(&ea.pins[0].node) != key(&eb.pins[0].node)
+            {
+                facing[a].push(b);
+                facing[b].push(a);
+            }
+        }
+    }
+
     // The pins of every node that has a wire, the nodes of fewer pins
     // first and then by name: the same deck gives the same figure.
     let mut joined: BTreeMap<String, Vec<(usize, usize)>> = BTreeMap::new();
@@ -539,6 +569,12 @@ pub(crate) fn body(elems: &[Elem], nets: &Nets, hints: &Hints) -> Result<String,
                 } else if e.shape == Shape::Dep4 && lv(&e.pins[0].node) < lv(&e.pins[1].node) {
                     // A controlled source with its first node below.
                     Pose::Down
+                } else if !facing[i].is_empty() {
+                    if facing[i].iter().all(|&j| col[j] > col[i]) {
+                        Pose::Mirror
+                    } else {
+                        Pose::Up
+                    }
                 } else if matched.iter().any(|m| {
                     // The one at the right of a matched pair is mirrored.
                     let [(a, _), (b, _)] = m.pair;
