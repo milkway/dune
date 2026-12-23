@@ -13,7 +13,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.12.0"
+version = "0.12.1"
 edition = "2024"
 # MSRV: 1.89 — what rpic-core and rpic-render declare since 0.21.1
 # (dune-pic, the CLI and the bindings build on them). The engine crates
@@ -39,11 +39,11 @@ libm = "0.2"
 # features: its own `faer` feature is the KKT/LDL side, unused here.
 xingo-sparse = { version = "0.3", default-features = false }
 
-dune-netlist = { path = "crates/dune-netlist", version = "0.12.0" }
-dune-core = { path = "crates/dune-core", version = "0.12.0" }
-dune-raw = { path = "crates/dune-raw", version = "0.12.0" }
-dune-pic = { path = "crates/dune-pic", version = "0.12.0" }
-dune-draw = { path = "crates/dune-draw", version = "0.12.0" }
+dune-netlist = { path = "crates/dune-netlist", version = "0.12.1" }
+dune-core = { path = "crates/dune-core", version = "0.12.1" }
+dune-raw = { path = "crates/dune-raw", version = "0.12.1" }
+dune-pic = { path = "crates/dune-pic", version = "0.12.1" }
+dune-draw = { path = "crates/dune-draw", version = "0.12.1" }
 
 # faer's LU is unusably slow unoptimized, and optimizing the faer
 # package alone does not help: its generic entry points monomorphize
