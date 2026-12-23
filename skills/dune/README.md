@@ -13,7 +13,8 @@ numbers and tells you the command that reproduces the result.
 - `references/decks.md` — elements, sources, models, analyses, `.measure`, parameters,
   tolerances and the seed, and a table of failures with their causes.
 - `references/figures.md` — a pic figure marked `spice = 1`: one text that is the schematic
-  and the netlist; Circuit_macros figures through `libspice.m4`. Labels are LaTeX.
+  and the netlist; Circuit_macros figures through `libspice.m4`; the figure of a deck
+  that already exists, written by `dune draw`. Labels are LaTeX.
 - `references/run.md` — the command line, Python (`spice3`), R (`spice`), JavaScript
   (`@strategicprojects/dune-sim`), rawfiles, and comparing with ngspice.
 - Every example in these pages is run by the project's CI.

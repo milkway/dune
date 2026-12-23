@@ -4,7 +4,8 @@
     python3 .github/scripts/check_skill_snippets.py
 
 Fenced blocks are run by their language: ```spice with `dune -b`, ```pic with
-`dune pic --run`, ```m4 with `dune pic --m4 -I $CM svg.m4 --run` (skipped, and said
+`dune pic --run` (a ```spice draw block is also written as a figure with `dune draw`,
+and the figure is run), ```m4 with `dune pic --m4 -I $CM svg.m4 --run` (skipped, and said
 so, when Circuit_macros is not found: set CM), ```python with the interpreter in
 DUNE_PYTHON or this one, when it can `import spice` (skipped otherwise), ```r with
 Rscript when the package `spice` 0.2.0 or later loads (DUNE_RLIB adds a library). A fence
@@ -46,7 +47,15 @@ for doc in docs:
             ext = {"spice": "cir", "pic": "pic", "m4": "m4", "python": "py", "r": "R"}[lang]
             src = pathlib.Path(td) / f"snippet.{ext}"
             src.write_text(body)
-            if lang == "spice":
+            if lang == "spice" and "draw" in opts:
+                fig = pathlib.Path(td) / "drawn.pic"
+                d = subprocess.run(["dune", "draw", str(src), "-o", str(fig)], capture_output=True, text=True, cwd=td)
+                if d.returncode != 0:
+                    bad += 1
+                    print(f"FAIL {name} (dune draw):\n" + "\n".join("    " + l for l in (d.stdout + d.stderr).strip().splitlines()[-8:]))
+                    continue
+                cmd = ["dune", "pic", "--run", str(fig)]
+            elif lang == "spice":
                 cmd = ["dune", "-b", str(src)]
             elif lang == "pic":
                 cmd = ["dune", "pic", "--run", str(src)]
