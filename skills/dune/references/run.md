@@ -24,6 +24,7 @@ dune -b deck.cir                  # run; prints what the deck asks for
 dune -b deck.cir -r out.raw       # the plots go to a SPICE3 rawfile instead of the screen
 dune pic figure.pic               # the netlist of a figure (spice = 1)
 dune pic --run figure.pic --svg figure.svg
+dune draw deck.cir -o figure.pic --svg figure.svg   # a deck written as a figure (0.11 or later)
 dune pic --m4 -I "$CM" svg.m4 --run fig.m4       # a Circuit_macros figure
 ```
 
@@ -96,6 +97,12 @@ A figure: `spice.pic.extract(source)` gives `.netlist` and `.diagnostics`;
 Circuit_macros figure pass `m4={"include_dirs": [CM], "inputs": ["svg.m4"]}` (or `m4=True`
 when the figure includes nothing).
 
+The other way, a deck drawn as a figure: `drawn = spice.pic.draw(deck)` gives
+`drawn.pic` (the source), `drawn.layout` and `drawn.warnings`; `drawn.extract()` is the
+extraction, ready for `spice.simulate`. A deck that cannot be drawn raises
+`spice.pic.DrawError`, whose `cards` name what stands in the way. `layout="grid"`
+asks for the grid.
+
 ## R
 
 ```r
@@ -166,6 +173,8 @@ spice_op(spice_run(mc_deck, options = list(seed = 17)))      # one draw, repeata
   one is loaded.
 - A Circuit_macros figure: `spice_pic("fig.m4", m4 = list(include_dirs = CM, inputs =
   "svg.m4"))`.
+- A deck drawn as a figure (0.2.0): `drawn <- spice_draw(deck)`, then
+  `spice_run(spice_pic(drawn$pic, includes = drawn$includes))`.
 - `spice_fourier(plot, 60, "v(out)")` gives the harmonics of a transient plot as a
   tibble; a `.four` card in the deck lands in `run$fourier`.
 - In Quarto and R Markdown a ```` ```{spice} ```` chunk holds a deck — or, from 0.2.0, a
@@ -174,12 +183,13 @@ spice_op(spice_run(mc_deck, options = list(seed = 17)))      # one draw, repeata
 ## JavaScript
 
 ```js
-import { ready, simulate, simulatePic, renderPic } from '@strategicprojects/dune-sim';
+import { ready, simulate, simulatePic, renderPic, drawDeck } from '@strategicprojects/dune-sim';
 await ready();                          // Node: pass the bytes of pkg/dune_wasm_bg.wasm
 const run = simulate(deck, { options: { seed: 7 } });
 // { plots: [{ plotname, variables, columns }], measurements, fourier, diagnostics, seed }
 const fig = simulatePic(picSource);     // the same, plus fig.pic.netlist and fig.pic.diagnostics
 const svg = renderPic(picSource);
+const drawn = drawDeck(deck);           // { pic, layout, warnings }: a deck as a figure, verified
 ```
 
 There is no file system in the browser: `.include` files go in `{ includes: { "name":

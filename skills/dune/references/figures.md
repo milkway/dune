@@ -95,17 +95,46 @@ name on the schematic: `R1: resistor(In, Out, 2.2k, "$R_1 = 2.2\,\mathrm{k}\Omeg
 | `cccs(P, N, Vname gain)` · `ccvs(…)` | F, H | `P N` |
 | `switch(P, N, model)` · `cswitch(P, N, Vname model)` | S, W | `P N` and, drawn beside the contact, `Cp Cn` to wire the control to · `P N` |
 | `coupling(L1, L2, k)` | K | none: names two inductors already drawn |
-| `tline(P1, P2, Z0=50 TD=1n)` | T | `P1 N1 P2 N2` |
+| `bvsource(P, N, V=expression)` · `bisource(P, N, I=expression)` | B | `P N` |
+| `tline(P1, P2, Z0=50 TD=1n)` · `ltraline(P1, P2, model)` | T, O (and Y) | `P1 N1 P2 N2`: the two points are the ends of the signal conductor |
+| `urc(P1, P2, model L=1m)` | U | `P1 P2 N1`, the plate's terminal beside the strip |
+| `cpline(P1, P2, model, n)` | P | n coupled lines of a `cpl` model (1 to 4): `I1 … In Ri O1 … On Ro` |
 
 A centre and a model:
 
 | Macro | Card | Pins |
 |---|---|---|
-| `npn(At, model)` `pnp` | Q | `C B E` |
-| `nmos(At, model W=… L=…)` `pmos` | M | `D G S` (the body tied to S; `nmos4`/`pmos4` add `B`) |
-| `njfet(At, model)` `pjfet` | J | `D G S` |
+| `npn(At, model)` `pnp` | Q | `C B E` (`npn4`/`pnp4` add the substrate, `S`) |
+| `nmos(At, model W=… L=…)` `pmos` | M | `D G S` (the body tied to S; `nmos4`/`pmos4` add `B`; `nmos3`/`pmos3` are the three-node card of a `vdmos` model) |
+| `njfet(At, model)` `pjfet` · `nmes` `pmes` | J, Z | `D G S` |
 | `opamp(At, subckt)` | X | `Inp Inm Out` |
-| `subckt2(P1, P2, name)` … `subckt7(…)` | X | `P1 … PN`, a box with its pins where you put them |
+| `subckt1(P1, name)` … `subckt7(…)` | X | `P1 … PN`, a box with its pins where you put them |
+
+Every transistor macro but the MESFET's has a mirrored twin with the suffix `_m`
+(`npn_m`, `pmos4_m`, `njfet_m`, …): the same pins and the same card, the base or gate
+at the right. Use it for the right-hand transistor of a differential pair and the
+left-hand one of a current mirror, so that the two face each other.
+
+A subcircuit's definition goes in the figure with its cards after a dot and a space
+(only a line that starts with `.` passes through a figure), or in a file read with
+`.include`:
+
+```pic
+.PS
+# a divider whose lower arm is a subcircuit: 10 V * 3k/(1k + 3k) = 7.5 V
+spice = 1
+texlabels = 1
+In: (0,1.5); Out: (2,1.5)
+V1: vsource(In, (0,0), DC 10, "$10\,\mathrm{V}$")
+R1: resistor(In, Out, 1k, "$R_1$")
+X1: subckt1(Out, load, "$Z_L$")
+ground((0,0))
+.subckt load a
+. R1 a 0 3k
+.ends
+.op
+.PE
+```
 
 ```pic
 .PS
@@ -136,6 +165,57 @@ ground((3.9,0))
 
 The drawing language itself (positions, labels, text, margins) is pic: the rpic skill
 and https://rpic.dev cover it. Labels: see "Labels are LaTeX" above.
+
+## From a deck to a figure: `dune draw`
+
+When the netlist already exists — the user's `.cir`, or a deck you wrote and checked —
+do not redraw it by hand:
+
+```sh
+dune draw deck.cir -o figure.pic --svg figure.svg
+dune pic --run figure.pic          # the figure is the circuit: it simulates
+```
+
+```spice draw
+current mirror: Iout = Iref = (5 - 0.65)/4.3k = 1 mA
+vcc vcc 0 dc 5
+rref vcc ref 4.3k
+q1 ref ref 0 qn
+q2 out ref 0 qn
+rl vcc out 1k
+.model qn npn(bf=150)
+.op
+.end
+```
+
+- The figure is **verified before it is written**: it is extracted and compared with
+  the deck (elements, values, nodes, models, cards). What you get connects what the
+  deck connects.
+- It is pic text over the same macros as above, one labelled call per element
+  (`Q1: npn_m((2.985,0.75), qn, "q1 qn")`), one wire per node, the cards at the end:
+  made to be edited.
+- **The labels come out plain** (`"rref 4.3k"`). Before delivering the figure, add
+  `texlabels = 1` after `spice = 1` and rewrite each display text as LaTeX
+  (`"$R_{ref} = 4.3\,\mathrm{k}\Omega$"`), then run `dune pic --run` again and look
+  at the PNG. The display text is the last argument; the value before it is the card's
+  and stays.
+- A node whose name is not a pic label gets one that is (`1` becomes `N1`, `out`
+  becomes `Out`), and the cards that name it follow.
+- The layout is chosen for you: supplies on top, ground symbols at the bottom, a
+  differential pair symmetric around its tail, a current mirror face to face. When a
+  part of it is not what the user wants, a comment in the deck fixes it — `*pic: order
+  V1 R1 Q1` (the first columns, left to right), `*pic: level out 2`, `*pic: supply
+  vcc`, `*pic: pose R1 up` (or `down`, `flat`), `*pic: layout grid`. To SPICE these are
+  comments.
+- **What is refused**, with the line of each card in the way: an element inside an
+  `.if` block, a controlled source with `POLY` or `VALUE=`, a subcircuit instance of
+  more than seven pins, a letter with no macro (`A`, `N`), a `?` or `|` in a value. A
+  `.control` block is left out with a warning.
+- `dune` alone prints the usage: no `draw` line there means a version older than 0.11
+  (the mirrored transistors and a subcircuit's body in the figure need 0.12).
+- From Python `spice.pic.draw(deck)`, from R `spice_draw(deck)`, in JavaScript
+  `drawDeck(deck)` (`references/run.md`). The page:
+  https://milkway.github.io/dune/draw/.
 
 ## A Circuit_macros figure (m4)
 

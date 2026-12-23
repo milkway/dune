@@ -1,9 +1,9 @@
 ---
 name: dune
-description: Simulate electronic circuits with dune, a SPICE3 simulator written in Rust (the same netlists as SPICE3f5 and ngspice; command line, Python, R, JavaScript). Use this skill whenever the user wants to simulate, analyse or check a circuit — operating point, DC sweep, transient, AC/Bode, a filter's cutoff, rise time, gain, harmonics or THD, tolerances and Monte Carlo — or mentions a SPICE netlist or deck, a `.cir` file, ngspice, `.tran`/`.ac`/`.op`/`.measure`, a schematic that simulates (a pic figure marked `spice = 1`, a Circuit_macros figure), or says "simular circuito", "netlist", "resposta em frequência" — even when no tool is named.
+description: Simulate electronic circuits with dune, a SPICE3 simulator written in Rust (the same netlists as SPICE3f5 and ngspice; command line, Python, R, JavaScript). Use this skill whenever the user wants to simulate, analyse or check a circuit — operating point, DC sweep, transient, AC/Bode, a filter's cutoff, rise time, gain, harmonics or THD, tolerances and Monte Carlo — or mentions a SPICE netlist or deck, a `.cir` file, ngspice, `.tran`/`.ac`/`.op`/`.measure`, a schematic that simulates (a pic figure marked `spice = 1`, a Circuit_macros figure), a schematic drawn from a netlist (`dune draw`), or says "simular circuito", "netlist", "resposta em frequência" — even when no tool is named.
 license: BSD-3-Clause
 metadata:
-  version: "0.2"
+  version: "0.3"
 ---
 
 # dune — a circuit in text, numbers out
@@ -39,14 +39,15 @@ by circuit against ngspice. Docs: https://milkway.github.io/dune/.
   above all the polarity signs, `$+$` and `$-$` — never a typed `+` or `-`. The figure
   says `texlabels = 1` (`references/figures.md`).
 - **Deck or figure?** A deck when the user wants numbers. A figure (`references/figures.md`)
-  when they also want the schematic drawn: one text gives both.
+  when they also want the schematic drawn: one text gives both. When the deck already
+  exists, `dune draw` writes the figure from it — do not redraw a netlist by hand.
 
 Then route:
 
 | The task | Read |
 |---|---|
 | writing a deck: elements, sources, models, analyses, `.measure`, `.four`, parameters, tolerances | `references/decks.md` |
-| a schematic that simulates: pic with `spice = 1`, or Circuit_macros in m4 | `references/figures.md` |
+| a schematic that simulates: pic with `spice = 1`, or Circuit_macros in m4; the schematic of a deck that exists (`dune draw`) | `references/figures.md` |
 | install; running from the command line, Python, R or JavaScript; sweeps; plots | `references/run.md` |
 
 ## 2. Write the deck
@@ -78,6 +79,7 @@ The rules that are not negotiable:
 dune -b deck.cir                 # prints .op, .print tables, .measure and .four results
 dune -b deck.cir -r out.raw      # the plots go to a rawfile (SPICE3 format) INSTEAD of the screen
 dune pic --run figure.pic --svg figure.svg     # a schematic: extract, simulate, draw
+dune draw deck.cir -o figure.pic --svg figure.svg   # a deck, written as a schematic
 ```
 
 `dune` prints what the deck asks for: an operating point for `.op`, a table for each
